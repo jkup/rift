@@ -20,12 +20,6 @@
             "value": 137
         },
         {
-            "filename": "src/builtins/array-copy.ts",
-            "name": "registerArrayConcat.callback",
-            "rule": "depth",
-            "value": 5
-        },
-        {
             "filename": "src/builtins/array-iteration.ts",
             "name": "registerScriptArrayIteration",
             "rule": "functionLines",

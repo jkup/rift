@@ -178,51 +178,7 @@ export function registerArrayConcat(realm: Realm): void {
                 if (spreadable.type === "throw") {
                     return spreadable;
                 }
-                if (spreadable.value) {
-                    if (item.kind !== "object") {
-                        throw new Error("spreadable object invariant");
-                    }
-                    const length = lengthOfArrayLike(item.object, context, loc);
-                    if (length.type === "throw") {
-                        return length;
-                    }
-                    if (nextIndex + length.value > 9007199254740991) {
-                        return languageFailure(
-                            context.realm,
-                            "TypeError",
-                            "concat exceeds maximum array-like length",
-                            loc,
-                        );
-                    }
-                    for (let sourceIndex = 0; sourceIndex < length.value; sourceIndex++) {
-                        const iteration = context.tick(loc);
-                        if (iteration.type === "throw") {
-                            return iteration;
-                        }
-                        const key = numberToString(sourceIndex);
-                        const present = item.object.internalHasProperty(key, loc);
-                        if (present.type === "throw") {
-                            return present;
-                        }
-                        if (present.value) {
-                            const value = item.object.internalGet(key, item, context, loc);
-                            if (value.type === "throw") {
-                                return value;
-                            }
-                            const defined = defineElement(
-                                result,
-                                nextIndex,
-                                value.value,
-                                context,
-                                loc,
-                            );
-                            if (defined.type === "throw") {
-                                return defined;
-                            }
-                        }
-                        nextIndex++;
-                    }
-                } else {
+                if (!spreadable.value) {
                     if (nextIndex >= 9007199254740991) {
                         return languageFailure(
                             context.realm,
@@ -235,6 +191,44 @@ export function registerArrayConcat(realm: Realm): void {
                     if (defined.type === "throw") {
                         return defined;
                     }
+                    continue;
+                }
+                if (item.kind !== "object") {
+                    throw new Error("spreadable object invariant");
+                }
+                const length = lengthOfArrayLike(item.object, context, loc);
+                if (length.type === "throw") {
+                    return length;
+                }
+                if (nextIndex + length.value > 9007199254740991) {
+                    return languageFailure(
+                        context.realm,
+                        "TypeError",
+                        "concat exceeds maximum array-like length",
+                        loc,
+                    );
+                }
+                for (let sourceIndex = 0; sourceIndex < length.value; sourceIndex++) {
+                    const iteration = context.tick(loc);
+                    if (iteration.type === "throw") {
+                        return iteration;
+                    }
+                    const key = numberToString(sourceIndex);
+                    const present = item.object.internalHasProperty(key, loc);
+                    if (present.type === "throw") {
+                        return present;
+                    }
+                    if (present.value) {
+                        const value = item.object.internalGet(key, item, context, loc);
+                        if (value.type === "throw") {
+                            return value;
+                        }
+                        const defined = defineElement(result, nextIndex, value.value, context, loc);
+                        if (defined.type === "throw") {
+                            return defined;
+                        }
+                    }
+                    nextIndex++;
                 }
             }
             const length = result.set("length", { kind: "number", value: nextIndex }, context, loc);
