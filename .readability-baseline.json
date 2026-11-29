@@ -737,7 +737,7 @@
             "filename": "src/string-substitution.ts",
             "name": "getSubstitution",
             "rule": "depth",
-            "value": 7
+            "value": 6
         },
         {
             "filename": "src/temporal/temporal-duration-round-options.ts",

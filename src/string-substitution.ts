@@ -28,6 +28,22 @@ function digit(char: string): boolean {
     return char !== "" && char >= "0" && char <= "9";
 }
 
+function namedCaptureText(
+    named: GuestObject,
+    name: string,
+    context: OperationContext,
+    loc: Location,
+): StringCompletion {
+    const property = named.internalGet(name, { kind: "object", object: named }, context, loc);
+    if (property.type === "throw") {
+        return property;
+    }
+    if (property.value.kind === "undefined") {
+        return { type: "normal", value: "" };
+    }
+    return regExpString(property.value, context, loc);
+}
+
 export function getSubstitution(
     matched: string,
     input: string,
@@ -90,24 +106,16 @@ export function getSubstitution(
                         end++;
                     }
                     if (end < template.length) {
-                        const property = named.internalGet(
+                        const capture = namedCaptureText(
+                            named,
                             template.slice(i + 2, end),
-                            { kind: "object", object: named },
                             context,
                             loc,
                         );
-                        if (property.type === "throw") {
-                            return property;
+                        if (capture.type === "throw") {
+                            return capture;
                         }
-                        if (property.value.kind === "undefined") {
-                            text = "";
-                        } else {
-                            const converted = regExpString(property.value, context, loc);
-                            if (converted.type === "throw") {
-                                return converted;
-                            }
-                            text = converted.value;
-                        }
+                        text = capture.value;
                         i = end - 1;
                     }
                 }
