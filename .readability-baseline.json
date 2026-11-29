@@ -62,12 +62,6 @@
             "value": 200
         },
         {
-            "filename": "src/builtins/array-sort.ts",
-            "name": "stableSort",
-            "rule": "depth",
-            "value": 5
-        },
-        {
             "filename": "src/builtins/bigint.ts",
             "name": "registerBigInt",
             "rule": "functionLines",

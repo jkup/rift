@@ -86,22 +86,24 @@ function stableSort(
                 }
                 if (left === middle) {
                     target[index] = source[right++];
-                } else if (right === end) {
-                    target[index] = source[left++];
-                } else {
-                    const compared = compareElements(
-                        source[left],
-                        source[right],
-                        comparator,
-                        context,
-                        loc,
-                    );
-                    if (compared.type === "throw") {
-                        return compared;
-                    }
-                    // Taking the left element on ties preserves original order.
-                    target[index] = compared.value <= 0 ? source[left++] : source[right++];
+                    continue;
                 }
+                if (right === end) {
+                    target[index] = source[left++];
+                    continue;
+                }
+                const compared = compareElements(
+                    source[left],
+                    source[right],
+                    comparator,
+                    context,
+                    loc,
+                );
+                if (compared.type === "throw") {
+                    return compared;
+                }
+                // Taking the left element on ties preserves original order.
+                target[index] = compared.value <= 0 ? source[left++] : source[right++];
             }
         }
         const previous = source;
