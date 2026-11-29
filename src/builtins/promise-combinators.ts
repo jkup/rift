@@ -142,13 +142,14 @@ function performCombinator(
             return step;
         }
         if (step.done) {
-            if (mode !== "race") {
-                state.remaining--;
-                if (state.remaining === 0) {
-                    const result = finishAggregation(state, true, context, loc);
-                    if (result.type === "throw") {
-                        return result;
-                    }
+            if (mode === "race") {
+                return normal(capability.promise);
+            }
+            state.remaining--;
+            if (state.remaining === 0) {
+                const result = finishAggregation(state, true, context, loc);
+                if (result.type === "throw") {
+                    return result;
                 }
             }
             return normal(capability.promise);

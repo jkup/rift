@@ -110,12 +110,6 @@
             "value": 103
         },
         {
-            "filename": "src/builtins/promise-combinators.ts",
-            "name": "performCombinator",
-            "rule": "depth",
-            "value": 5
-        },
-        {
             "filename": "src/builtins/promise.ts",
             "name": "registerPromise",
             "rule": "functionLines",
