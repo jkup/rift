@@ -758,12 +758,6 @@
             "value": 190
         },
         {
-            "filename": "src/time-zone/utc-offset.ts",
-            "name": "parseUTCOffset",
-            "rule": "depth",
-            "value": 5
-        },
-        {
             "filename": "test/abstract-equality.ts",
             "name": "<module>",
             "rule": "depth",

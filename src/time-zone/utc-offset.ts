@@ -4,6 +4,26 @@ function twoDigits(text: string, index: number): number {
     return first >= 0 && first <= 9 && second >= 0 && second <= 9 ? first * 10 + second : -1;
 }
 
+function fractionalNanoseconds(text: string, index: number): number {
+    if (text.charAt(index) !== "." && text.charAt(index) !== ",") {
+        return -1;
+    }
+    index++;
+    const digits = text.length - index;
+    if (digits < 1 || digits > 9) {
+        return -1;
+    }
+    let fraction = 0;
+    while (index < text.length) {
+        const digit = text.charCodeAt(index++) - 48;
+        if (digit < 0 || digit > 9) {
+            return -1;
+        }
+        fraction = fraction * 10 + digit;
+    }
+    return fraction * Math.pow(10, 9 - digits);
+}
+
 export function parseUTCOffset(text: string, allowSubMinute = true): bigint | null {
     if (text.length < 3 || text.length > 19 || (text.charAt(0) !== "+" && text.charAt(0) !== "-")) {
         return null;
@@ -42,21 +62,11 @@ export function parseUTCOffset(text: string, allowSubMinute = true): bigint | nu
                 return null;
             }
             if (index < text.length) {
-                if (text.charAt(index) !== "." && text.charAt(index) !== ",") {
+                fraction = fractionalNanoseconds(text, index);
+                if (fraction < 0) {
                     return null;
                 }
-                const digits = text.length - ++index;
-                if (digits < 1 || digits > 9) {
-                    return null;
-                }
-                while (index < text.length) {
-                    const digit = text.charCodeAt(index++) - 48;
-                    if (digit < 0 || digit > 9) {
-                        return null;
-                    }
-                    fraction = fraction * 10 + digit;
-                }
-                fraction *= Math.pow(10, 9 - digits);
+                index = text.length;
             }
         }
     }
