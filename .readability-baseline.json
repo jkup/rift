@@ -86,18 +86,6 @@
             "value": 238
         },
         {
-            "filename": "src/builtins/number-parse.ts",
-            "name": "registerNumericParsing",
-            "rule": "functionLines",
-            "value": 121
-        },
-        {
-            "filename": "src/builtins/number-parse.ts",
-            "name": "registerNumericParsing.method.callback",
-            "rule": "functionLines",
-            "value": 106
-        },
-        {
             "filename": "src/builtins/object-descriptors.ts",
             "name": "registerObjectDescriptors",
             "rule": "functionLines",

@@ -4,6 +4,7 @@ import type { Realm } from "../realm.js";
 import {
     normal,
     UNDEFINED,
+    type Value,
     type GuestObject,
     type OperationContext,
     type ValueCompletion,
@@ -51,6 +52,46 @@ function integerValue(digits: string, radix: number): number {
     return parseInt(digits, radix);
 }
 
+function parseIntegerPrefix(
+    text: string,
+    start: number,
+    negative: boolean,
+    radixInput: Value,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const radixPrimitive = toPrimitive(radixInput, "number", context, loc);
+    if (radixPrimitive.type === "throw") {
+        return radixPrimitive;
+    }
+    const convertedRadix = toUint32(radixPrimitive.value, loc, context.realm);
+    if (convertedRadix.type === "throw") {
+        return convertedRadix;
+    }
+    let radix = convertedRadix.value;
+    if (radix !== 0 && (radix < 2 || radix > 36)) {
+        return normal({ kind: "number", value: NaN });
+    }
+    const stripPrefix = radix === 0 || radix === 16;
+    if (radix === 0) {
+        radix = 10;
+    }
+    if (
+        stripPrefix &&
+        text.charAt(start) === "0" &&
+        (text.charAt(start + 1) === "x" || text.charAt(start + 1) === "X")
+    ) {
+        start += 2;
+        radix = 16;
+    }
+    const end = scanDigits(text, start, radix, context, loc);
+    if (end.type === "throw") {
+        return end;
+    }
+    const magnitude = end.value === start ? NaN : integerValue(text.slice(start, end.value), radix);
+    return normal({ kind: "number", value: negative ? -magnitude : magnitude });
+}
+
 export function registerNumericParsing(realm: Realm, constructor: GuestObject): void {
     for (const name of ["parseInt", "parseFloat"]) {
         const method = realm.registerBuiltin(
@@ -86,44 +127,14 @@ export function registerNumericParsing(realm: Realm, constructor: GuestObject): 
                     start++;
                 }
                 if (name === "parseInt") {
-                    const radixPrimitive = toPrimitive(
+                    return parseIntegerPrefix(
+                        text,
+                        start,
+                        negative,
                         args.length < 2 ? UNDEFINED : args[1],
-                        "number",
                         context,
                         loc,
                     );
-                    if (radixPrimitive.type === "throw") {
-                        return radixPrimitive;
-                    }
-                    const convertedRadix = toUint32(radixPrimitive.value, loc, context.realm);
-                    if (convertedRadix.type === "throw") {
-                        return convertedRadix;
-                    }
-                    let radix = convertedRadix.value;
-                    if (radix !== 0 && (radix < 2 || radix > 36)) {
-                        return normal({ kind: "number", value: NaN });
-                    }
-                    const stripPrefix = radix === 0 || radix === 16;
-                    if (radix === 0) {
-                        radix = 10;
-                    }
-                    if (
-                        stripPrefix &&
-                        text.charAt(start) === "0" &&
-                        (text.charAt(start + 1) === "x" || text.charAt(start + 1) === "X")
-                    ) {
-                        start += 2;
-                        radix = 16;
-                    }
-                    const end = scanDigits(text, start, radix, context, loc);
-                    if (end.type === "throw") {
-                        return end;
-                    }
-                    const magnitude =
-                        end.value === start
-                            ? NaN
-                            : integerValue(text.slice(start, end.value), radix);
-                    return normal({ kind: "number", value: negative ? -magnitude : magnitude });
                 }
                 if (text.slice(start, start + 8) === "Infinity") {
                     return normal({ kind: "number", value: negative ? -Infinity : Infinity });
