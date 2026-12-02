@@ -47,19 +47,19 @@ export function intervalFor(value: number, stats: RadixResources): RadixInterval
     const view = new DataView(new ArrayBuffer(8));
     view.setFloat64(0, value, false);
     const bits = view.getBigUint64(0, false);
-    const a = Number((bits >> 52n) & 2047n);
-    const t = bits & ((1n << 52n) - 1n);
-    const f = a === 0 ? t : t + (1n << 52n);
-    const e = (a === 0 ? 1 : a) - 1075;
-    const unequal = a > 1 && t === 0n;
-    const factor = unequal ? 4n : 2n;
-    const unit = e >= 0 ? 1n << BigInt(e) : 1n;
+    const biasedExponent = Number((bits >> 52n) & 2047n);
+    const fraction = bits & ((1n << 52n) - 1n);
+    const significand = biasedExponent === 0 ? fraction : fraction + (1n << 52n);
+    const exponent = (biasedExponent === 0 ? 1 : biasedExponent) - 1075;
+    const unequalMargins = biasedExponent > 1 && fraction === 0n;
+    const factor = unequalMargins ? 4n : 2n;
+    const unit = exponent >= 0 ? 1n << BigInt(exponent) : 1n;
     return new RadixInterval(
-        stats.watch(f * factor * unit),
-        stats.watch(e >= 0 ? factor : factor << BigInt(-e)),
+        stats.watch(significand * factor * unit),
+        stats.watch(exponent >= 0 ? factor : factor << BigInt(-exponent)),
         unit,
-        stats.watch(unequal ? unit * 2n : unit),
-        f % 2n === 0n,
+        stats.watch(unequalMargins ? unit * 2n : unit),
+        significand % 2n === 0n,
     );
 }
 
