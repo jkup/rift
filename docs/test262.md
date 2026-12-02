@@ -5,6 +5,78 @@ It reports the full local Test262 corpus selection on **2026-11-22**, using Rift
 native Windows driver and its default skip policy. It is not a claim of complete
 ECMAScript support or a measurement of the Node execution lane.
 
+## Async completion update (2026-12-02)
+
+Async completion is now supported by the native corpus runner. The focused
+`language/statements/for-await-of` comparison used the same clean corpus revision
+`2e58f87d8350ad51224617a041c6e041d52f8444`, default execution limits and eight workers
+before and after the change:
+
+| Outcome | Before | After |
+| --- | ---: | ---: |
+| Pass | 4 | 2,255 |
+| Unsupported | 32 | 32 |
+| Skip | 2,397 | 146 |
+| Total | 2,433 | 2,433 |
+
+All 2,251 newly attempted async variants in this selection passed. Two additional
+async variants still require `IsHTMLDDA`; 144 other variants retain the existing
+host-service scan skip. The driver loads Test262's completion harness, requires
+one success signal, and drains guest jobs before accepting a positive async test.
+Failures, duplicates, missing completion and job stops cannot become passes.
+
+The full comparison used baseline `aa85f488` and implementation `14e9b335`:
+
+| Outcome | Before | After |
+| --- | ---: | ---: |
+| Pass | 64,609 | 73,812 |
+| Skip | 21,413 | 10,734 |
+| Unsupported | 8,180 | 9,241 |
+| Fail | 4,104 | 4,519 |
+| Resource limit | 1,180 | 1,180 |
+| Harness error | 3,847 | 3,847 |
+| Crash | 19 | 19 |
+| Total | 103,352 | 103,352 |
+
+Passing coverage increased from **62.51% to 71.42%**, a gain of **9,203 variants
+and 8.90 percentage points**. There were no pass regressions and no status changes
+among non-async variants. All test source hashes match between runs; non-async
+harness inputs also match. Both full reports retain exit code 2 because of the
+existing harness errors and driver crashes. Neither run had input errors,
+timeouts, output limits, cancellations or unknown-variant files.
+
+Of the 10,815 formerly async-skipped variants, 9,203 now pass, 415 fail, 1,061
+report unsupported syntax or execution, and 136 remain explicitly skipped.
+Remaining gaps include `Array.fromAsync`, `AsyncDisposableStack`, async parameter
+and eval behavior, dynamic import, and `await using`. Forty-four failures are
+duplicate completions: for example, an eval test reaches both success handlers
+when the expected rejection does not occur. Rejecting the duplicate prevents
+an incorrect pass. Remaining skips require shared memory, Atomics, `IsHTMLDDA`
+or other Test262 host services.
+
+The [comparison summary](data/test262-async-summary.json) records exact counts,
+remaining categories, source revisions, compiler pin and binary/report hashes.
+Full runs reused the coverage-checked native binaries from the focused runs,
+with baseline input planning from `aa85f488` and the same execution transport,
+limits and feature policy. To reproduce from either revision, run
+`npm run test262` against the corpus revision above. Skips remain in the denominator.
+
+Validation passed formatting, lint, readability, typecheck, 46 runner checks,
+all ten compiler probes, all 1,010 Node guest cases, and all 24 Test262 runner
+checks under both Node and the fresh native driver. The driver passed static-only
+compilation and separate zero-dynamic coverage. Result-decoder, producer,
+preflight and envelope checks also passed. The full native guest-driver suite
+was not rebuilt; native validation used the async driver, the control driver,
+compiler probes and the full Test262 corpus.
+
+The broader observation integration suite still fails its frozen `S03-tail`
+expectation in all four Node/native and alpha/beta combinations: it expects
+`unsupported-syntax`, while the parser returns a parse-phase `SyntaxError` for
+`return 1; class C {}` (and the beta equivalent). The saved pre-change native
+binary reproduces this result. The frozen assertion was preserved.
+
+The full historical snapshot below remains the measurement from 2026-11-22.
+
 ## At a glance
 
 **63,641 / 103,352 records passed (61.58%).**

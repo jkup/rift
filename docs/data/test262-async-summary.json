@@ -1,0 +1,186 @@
+{
+  "date": "2026-12-02",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "baselineRevision": "aa85f488c9531b9f3f6db0c932d2c1709f2cf99b",
+  "implementationRevision": "14e9b3358248691f272d0113f90fe2cc4c837c64",
+  "method": "Full runs reused the static-only, zero-dynamic native binaries built by the focused npm run test262 runs. Baseline planning used runner-input.mjs from aa85f488; both runs used the same execution transport, default limits and feature policy. All variant identities and test source hashes match; all non-async input hashes match.",
+  "compilerPin": {
+    "repository": "https://github.com/vercel-labs/scriptc.git",
+    "baseRevision": "6c60b0bcbfc6edd34ce5c1cdb588d42bdb7171ff",
+    "testedRevision": "f4f0d422d2051f7deef499a163bc4e7b97f6643c",
+    "sourceTree": "cc4868b5273a299ddca7414c0f848b42db638ba9",
+    "patch": "typed-weak-storage.patch",
+    "patchSha256": "0ea42244d343d63e8b8d76fbf7874df59b64f61b21c0414c831e12cd6b40aa92",
+    "buildDependencies": {
+      "node": "24.22.0",
+      "pnpm": "11.1.3",
+      "zig": "0.16.0",
+      "linuxLLVMHelper": {
+        "name": "@scriptc/llvm-linux-x64-gnu",
+        "version": "0.4.7",
+        "integrity": "sha512-6cqebbHdOQDk+kEAHmix2bbb4RxD0k0k/xNLGQvprDdot2zw+4g44/frM5VI/ZP2ryCPuPIfG0KRVAh2RX2v5Q==",
+        "archiveSha256": "5f685532ea6ac7d863a2af24780ad9863f6c308f176b462d84863d1dfb3c8746",
+        "helperSha256": "d0d73cf45e9686ad143803c57203a85b4b74d664019413eafa646a9bff255b84"
+      },
+      "windowsLLVMHelper": {
+        "name": "@scriptc/llvm-win32-x64-msvc",
+        "version": "0.4.7",
+        "integrity": "sha512-pNTo1d/tarCiN40PYbYoREc84NiaPEY6IghWsiE1/cKySdGzqC1Oi9ItHEQRTkEKayuj0eVngOYy+HvNJUAolw==",
+        "archiveSha256": "75942b9b33a559275f16578651248093a5d28d482577410844de1b19b7f12715",
+        "helperSha256": "f074804b1d87b42117ed45b5f6909219150cbe0d2716b5c238246b104169e3b9"
+      },
+      "macosArm64LLVMHelper": {
+        "name": "@scriptc/llvm-darwin-arm64",
+        "version": "0.4.7",
+        "integrity": "sha512-7ebKccmgGlddOCLfWbNPO27KwyaVswRr45+Faaf9lsZDgSC2jEpJYvcz1izrFITp+MyrhYQb2bZiEivv3RPfvQ==",
+        "archiveSha256": "26be0d728bd01a56bec1d89f3454c3db920f289947dc0614f0029496270a72e1",
+        "helperSha256": "a8da847d9e195edf29037a0b795b5e67c775dcd85a1b747d2ea5eddcb79ef268"
+      },
+      "macosX64LLVMHelper": {
+        "name": "@scriptc/llvm-darwin-x64",
+        "version": "0.4.7",
+        "integrity": "sha512-IqvvyXn4quKxYwHXsY2jk/hyEzmxDw1n2dqkCAQEncKGRuUdlo/6wqlU79EAkwb5c7otPhTXt5XoMUYYG6JPTw==",
+        "archiveSha256": "b4fa1ff8ceb3a38291a55b92c87c14d04cf8c8e454c7def5cc3c126e1a459397",
+        "helperSha256": "4f7a412d30264b8852b0dd482d8ef6923d9c5b169ba45f64f6b98e29838de5f6"
+      }
+    }
+  },
+  "platform": "Windows x64",
+  "lane": "native",
+  "workersPerRun": 8,
+  "limits": {
+    "sourceUnits": 100000,
+    "parseDepth": 128,
+    "steps": 100000,
+    "calls": 64,
+    "evaluationDepth": 256,
+    "wallMs": 10000,
+    "outputBytes": 1048576
+  },
+  "discoveredFiles": 53795,
+  "knownVariants": 103352,
+  "unknownVariantFiles": 0,
+  "before": {
+    "counts": {
+      "skip": 21413,
+      "pass": 64609,
+      "unsupported": 8180,
+      "resource-limit": 1180,
+      "fail": 4104,
+      "harness-error": 3847,
+      "crash": 19
+    },
+    "exitCode": 2,
+    "driverSha256": "a6d80991abeb29fe8a804aafcdf5984d21bdabc2e6aa687cde53ef3cac13c974",
+    "reportSha256": "48226bfa0bcde48061246962cffe0773dc6b814462b29844963619295add9b3f",
+    "selectionSha256": "d0b9688722639a8c11dadcbac943da928e3cd7b91819efbb286ca72f340e80ce"
+  },
+  "after": {
+    "counts": {
+      "skip": 10734,
+      "pass": 73812,
+      "unsupported": 9241,
+      "resource-limit": 1180,
+      "fail": 4519,
+      "harness-error": 3847,
+      "crash": 19
+    },
+    "exitCode": 2,
+    "driverSha256": "b23c72952d6100fc86dfc71f82ad06d2a9a958ca64f1ef4a24f524ce448c1225",
+    "reportSha256": "f3e676a6c2366b960a7ccb8ae154d4c2d7c68065ab2623373a0bc4e78a5cb466",
+    "selectionSha256": "c37c9886cc5d95a79ac640979b15cba1e51cb7382474775d8b468581141574af"
+  },
+  "newlyPassing": 9203,
+  "percentagePointGain": 8.904520473720876,
+  "formerlyAsyncSkipped": {
+    "total": 10815,
+    "counts": {
+      "skip": 136,
+      "fail": 415,
+      "pass": 9203,
+      "unsupported": 1061
+    },
+    "remainingReasons": {
+      "skip: feature:IsHTMLDDA: the host does not provide IsHTMLDDA": 2,
+      "fail: reported-failure": 347,
+      "fail: ReferenceError": 14,
+      "unsupported: runtime.dynamic-function-source": 4,
+      "skip: feature:SharedArrayBuffer: shared memory is not implemented": 126,
+      "skip: feature:Atomics: agent and shared-memory services are not implemented": 4,
+      "fail: TypeError": 10,
+      "skip: profile:test262-host-services": 4,
+      "fail: duplicate-completion": 44,
+      "unsupported: parse.unexpected": 783,
+      "unsupported: parse.binding-identifier": 96,
+      "unsupported: runtime.eval-source": 4,
+      "unsupported: parse.expected-token": 174
+    },
+    "examples": {
+      "skip: feature:IsHTMLDDA: the host does not provide IsHTMLDDA": "test/annexB/language/statements/for-await-of/iterator-close-return-emulates-undefined-throws-when-called.js",
+      "fail: reported-failure": "test/built-ins/Array/fromAsync/async-iterable-async-mapped-awaits-once.js",
+      "fail: ReferenceError": "test/built-ins/AsyncDisposableStack/prototype/disposeAsync/this-not-object-rejects.js",
+      "unsupported: runtime.dynamic-function-source": "test/built-ins/AsyncGeneratorFunction/instance-await-expr-in-param.js",
+      "skip: feature:SharedArrayBuffer: shared memory is not implemented": "test/built-ins/Atomics/waitAsync/bigint/false-for-timeout-agent.js",
+      "skip: feature:Atomics: agent and shared-memory services are not implemented": "test/built-ins/Atomics/waitAsync/bigint/good-views.js",
+      "fail: TypeError": "test/built-ins/Promise/allKeyed/key-order-preserved.js",
+      "skip: profile:test262-host-services": "test/harness/asyncHelpers-throwsAsync-same-realm.js",
+      "fail: duplicate-completion": "test/language/eval-code/direct/async-func-decl-a-following-parameter-is-named-arguments-declare-arguments.js",
+      "unsupported: parse.unexpected": "test/language/expressions/async-arrow-function/unscopables-with-in-nested-fn.js",
+      "unsupported: parse.binding-identifier": "test/language/expressions/async-function/named-dflt-params-trailing-comma.js",
+      "unsupported: runtime.eval-source": "test/language/expressions/dynamic-import/usage-from-eval.js",
+      "unsupported: parse.expected-token": "test/language/statements/await-using/Symbol.asyncDispose-getter.js"
+    }
+  },
+  "transitions": {
+    "skip -> skip": 10734,
+    "pass -> pass": 64609,
+    "unsupported -> unsupported": 8180,
+    "resource-limit -> resource-limit": 1180,
+    "fail -> fail": 4104,
+    "skip -> fail": 415,
+    "harness-error -> harness-error": 3847,
+    "skip -> pass": 9203,
+    "skip -> unsupported": 1061,
+    "crash -> crash": 19
+  },
+  "newlyPassingByArea": {
+    "built-ins/AsyncFromSyncIteratorPrototype": 74,
+    "built-ins/AsyncGeneratorFunction": 8,
+    "built-ins/AsyncGeneratorPrototype": 70,
+    "built-ins/AsyncIteratorPrototype": 8,
+    "built-ins/Promise": 714,
+    "harness": 32,
+    "language/arguments-object": 120,
+    "language/expressions/async-arrow-function": 43,
+    "language/expressions/async-function": 70,
+    "language/expressions/async-generator": 802,
+    "language/expressions/await": 24,
+    "language/expressions/class": 2032,
+    "language/expressions/in": 2,
+    "language/expressions/new.target": 2,
+    "language/expressions/object": 420,
+    "language/expressions/optional-chaining": 12,
+    "language/statements/async-function": 65,
+    "language/statements/async-generator": 405,
+    "language/statements/await-using": 3,
+    "language/statements/class": 2036,
+    "language/statements/for-await-of": 2251,
+    "staging/explicit-resource-management": 10
+  },
+  "passRegressions": 0,
+  "nonAsyncStatusChanges": 0,
+  "focused": {
+    "filter": "language/statements/for-await-of",
+    "knownVariants": 2433,
+    "before": {
+      "skip": 2397,
+      "pass": 4,
+      "unsupported": 32
+    },
+    "after": {
+      "skip": 146,
+      "pass": 2255,
+      "unsupported": 32
+    }
+  }
+}
