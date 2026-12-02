@@ -25,7 +25,7 @@ export async function discoverTests(root, prefix = "test") {
 }
 
 export function skipReason(meta, path, policy) {
-    for (const flag of ["module", "async", "CanBlockIsTrue", "CanBlockIsFalse"]) {
+    for (const flag of ["module", "CanBlockIsTrue", "CanBlockIsFalse"]) {
         if (meta.flags.includes(flag)) {
             return `profile:${flag}`;
         }
@@ -87,7 +87,8 @@ export function inputStore(corpus, directory) {
         return includes.get(name);
     }
     async function prepareVariant(bytes, path, meta, variant, reason) {
-        const row = { path, variant, negative: meta.negative, sourceSha256: sha256(bytes) };
+        const async = meta.flags.includes("async");
+        const row = { path, variant, async, negative: meta.negative, sourceSha256: sha256(bytes) };
         if (reason) {
             return { ...row, status: "skip", reason };
         }
@@ -95,12 +96,19 @@ export function inputStore(corpus, directory) {
             const harness =
                 variant === "raw"
                     ? []
-                    : await Promise.all(["assert.js", "sta.js", ...meta.includes].map(include));
+                    : await Promise.all(
+                          [
+                              "assert.js",
+                              "sta.js",
+                              ...(async ? ["doneprintHandle.js"] : []),
+                              ...meta.includes,
+                          ].map(include),
+                      );
             const test = await snapshot(bytes, path, "test", variant);
-            // Host services are absent in this driver. Conservative scanning
-            // includes harness text and is reported, never counted as a pass.
-            const hostService = [...harness, test].some((value) =>
-                /\$262\b|\$DONE\b/.test(value.text),
+            // Keep unsupported host services explicit, including $DONE without
+            // the async flag. The async driver provides the completion protocol.
+            const hostService = [...harness, test].some(
+                (value) => /\$262\b/.test(value.text) || (!async && /\$DONE\b/.test(value.text)),
             );
             return hostService
                 ? { ...row, status: "skip", reason: "profile:test262-host-services" }

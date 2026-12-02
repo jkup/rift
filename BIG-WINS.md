@@ -6,12 +6,6 @@ Items are ordered by estimated gain in percentage points of the full suite. Diff
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [compiler contract](docs/compiler-contract.md) before implementation. For each item, capture a focused before-and-after run with `npm run test262 -- --filter <path-fragment>`, using the same corpus and execution limits. The [runner guide](tools/test262/README.md) explains setup, skip policy, and result categories. Report newly passing variants and remaining blockers in the PR.
 
-## Async test completion · +8.5–9.5 points · difficulty 2/5
-
-The runner skips 10,815 async variants. Rift already supports promise jobs, async generators, and `for await`. On a different local corpus, 349 of 400 randomly sampled async variants completed with a diagnostic Node runner.
-
-Start in `tools/test262/runner-input.mjs`. Both the async flag and the later scan for `$DONE` can skip a test. Give async tests a per-variant completion hook in the observation driver, then use `drainScriptJobs` to run guest jobs. Count success only after exactly one successful completion and a clean drain. Exercise success, failure, duplicate calls, missing completion, and a job failing after completion. Start the native comparison with `language/statements/for-await-of`.
-
 ## Intl and non-ISO Temporal calendars · +5.5–6.5 points · difficulty 5/5
 
 All 6,788 `intl402` variants were skipped. Of those, 4,080 live under `intl402/Temporal`. Start by grouping that directory by calendar operations, time-zone behavior, and locale formatting. This separates calendar arithmetic from tests that need a formatter or locale data.
@@ -32,7 +26,7 @@ Pick one grammar rule. Pair a test that must throw a parse-phase `SyntaxError` w
 
 ## ES modules and dynamic import · +1.4–2.4 points · difficulty 5/5
 
-The snapshot had 843 module-profile skips and zero passes among 1,900 dynamic-import variants. Some dynamic imports occur in ordinary scripts. Async completion is a dependency for measuring many of them.
+The snapshot had 843 module-profile skips and zero passes among 1,900 dynamic-import variants. Some dynamic imports occur in ordinary scripts. The runner's async completion support can now measure their promise settlement.
 
 Start alongside the script records in `src/script-record.ts` with a distinct Module parse goal. Use a two-file fixture to drive host resolution, linking, and evaluation. Import a mutable binding and verify that the importer sees updates. Extend to cycles, namespaces, resolution errors, `import()` promise settlement, and top-level await. Keep fixture loading in the host. Compare `language/module-code` and `language/expressions/dynamic-import`, preserving the expected error phase.
 
@@ -52,7 +46,7 @@ For resource stops, inspect the reported limit and reproduce a representative ca
 
 The runner skipped 1,635 variants after finding `$262` or `$DONE` in test or harness text, including some comments and strings. Inventory actual calls by service. Start with `$262.createRealm()` and its `global` and `evalScript` behavior in `src/host/script-observation.ts`. Use the existing Script Realm and evaluator. Test that globals and intrinsic constructors are distinct and that errors carry the originating realm's constructor.
 
-Add `$262.detachArrayBuffer` once backing stores support detachment. Narrow the scan in `tools/test262/runner-input.mjs` as services land. Use the path fragment `proto-from-ctor-realm` for an initial cross-realm comparison. Track async completion and agents under their own items to avoid double-counting.
+Add `$262.detachArrayBuffer` once backing stores support detachment. Narrow the scan in `tools/test262/runner-input.mjs` as services land. Use the path fragment `proto-from-ctor-realm` for an initial cross-realm comparison. Async completion is implemented; track agents under their own item to avoid double-counting.
 
 ## Proxy · +0.5–0.9 points · difficulty 5/5
 

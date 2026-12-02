@@ -141,7 +141,8 @@ export async function main(args = process.argv.slice(2)) {
     try {
         const limits = { ...defaultLimits, wallMs: config.timeout };
         const execution = { command: build.command, directory, limits, signal: controller.signal };
-        const controls = await checkHarness(store, execution);
+        const asyncRequired = rows.some((row) => row.async && !row.status);
+        const controls = await checkHarness(store, execution, asyncRequired);
         await writeFile(join(directory, "controls.json"), JSON.stringify(controls, null, 2));
         if (controls.some((control) => control.status !== "pass")) {
             throw new Error(`Harness controls failed; see ${join(directory, "controls.json")}`);

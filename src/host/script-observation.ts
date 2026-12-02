@@ -27,8 +27,12 @@ import {
 import { GuestArray } from "../array-object.js";
 import { wellKnownSpecies } from "../symbols.js";
 import { mapObject } from "../array-map.js";
+import { AsyncTestCompletion } from "./script-async-completion.js";
 import type {
     ChildV2,
+    ObservationUnit,
+    ScriptObservationRequest,
+    ScriptControlReport,
     ScriptConstructor,
     ScriptOperation,
     ScriptOriginalThrow,
@@ -36,25 +40,11 @@ import type {
     ScriptSite,
 } from "./script-observation-types.js";
 
-export type ObservationUnit = { id: string; role: "harness" | "test"; text: string };
-export type ScriptObservationRequest = {
-    nonce: string;
-    requestSha256: string;
-    action: "parse-only" | "execute";
-    preflightId: string | null;
-    steps: number;
-    calls: number;
-    units: ObservationUnit[];
-};
-export type ScriptControlReport = {
-    version: 1;
-    nonce: string;
-    control: string;
-    input: string;
-    passed: boolean;
-    observed: number[];
-    effects: string;
-};
+export type {
+    ObservationUnit,
+    ScriptObservationRequest,
+    ScriptControlReport,
+} from "./script-observation-types.js";
 function check(ok: boolean, label: string): void {
     if (!ok) {
         throw new Error(label);
@@ -97,12 +87,16 @@ class Attempt {
     private session: ScriptSession | null = null;
     private readyPrinted = false;
     private verified = false;
+    private asyncCompletion: AsyncTestCompletion | null = null;
     constructor(
         private request: ScriptObservationRequest,
         private mode: "script-observation" | "conformance" = "script-observation",
         private preflightControl: boolean = false,
     ) {
         this.realms.set(this.realm, "test");
+        if (request.action === "execute-async") {
+            this.asyncCompletion = new AsyncTestCompletion(this.realm);
+        }
     }
     private realmFor(unit: ObservationUnit): Realm {
         return this.control.startsWith("guest-other") &&
@@ -414,6 +408,12 @@ class Attempt {
                 return answer;
             }
             if (answer.result.kind !== "normal" || unit.role === "test") {
+                if (answer.result.kind === "normal" && this.asyncCompletion !== null) {
+                    const checkpoint = this.asyncCompletion.finish(session);
+                    answer.result = checkpoint.result;
+                    answer.source =
+                        checkpoint.source === null ? null : this.site(checkpoint.source);
+                }
                 return answer;
             }
         }

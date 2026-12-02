@@ -33,9 +33,21 @@ Harness includes execute before the test. Parse negatives never execute the body
 A negative test passes only when the reported phase and error type match;
 unsupported syntax cannot satisfy a SyntaxError expectation.
 
-Modules, async completion/agents, Intl and Test262 host services are explicit
-profile skips. The conservative `$262`/`$DONE` scan can also skip mentions in
-comments or strings. `runner-policy.json` lists known unsupported features;
+Async variants load the corpus's unmodified `doneprintHandle.js` before requested
+includes. Each fresh Realm receives a `print` hook for that harness's completion
+protocol. After normal test-body evaluation, the driver drains all queued guest
+jobs using the same execution budget. A positive async test passes only after
+exactly one success signal and a clean drain. Reported failures, duplicate or
+missing completion, and uncaught job throws fail; resource stops and unsupported
+operations keep their own categories. An empty queue without completion fails
+immediately: Rift has no external timer or I/O source that could settle it later.
+Parse-negative bodies remain unevaluated and do not require async completion.
+Async harness controls run before any selected async variants.
+
+Modules, agents, Intl and other Test262 host services are explicit profile skips.
+The conservative `$262` scan, and `$DONE` scan in tests without the async flag,
+can also skip mentions in comments or strings. `runner-policy.json` lists known
+unsupported features;
 `--no-feature-skips` attempts them. Unknown features are attempted.
 
 ## Results

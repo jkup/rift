@@ -16,6 +16,10 @@ export const defaultLimits = {
 };
 
 export function createBinding(row, limits) {
+    let action = row.async ? "execute-async" : "execute";
+    if (row.negative?.phase === "parse") {
+        action = "parse-only";
+    }
     const request = {
         requestVersion: 2,
         nonce: randomUUID(),
@@ -25,7 +29,7 @@ export function createBinding(row, limits) {
         realms: [{ id: "test", profile: "script" }],
         limits,
         preflightId: null,
-        action: row.negative?.phase === "parse" ? "parse-only" : "execute",
+        action,
     };
     const { requestVersion: _version, ...binding } = request;
     return {
@@ -111,6 +115,9 @@ export function classifyResult(observation, negative) {
     if (result.kind === "resource-limit") {
         return { status: "resource-limit", reason: result.guardCode };
     }
+    if (result.kind === "async-failure") {
+        return { status: "fail", reason: result.reasonCode };
+    }
     if (negative === null) {
         return {
             status: result.kind === "normal" && observation.testBodyEvaluated ? "pass" : "fail",
@@ -169,7 +176,7 @@ export async function executeTest(row, execution) {
     }
 }
 
-export async function checkHarness(store, execution) {
+export async function checkHarness(store, execution, asyncRequired = false) {
     const harness = await Promise.all([store.include("assert.js"), store.include("sta.js")]);
     const controls = [
         [
@@ -198,6 +205,50 @@ export async function checkHarness(store, execution) {
                 execution,
             );
             results.push({ variant, source, ...result });
+        }
+    }
+    if (asyncRequired) {
+        results.push(...(await checkAsyncHarness(store, execution, harness)));
+    }
+    return results;
+}
+
+async function checkAsyncHarness(store, execution, harness) {
+    const completion = await store.include("doneprintHandle.js");
+    const controls = [
+        ["Promise.resolve().then($DONE);", "pass", null],
+        ["$DONE(new Test262Error('control'));", "fail", "reported-failure"],
+        ["$DONE(); Promise.resolve().then($DONE);", "fail", "duplicate-completion"],
+        ["Promise.resolve();", "fail", "missing-completion"],
+        [
+            "$DONE(); Promise.resolve().then(function(){ $DONE('late'); });",
+            "fail",
+            "reported-failure",
+        ],
+    ];
+    const results = [];
+    for (const variant of ["non-strict", "strict"]) {
+        for (const [source, expectedStatus, expectedReason] of controls) {
+            const test = await store.snapshot(
+                Buffer.from(source),
+                "test/runner-async-control.js",
+                "test",
+                variant,
+            );
+            const result = await executeTest(
+                { variant, async: true, negative: null, inputs: [...harness, completion, test] },
+                execution,
+            );
+            const passed =
+                result.status === expectedStatus && (result.reason ?? null) === expectedReason;
+            results.push({
+                variant,
+                source,
+                expectedStatus,
+                expectedReason,
+                actual: result,
+                status: passed ? "pass" : "harness-error",
+            });
         }
     }
     return results;

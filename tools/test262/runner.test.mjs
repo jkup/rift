@@ -9,7 +9,9 @@ import {
     executeTest,
     checkHarness,
     classifyResult,
+    createBinding,
 } from "./runner-execute.mjs";
+import { parseScriptDriverResult } from "./script-driver-result.mjs";
 import { options, summarize } from "./run.mjs";
 import { mapConcurrent } from "../native-build-runner.mjs";
 
@@ -21,7 +23,9 @@ await mkdir(join(corpus, "test"), { recursive: true });
 await mkdir(join(corpus, "harness"));
 const sources = join(directory, "sources");
 await mkdir(sources);
-for (const name of ["assert.js", "sta.js"]) {
+// doneprintHandle.js is copied verbatim from Test262 2e58f87d8350ad51224617a041c6e041d52f8444.
+// The fixture directory retains Test262's BSD license.
+for (const name of ["assert.js", "sta.js", "doneprintHandle.js"]) {
     await writeFile(
         join(corpus, "harness", name),
         await readFile(`test/fixtures/harness-bundle/${name}`),
@@ -85,6 +89,218 @@ test("bad metadata and missing includes are input errors, never skips", async ()
     assert.equal(traversal[0].status, "input-error");
 });
 
+test("async planning loads completion before includes and retains unsupported host skips", async () => {
+    await writeFile(
+        join(corpus, "harness/async-helper.js"),
+        "assert.sameValue(typeof $DONE, 'function');",
+    );
+    const rows = await prepare(
+        "async-plan",
+        "flags: [async]\nincludes: [async-helper.js]",
+        "$DONE();",
+    );
+    assert.deepEqual(
+        rows[0].inputs.map((input) => input.unit.path),
+        [
+            "harness/assert.js",
+            "harness/sta.js",
+            "harness/doneprintHandle.js",
+            "harness/async-helper.js",
+            "test/async-plan.js",
+        ],
+    );
+    for (const row of rows) {
+        assert.equal(row.async, true);
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+    for (const [name, flags, source, reason] of [
+        ["async-host", "[async]", "$262.createRealm(); $DONE();", "profile:test262-host-services"],
+        ["unflagged-done", "[]", "$DONE();", "profile:test262-host-services"],
+        ["async-module", "[async, module]", "$DONE();", "profile:module"],
+        ["async-agent", "[async, CanBlockIsTrue]", "$DONE();", "profile:CanBlockIsTrue"],
+    ]) {
+        const skipped = await prepare(name, `flags: ${flags}`, source);
+        assert.ok(
+            skipped.every((row) => row.status === "skip" && row.reason === reason),
+            name,
+        );
+    }
+});
+
+test("async driver requires exactly one success and drains jobs through completion", async () => {
+    const cases = [
+        ["sync-done", "$DONE();", "pass"],
+        ["promise-done", "Promise.resolve().then(function(){ $DONE(); });", "pass"],
+        ["await-done", "async function f(){ await 1; await 2; } f().then($DONE, $DONE);", "pass"],
+        ["falsy-done", "$DONE(false);", "pass"],
+        ["failure", "$DONE(new Test262Error('failed'));", "fail", "reported-failure"],
+        ["primitive-failure", "$DONE('failed');", "fail", "reported-failure"],
+        [
+            "rejected",
+            "Promise.reject(new Test262Error('failed')).then($DONE, $DONE);",
+            "fail",
+            "reported-failure",
+        ],
+        ["duplicate", "$DONE(); $DONE();", "fail", "duplicate-completion"],
+        [
+            "later-duplicate",
+            "$DONE(); Promise.resolve().then($DONE);",
+            "fail",
+            "duplicate-completion",
+        ],
+        [
+            "later-failure",
+            "$DONE(); Promise.resolve().then(function(){ $DONE('late'); });",
+            "fail",
+            "reported-failure",
+        ],
+        [
+            "failure-then-success",
+            "$DONE('early'); Promise.resolve().then($DONE);",
+            "fail",
+            "reported-failure",
+        ],
+        ["missing", "Promise.resolve(1);", "fail", "missing-completion"],
+        ["pending", "new Promise(function(){}).then($DONE);", "fail", "missing-completion"],
+        ["sync-throw", "$DONE(); throw new Test262Error('late');", "fail"],
+        ["failure-format-throw", "$DONE({ get name(){ throw new TypeError(); }});", "fail"],
+        [
+            "print-protocol",
+            "print({toString:function(){return 'Test262:AsyncTestComplete';}});",
+            "pass",
+        ],
+        ["unrelated-print", "print('diagnostic');", "fail", "missing-completion"],
+        [
+            "late-job-throw",
+            `
+            var p = Promise.resolve();
+            p.constructor = { [Symbol.species]: function(executor) {
+                executor(function(){ throw new TypeError('job failure'); }, function(){});
+            }};
+            p.then(function(){});
+            $DONE();`,
+            "fail",
+            "job-throw",
+        ],
+        [
+            "late-limit",
+            "$DONE(); Promise.resolve().then(function(){ while(true){} });",
+            "resource-limit",
+            "steps",
+        ],
+        [
+            "job-cycle",
+            "$DONE(); function again(){ Promise.resolve().then(again); } again();",
+            "resource-limit",
+            "steps",
+        ],
+    ];
+    for (const [name, source, status, reason] of cases) {
+        const rows = await prepare(`async-${name}`, "flags: [async]", source);
+        for (const row of rows) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, status, name + JSON.stringify(result));
+            if (reason !== undefined) {
+                assert.equal(result.reason, reason, name);
+            }
+        }
+    }
+});
+
+test("async completion does not hide harness errors or satisfy negative expectations", async () => {
+    await writeFile(join(corpus, "harness/async-broken.js"), "$DONE(); throw new TypeError();");
+    const broken = await prepare(
+        "async-broken",
+        "flags: [async]\nincludes: [async-broken.js]",
+        "$DONE();",
+    );
+    assert.equal((await executeTest(broken[0], execution)).status, "harness-error");
+    await writeFile(
+        join(corpus, "harness/async-queued.js"),
+        "Promise.resolve().then(function(){ $DONE('harness job'); });",
+    );
+    const queued = await prepare(
+        "async-queued",
+        "flags: [async]\nincludes: [async-queued.js]",
+        "$DONE();",
+    );
+    assert.equal((await executeTest(queued[0], execution)).reason, "reported-failure");
+    for (const [name, negative, source, status] of [
+        ["parse", "parse", "return; $DONE('must not run');", "pass"],
+        ["runtime", "runtime", "$DONE(new SyntaxError());", "fail"],
+        ["missing-negative", "runtime", "Promise.resolve();", "fail"],
+    ]) {
+        const rows = await prepare(
+            `async-negative-${name}`,
+            `flags: [async]\nnegative:\n  phase: ${negative}\n  type: SyntaxError`,
+            source,
+        );
+        for (const row of rows) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, status, JSON.stringify(result));
+            if (negative === "parse") {
+                assert.equal(result.observation.testBodyEvaluated, false);
+            }
+        }
+    }
+});
+
+test("async failure diagnostics preserve the first report and bound guest text", async () => {
+    const rows = await prepare(
+        "async-diagnostic",
+        "flags: [async]",
+        "$DONE('x'.repeat(5000)); $DONE('second');",
+    );
+    const result = await executeTest(rows[0], execution);
+    assert.equal(result.status, "fail");
+    assert.equal(result.reason, "reported-failure");
+    const diagnostic = result.observation.result.diagnostic;
+    assert.equal(diagnostic.length, 1000);
+    assert.ok(diagnostic.startsWith("Test262:AsyncTestFailure:Test262Error: xxx"));
+    assert.ok(!diagnostic.includes("second"));
+});
+
+test("async results are bound to the requested action and validate failure provenance", async () => {
+    const rows = await prepare("async-protocol", "flags: [async]", "1;");
+    const row = rows[0];
+    const result = await executeTest(row, execution);
+    const binding = createBinding(row, defaultLimits);
+    const child = {
+        ...result.observation,
+        nonce: binding.nonce,
+        requestSha256: binding.requestSha256,
+    };
+    const encode = (value) => Buffer.from(JSON.stringify(value));
+    assert.equal(
+        parseScriptDriverResult(encode(child), binding).result.reasonCode,
+        "missing-completion",
+    );
+    const sync = createBinding({ ...row, async: false }, defaultLimits);
+    assert.throws(
+        () =>
+            parseScriptDriverResult(
+                encode({
+                    ...child,
+                    nonce: sync.nonce,
+                    requestSha256: sync.requestSha256,
+                }),
+                sync,
+            ),
+        /protocol/,
+    );
+    assert.throws(
+        () =>
+            parseScriptDriverResult(
+                encode({
+                    ...child,
+                    result: { kind: "async-failure", reasonCode: "job-throw" },
+                }),
+                binding,
+            ),
+        /protocol/,
+    );
+});
+
 test("current corpus raw modules and CR-only metadata preserve source bytes", async () => {
     const module = await prepare("raw-module", "flags: [module, raw]", "#!");
     assert.equal(module[0].status, "skip");
@@ -96,7 +312,7 @@ test("current corpus raw modules and CR-only metadata preserve source bytes", as
 });
 
 test("real driver retains assertions, negative type/phase and Realm isolation", async () => {
-    const controls = await checkHarness(store, execution);
+    const controls = await checkHarness(store, execution, true);
     assert.ok(
         controls.every((control) => control.status === "pass"),
         JSON.stringify(controls),

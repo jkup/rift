@@ -55,7 +55,7 @@ function main(): void {
         throw new Error("invalid Script mode");
     }
     const action = args[1];
-    if (action !== "execute" && action !== "parse-only") {
+    if (action !== "execute" && action !== "parse-only" && action !== "execute-async") {
         throw new Error("invalid Script action");
     }
     identifier(args[2]);

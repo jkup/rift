@@ -1,5 +1,25 @@
 import type { Guard, RuntimeCapability, SyntaxCapability } from "../outcomes.js";
 
+export type ObservationUnit = { id: string; role: "harness" | "test"; text: string };
+export type ScriptObservationRequest = {
+    nonce: string;
+    requestSha256: string;
+    action: "parse-only" | "execute" | "execute-async";
+    preflightId: string | null;
+    steps: number;
+    calls: number;
+    units: ObservationUnit[];
+};
+export type ScriptControlReport = {
+    version: 1;
+    nonce: string;
+    control: string;
+    input: string;
+    passed: boolean;
+    observed: number[];
+    effects: string;
+};
+
 // Data only. Sites identify parent-registered source occurrences and Realms;
 // they never carry guest objects, ASTs, or authority to execute a Script.
 export type ScriptSite = {
@@ -38,6 +58,15 @@ export type ScriptConstructor =
     | { outcome: "abrupt"; name: null; realmId: null; secondary: ScriptOriginalThrow };
 export type ScriptResult =
     | { kind: "normal" }
+    | {
+          kind: "async-failure";
+          reasonCode:
+              | "missing-completion"
+              | "duplicate-completion"
+              | "reported-failure"
+              | "job-throw";
+          diagnostic?: string;
+      }
     | {
           kind: "throw";
           phase: "runtime";

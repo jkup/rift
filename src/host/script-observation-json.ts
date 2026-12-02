@@ -90,7 +90,7 @@ function resultJSON(value: ScriptResult): string {
         result += ',"capabilityCode":' + jsonString(value.capabilityCode);
     } else if (value.kind === "unsupported-operation") {
         result += ',"phase":"runtime","capabilityCode":' + jsonString(value.capabilityCode);
-    } else if (value.kind === "unsupported-profile") {
+    } else if (value.kind === "unsupported-profile" || value.kind === "async-failure") {
         result += ',"reasonCode":' + jsonString(value.reasonCode);
     } else {
         result +=

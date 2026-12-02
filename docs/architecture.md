@@ -63,7 +63,7 @@ Rift implements the areas below, with incomplete ECMAScript conformance. See the
 | --- | --- | --- |
 | Scripts and functions | Implemented | Strict/sloppy scripts, lexical scopes, loops, exceptions, destructuring, spread, optional chaining, closures, bounded eval and Function construction. |
 | Classes | Implemented | Inheritance, private fields/methods, static blocks, super and new.target. |
-| Generators and async | Implemented; async Test262 profile skipped | Generators, async functions, async generators and for-await-of. The corpus runner does not provide Test262 async completion or agents. |
+| Generators and async | Implemented within scope | Generators, async functions, async generators and for-await-of. The corpus runner supports Test262 async completion and bounded guest job draining; agents remain unavailable. |
 | Core builtins | Implemented | Objects, arrays, Number, BigInt, strings, symbols, Map, Set (including algebra and relationship methods), iterators, JSON (including rawJSON/isRawJSON and reviver source context) and Reflect. |
 | Iterator helpers | Partial | Public Iterator, Iterator.from, lazy map/filter/flatMap/take/drop/chunks/windows and eager toArray, forEach, some, every, find, reduce, includes and join. Iterator disposal is implemented; Iterator.zip and zipKeyed are not yet implemented. |
 | Error objects | Implemented | Standard error constructors, AggregateError and SuppressedError. |

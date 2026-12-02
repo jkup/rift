@@ -138,7 +138,7 @@ function bindingState(b) {
             units: array(unitShape),
             realms: array(realmShape),
             preflightId: nullable(id),
-            action: one(["parse-only", "execute"]),
+            action: one(["parse-only", "execute", "execute-async"]),
             limits: limitsShape,
             sources: array((x) =>
                 record(x, { unitId: id, transformedText: (x) => typeof x === "string" }),
@@ -151,6 +151,7 @@ function bindingState(b) {
             b.limits.evaluationDepth === 256 &&
             b.limits.wallMs <= 2147483647,
     );
+    need(b.action !== "execute-async" || b.mode === "script-observation");
     need(
         b.units.length > 0 &&
             b.realms.length > 0 &&
@@ -262,6 +263,14 @@ function resultShape(x, parent = false) {
     }
     const fields = {
         normal: {},
+        "async-failure": {
+            reasonCode: one([
+                "missing-completion",
+                "duplicate-completion",
+                "reported-failure",
+                "job-throw",
+            ]),
+        },
         throw: { phase: one(["runtime"]), original: originalShape, constructor: constructorShape },
         "syntax-error": {
             phase: one(["parse"]),
@@ -366,11 +375,19 @@ function checkOperation(v, b, s) {
                 site.location.column <= lines[site.location.line - 1].length + 1,
         );
     }
-    if (o.kind === "normal") {
+    if (o.kind === "normal" || (o.kind === "async-failure" && o.reasonCode !== "job-throw")) {
         need(v.source === null && v.inspection === null && op.phase !== "instantiation");
     } else {
         need(v.source !== null);
         site(v.source);
+    }
+    if (o.kind === "async-failure") {
+        need(
+            b.action === "execute-async" &&
+                op.stage === "test" &&
+                op.phase === "body" &&
+                v.inspection === null,
+        );
     }
     if (op.phase === "parse") {
         need(v.inspection === null && !["throw", "unsupported-operation"].includes(o.kind));
@@ -400,7 +417,7 @@ function checkOperation(v, b, s) {
     }
     if (v.inspection !== null) {
         need(
-            (b.action === "execute" || op.stage === "harness") &&
+            (b.action !== "parse-only" || op.stage === "harness") &&
                 op.phase !== "parse" &&
                 ["resource-limit", "unsupported-operation"].includes(o.kind),
         );
