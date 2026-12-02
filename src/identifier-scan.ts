@@ -23,7 +23,7 @@ function identifierContinue(code: number): boolean {
         (code > 127 && unicodeIdentifierContinue(code))
     );
 }
-function hex(code: number): number {
+function hexDigitValue(code: number): number {
     if (code >= 48 && code <= 57) {
         return code - 48;
     } else if (code >= 65 && code <= 70) {
@@ -34,19 +34,19 @@ function hex(code: number): number {
         return -1;
     }
 }
-function escape(source: string, start: number): { code: number; end: number } | null {
+function scanUnicodeEscape(source: string, start: number): { code: number; end: number } | null {
     if (source.charAt(start + 1) !== "u") {
         return null;
     }
-    let i = start + 2,
+    let index = start + 2,
         code = 0,
         digits = 0;
-    const braced = source.charAt(i) === "{";
+    const braced = source.charAt(index) === "{";
     if (braced) {
-        i++;
+        index++;
     }
-    while (i < source.length && (braced ? source.charAt(i) !== "}" : digits < 4)) {
-        const value = hex(source.charCodeAt(i));
+    while (index < source.length && (braced ? source.charAt(index) !== "}" : digits < 4)) {
+        const value = hexDigitValue(source.charCodeAt(index));
         if (value < 0) {
             return null;
         }
@@ -55,43 +55,48 @@ function escape(source: string, start: number): { code: number; end: number } | 
             return null;
         }
         digits++;
-        i++;
+        index++;
     }
-    if (braced ? digits === 0 || source.charAt(i) !== "}" : digits !== 4) {
+    if (braced ? digits === 0 || source.charAt(index) !== "}" : digits !== 4) {
         return null;
     }
-    return { code, end: braced ? i + 1 : i };
+    return { code, end: braced ? index + 1 : index };
 }
 
 export function scanIdentifier(source: string, start: number): IdentifierScan {
-    let i = start,
+    let index = start,
         rawStart = start,
         text = "",
         first = true,
         hasEscape = false;
-    while (i < source.length) {
-        const escaped = source.charAt(i) === "\\";
-        const point = escaped ? escape(source, i) : null;
+    while (index < source.length) {
+        const escaped = source.charAt(index) === "\\";
+        const point = escaped ? scanUnicodeEscape(source, index) : null;
         if (escaped && point === null) {
-            return { kind: "invalid", offset: i };
+            return { kind: "invalid", offset: index };
         }
-        const code = point === null ? (source.codePointAt(i) ?? -1) : point.code;
+        const code = point === null ? (source.codePointAt(index) ?? -1) : point.code;
         if (!(first ? identifierStart(code) : identifierContinue(code))) {
             if (first || escaped) {
-                return { kind: "invalid", offset: i };
+                return { kind: "invalid", offset: index };
             }
             break;
         }
-        const end = point === null ? i + (code > 0xffff ? 2 : 1) : point.end;
+        const end = point === null ? index + (code > 0xffff ? 2 : 1) : point.end;
         if (escaped) {
-            text += source.slice(rawStart, i) + String.fromCodePoint(code);
+            text += source.slice(rawStart, index) + String.fromCodePoint(code);
             rawStart = end;
             hasEscape = true;
         }
-        i = end;
+        index = end;
         first = false;
     }
     return first
-        ? { kind: "invalid", offset: i }
-        : { kind: "ready", text: text + source.slice(rawStart, i), end: i, escaped: hasEscape };
+        ? { kind: "invalid", offset: index }
+        : {
+              kind: "ready",
+              text: text + source.slice(rawStart, index),
+              end: index,
+              escaped: hasEscape,
+          };
 }
