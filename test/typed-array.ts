@@ -15,6 +15,41 @@ function run(text: string, realm: Realm = new Realm((_line: string) => {}, "scri
 }
 const cases: { source: string; expected: string }[] = [
     {
+        source: `var a=new Uint8Array([1,2,3]),trace='';var m=a.map(function(v,i,o){trace+=i+':'+(o===a)+':'+arguments.length+';';return v+this.n;},{n:3});
+            [trace,m.join(','),a.filter(v=>v%2).join(','),a.every(v=>v>0),a.some(v=>v===2),a.find(v=>v>1),a.findIndex(v=>v>1),a.findLast(v=>v>1),a.findLastIndex(v=>v>1)].join('|')`,
+        expected: "0:true:3;1:true:3;2:true:3;|4,5,6|1,3|true|true|2|1|3|2",
+    },
+    {
+        source: `var a=new Uint8Array([1,2,3]),out='';a.forEach(function(v,i,o){out+=v+':'+i+':'+(o===a)+';';});
+            [out,a.reduce((x,y)=>x+y),a.reduceRight((x,y)=>x-y),a.reduce((x,y)=>x+y,10),new Uint8Array(0).reduce((x,y)=>1,undefined)].join('|')`,
+        expected: "1:0:true;2:1:true;3:2:true;|6|0|16|",
+    },
+    {
+        source: `var a=new Uint8Array([1,2,3]),out='';a.forEach(function(v,i){out+=String(v)+',';if(i===0)a.buffer.transfer();});out`,
+        expected: "1,undefined,undefined,",
+    },
+    {
+        source: `var a=new Uint8Array([1,2]),out='';a.constructor={get [Symbol.species](){out+='S';return function(n){out+='C';return new Uint16Array(n);};}};
+            var m=a.map(v=>{out+='M';return 300+v;});out+=':'+m[0]+':'+m[1]+':'+(m instanceof Uint16Array);out`,
+        expected: "SCMM:301:302:true",
+    },
+    {
+        source: `var a=new Uint8Array([1,2]),out='';a.constructor={get [Symbol.species](){out+='S';return function(n){out+='C'+n;return new Uint8Array(n);};}};
+            var m=a.filter(v=>{out+='F';return v===2;});out+':'+m[0]`,
+        expected: "FFSC1:2",
+    },
+    {
+        source: `var a=new Uint8Array([1,2]);a.constructor={[Symbol.species]:function(n){a.buffer.transfer();return new Float64Array(n);}};
+            var m=a.map(v=>v);[Number.isNaN(m[0]),Number.isNaN(m[1])].join(':')`,
+        expected: "true:true",
+    },
+    {
+        source: `var a=new Uint8Array(0),out='';a.constructor={[Symbol.species]:BigInt64Array};
+            for(var f of [()=>a.map(x=>x),()=>a.filter(x=>true),()=>a.reduce(x=>x),()=>a.every(null)]){
+                try{f();}catch(e){out+=e.name+',';}}out`,
+        expected: "TypeError,TypeError,TypeError,TypeError,",
+    },
+    {
         source: `var a=new Float64Array([NaN,-0,3,3]);[a.includes(NaN),a.indexOf(NaN),a.indexOf(0),a.lastIndexOf(3),a.lastIndexOf(3,undefined),a.at(-1),a.at(99),a.join('|'),a.toString(),a.toString===Array.prototype.toString].join(':')`,
         expected: "true:-1:1:3:-1:3::NaN|0|3|3:NaN,0,3,3:true",
     },
