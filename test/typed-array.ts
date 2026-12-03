@@ -15,6 +15,67 @@ function run(text: string, realm: Realm = new Realm((_line: string) => {}, "scri
 }
 const cases: { source: string; expected: string }[] = [
     {
+        source: `var a=new Float64Array([NaN,3,0,-0,2,NaN,-Infinity,Infinity]);var same=a.sort()===a;
+            [same,a.join(','),Object.is(a[1],-0),Object.is(a[2],0),Number.isNaN(a[6]),Number.isNaN(a[7])].join(':')`,
+        expected: "true:-Infinity,0,0,2,3,Infinity,NaN,NaN:true:true:true:true",
+    },
+    {
+        source: `var a=new BigInt64Array([3n,-1n,2n]);var b=a.toSorted();[a.join(','),b.join(','),a.sort((x,y)=>Number(y-x)).join(',')].join(':')`,
+        expected: "3,-1,2:-1,2,3:3,2,-1",
+    },
+    {
+        source: `var a=new Uint8Array([21,11,22,12,23,13]);a.sort((x,y)=>Math.floor(x/10)-Math.floor(y/10));a.join(',')`,
+        expected: "11,12,13,21,22,23",
+    },
+    {
+        source: `var a=new Uint8Array([3,2,1]),out='';try{a.sort(()=>{throw 7;});}catch(e){out+=e;}out+=':'+a.join(',');
+            var b=new Uint8Array([3,2,1]);var c=b.toSorted((x,y)=>{if(!b.buffer.detached)b.buffer.transfer();return x-y;});out+':'+c.join(',')+':'+b.length`,
+        expected: "7:3,2,1:1,2,3:0",
+    },
+    {
+        source: `var a=new Uint8Array([3,2,1]);Object.defineProperty(a,'constructor',{get(){throw 9;}});var b=a.toSorted();var c=new Uint8Array([1,2]);c.sort(()=>NaN);b.join(',')+':'+c.join(',')`,
+        expected: "1,2,3:1,2",
+    },
+    {
+        source: `var a=new Uint16Array([1,2,3,4]),v=a.subarray(1,-1),s=a.slice(1,-1);v[0]=9;
+            [a.join(','),v.join(','),s.join(','),v.buffer===a.buffer,s.buffer===a.buffer,v.byteOffset].join(':')`,
+        expected: "1,9,3,4:9,3:2,3:true:false:2",
+    },
+    {
+        source: `var b=new ArrayBuffer(4,{maxByteLength:8}),a=new Uint8Array(b),v=a.subarray(1),f=a.subarray(1,3);b.resize(8);v[0]=9;
+            [v.length,f.length,a[1],v.byteOffset].join(':')`,
+        expected: "7:2:9:1",
+    },
+    {
+        source: `var a=new Uint8Array([1,2,3,4]);a.constructor={[Symbol.species]:function(n){return new Uint8Array(a.buffer,1,n);}};var s=a.slice(0,3);a.join(',')+':'+s.join(',')`,
+        expected: "1,1,1,1:1,1,1",
+    },
+    {
+        source: `var b=new ArrayBuffer(4,{maxByteLength:8}),a=new Uint8Array(b);a.set([1,2,3,4]);
+            a.constructor={[Symbol.species]:function(n){b.resize(2);return new Uint8Array(n);}};a.slice(1).join(',')`,
+        expected: "2,0,0",
+    },
+    {
+        source: `var a=new Uint8Array([1,2]),out='';a.constructor={[Symbol.species]:function(){return new Uint8Array(0);}};out+=a.subarray(0).length;
+            try{a.slice(0);}catch(e){out+=':'+e.name;}out`,
+        expected: "0:TypeError",
+    },
+    {
+        source: `class A extends Uint8Array{}var a=new A([1,2,3]);Object.defineProperty(a,'constructor',{get(){throw 7;}});
+            var r=a.toReversed(),w=a.with(-1,9);[r.join(','),w.join(','),a.join(','),r instanceof A,w instanceof A,r instanceof Uint8Array].join(':')`,
+        expected: "3,2,1:1,2,9:1,2,3:false:false:true",
+    },
+    {
+        source: `var b=new ArrayBuffer(12,{maxByteLength:16}),a=new Float32Array(b);a.set([1,2,3]);
+            var r=a.with(0,{valueOf(){b.resize(4);return 9;}});[r[0],Number.isNaN(r[1]),Number.isNaN(r[2])].join(':')`,
+        expected: "9:true:true",
+    },
+    {
+        source: `var a=new Uint8Array(1),order='';try{a.with(8,{valueOf(){order+='V';return 1;}});}catch(e){order+=e.name;}
+            var b=new Uint8Array(2);b.constructor={[Symbol.species]:function(n){b.buffer.transfer();return new Uint8Array(n);}};order+=':'+b.slice(0,0).length;order`,
+        expected: "VRangeError:0",
+    },
+    {
         source: `var a=new Uint8Array([1,2,3,4]);var x=a.fill(9,1,3)===a;var y=a.copyWithin(1,0,3)===a;var z=a.reverse()===a;[x,y,z,a.join(',')].join(':')`,
         expected: "true:true:true:9,9,1,1",
     },
