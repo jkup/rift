@@ -86,12 +86,6 @@
             "value": 238
         },
         {
-            "filename": "src/builtins/object-descriptors.ts",
-            "name": "registerObjectDescriptors",
-            "rule": "functionLines",
-            "value": 140
-        },
-        {
             "filename": "src/builtins/object.ts",
             "name": "registerObject",
             "rule": "functionLines",
@@ -107,7 +101,7 @@
             "filename": "src/builtins/reflect.ts",
             "name": "registerReflect",
             "rule": "functionLines",
-            "value": 367
+            "value": 339
         },
         {
             "filename": "src/builtins/regexp/regexp-execution.ts",
@@ -503,7 +497,7 @@
             "filename": "src/runtime.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 807
+            "value": 802
         },
         {
             "filename": "src/runtime.ts",

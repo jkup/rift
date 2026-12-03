@@ -9,6 +9,7 @@ import {
     UNDEFINED,
     type Value,
     type ValueCompletion,
+    type GuestObject,
 } from "../runtime.js";
 import { wellKnownToStringTag } from "../symbols.js";
 
@@ -239,35 +240,7 @@ export function registerReflect(realm: Realm): void {
                 : normal({ kind: "boolean", value: changed.value });
         },
     );
-    realm.registerBuiltin(
-        reflect,
-        "ownKeys",
-        1,
-        (_receiver, args, context, loc): ValueCompletion => {
-            const target = args.length === 0 ? UNDEFINED : args[0];
-            if (target.kind !== "object") {
-                return languageFailure(
-                    context.realm,
-                    "TypeError",
-                    "Reflect.ownKeys requires an object",
-                    loc,
-                );
-            }
-            const values: Value[] = [];
-            for (const key of target.object.ownPropertyKeys()) {
-                const tick = context.tick(loc);
-                if (tick.type === "throw") {
-                    return tick;
-                }
-                values.push(
-                    typeof key === "string"
-                        ? { kind: "string", value: key }
-                        : { kind: "symbol", value: key },
-                );
-            }
-            return arrayFromList(values, context, loc);
-        },
-    );
+    registerReflectOwnKeys(realm, reflect);
     realm.registerBuiltin(
         reflect,
         "getOwnPropertyDescriptor",
@@ -378,4 +351,40 @@ export function registerReflect(realm: Realm): void {
         writable: true,
         configurable: true,
     });
+}
+
+function registerReflectOwnKeys(realm: Realm, reflect: GuestObject): void {
+    realm.registerBuiltin(
+        reflect,
+        "ownKeys",
+        1,
+        (_receiver, args, context, loc): ValueCompletion => {
+            const target = args.length === 0 ? UNDEFINED : args[0];
+            if (target.kind !== "object") {
+                return languageFailure(
+                    context.realm,
+                    "TypeError",
+                    "Reflect.ownKeys requires an object",
+                    loc,
+                );
+            }
+            const values: Value[] = [];
+            const keys = target.object.internalOwnPropertyKeys(context, loc);
+            if (keys.type === "throw") {
+                return keys;
+            }
+            for (const key of keys.value) {
+                const tick = context.tick(loc);
+                if (tick.type === "throw") {
+                    return tick;
+                }
+                values.push(
+                    typeof key === "string"
+                        ? { kind: "string", value: key }
+                        : { kind: "symbol", value: key },
+                );
+            }
+            return arrayFromList(values, context, loc);
+        },
+    );
 }

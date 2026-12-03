@@ -45,6 +45,7 @@ export const scriptGlobalKeys = [
     "DisposableStack",
     "ArrayBuffer",
     "DataView",
+    "Uint8Array",
     "Set",
     "Temporal",
     "Date",

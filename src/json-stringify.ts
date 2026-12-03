@@ -310,7 +310,11 @@ export class JSONSerializer {
             keys = this.propertyList;
             length = keys.length;
         } else {
-            for (const key of object.ownPropertyKeys()) {
+            const ownKeys = object.internalOwnPropertyKeys(this.context, this.loc);
+            if (ownKeys.type === "throw") {
+                return ownKeys;
+            }
+            for (const key of ownKeys.value) {
                 const tick = this.context.tick(this.loc);
                 if (tick.type === "throw") {
                     return tick;

@@ -14,7 +14,7 @@ import type {
     AsyncResumeCallable,
     AsyncGeneratorCallable,
 } from "./script-execution-internal.js";
-import { arrayIndex } from "./property-keys.js";
+import { ordinaryPropertyKeys } from "./ordinary-property-keys.js";
 import type { PrivateName } from "./private-names.js";
 
 export type Value =
@@ -47,6 +47,7 @@ export type ThrowCompletion = {
     readonly origin: ThrowOrigin;
 };
 export type ValueCompletion = { type: "normal"; value: Value } | ThrowCompletion;
+export type PropertyKeysCompletion = { type: "normal"; value: PropertyKey[] } | ThrowCompletion;
 export type InternalBooleanCompletion = BooleanCompletion | ThrowCompletion;
 export type DataDescriptor = {
     kind: "data";
@@ -370,6 +371,9 @@ export class GuestObject {
         const d = this.propertyStorage.get(key);
         return d === undefined ? undefined : copyDescriptor(d);
     }
+    protected stopsPrototypeLookup(_key: PropertyKey): boolean {
+        return false;
+    }
     findPrivateElement(name: PrivateName): PrivateElement | undefined {
         return this.privateElements === null ? undefined : this.privateElements.get(name);
     }
@@ -398,36 +402,15 @@ export class GuestObject {
         this.propertyStorage.delete(key);
         return { type: "normal", value: true };
     }
-    // Detached ordinary [[OwnPropertyKeys]]; no guest calls or throws.
+    // Trusted inspection; semantic enumeration uses the budgeted internal method.
     ownPropertyKeys(): PropertyKey[] {
-        const indices: { key: PropertyKey; index: number }[] = [];
-        const strings: PropertyKey[] = [];
-        const symbols: PropertyKey[] = [];
-        for (const key of this.propertyStorage.keys()) {
-            const index = arrayIndex(key);
-            if (typeof key !== "string") {
-                symbols.push(key);
-            } else if (index === undefined) {
-                strings.push(key);
-            } else {
-                indices.push({ key, index });
-            }
-        }
-        indices.sort((left, right) => left.index - right.index);
-        const keys: PropertyKey[] = [];
-        for (const entry of indices) {
-            keys.push(entry.key);
-        }
-        for (const key of strings) {
-            keys.push(key);
-        }
-        for (const key of symbols) {
-            keys.push(key);
-        }
-        return keys;
+        return ordinaryPropertyKeys(this.propertyStorage);
     }
     isExtensible(): boolean {
         return this.extensible;
+    }
+    internalOwnPropertyKeys(_context: OperationContext, _loc: Location): PropertyKeysCompletion {
+        return { type: "normal", value: this.ownPropertyKeys() };
     }
     preventExtensions(): BooleanCompletion {
         this.extensible = false;
@@ -523,6 +506,9 @@ export class GuestObject {
             if (object.getOwnProperty(key) !== undefined) {
                 return { type: "normal", value: true };
             }
+            if (object.stopsPrototypeLookup(key)) {
+                return { type: "normal", value: false };
+            }
             object = object.prototypeSlot;
         }
         return { type: "normal", value: false };
@@ -545,6 +531,9 @@ export class GuestObject {
                 }
                 return context.call(descriptor.get, receiver, [], loc);
             }
+            if (object.stopsPrototypeLookup(key)) {
+                return normal();
+            }
             object = object.prototypeSlot;
         }
         return { type: "normal", value: UNDEFINED };
@@ -560,6 +549,9 @@ export class GuestObject {
         // virtual data properties on prototypes.
         let object: GuestObject | null = this;
         while (object !== null) {
+            if (object !== this && object.stopsPrototypeLookup(key)) {
+                return object.internalSet(key, value, receiver, context, loc);
+            }
             const descriptor = object.getOwnProperty(key);
             if (descriptor !== undefined) {
                 if (descriptor.kind === "accessor") {
@@ -576,6 +568,9 @@ export class GuestObject {
                     return { type: "normal", value: false };
                 }
                 break;
+            }
+            if (object.stopsPrototypeLookup(key)) {
+                return { type: "normal", value: true };
             }
             object = object.prototypeSlot;
         }

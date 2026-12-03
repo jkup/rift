@@ -1,8 +1,10 @@
 import type { GuestObject, OperationContext, ErrorName } from "./runtime.js";
 import type { ObjectCompletion } from "./object-conversion.js";
 import type { Location } from "./syntax.js";
+import type { ElementKind } from "./binary-elements.js";
 
 export type ConstructorPrototype =
+    | { readonly typedArray: ElementKind }
     | "ArrayBuffer"
     | "DataView"
     | "Iterator"
@@ -62,6 +64,13 @@ export function getPrototypeFromConstructor(
     }
     // Bound callable metadata retains its target's Realm; proxies are unsupported.
     const realm = callable.realm;
+    if (typeof intrinsic !== "string") {
+        const proto = realm.binary.typedArrayPrototypes.get(intrinsic.typedArray);
+        if (proto === undefined) {
+            throw new Error("missing typed array intrinsic prototype");
+        }
+        return { type: "normal", value: proto };
+    }
     switch (intrinsic) {
         case "ArrayBuffer":
             return { type: "normal", value: realm.binary.arrayBufferPrototype };

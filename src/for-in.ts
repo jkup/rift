@@ -25,7 +25,11 @@ export class ForInEnumerator {
                 return step;
             }
             if (this.#keys === null) {
-                this.#keys = this.#object.ownPropertyKeys();
+                const keys = this.#object.internalOwnPropertyKeys(context, loc);
+                if (keys.type === "throw") {
+                    return keys;
+                }
+                this.#keys = keys.value;
                 this.#index = 0;
             }
             while (this.#index < this.#keys.length) {

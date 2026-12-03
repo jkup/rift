@@ -23,9 +23,12 @@ function enumerate(
     }
     const object = boxed.value,
         receiver: Value = { kind: "object", object };
-    const keys = object.ownPropertyKeys(),
-        values: Value[] = [];
-    for (const key of keys) {
+    const keys = object.internalOwnPropertyKeys(context, loc);
+    if (keys.type === "throw") {
+        return keys;
+    }
+    const values: Value[] = [];
+    for (const key of keys.value) {
         const step = context.tick(loc);
         if (step.type === "throw") {
             return step;
@@ -76,7 +79,11 @@ export function registerObjectEnumeration(realm: Realm, constructor: GuestObject
                     return boxed;
                 }
                 const values: Value[] = [];
-                for (const key of boxed.value.ownPropertyKeys()) {
+                const keys = boxed.value.internalOwnPropertyKeys(context, loc);
+                if (keys.type === "throw") {
+                    return keys;
+                }
+                for (const key of keys.value) {
                     const tick = context.tick(loc);
                     if (tick.type === "throw") {
                         return tick;
@@ -116,7 +123,11 @@ export function registerObjectEnumeration(realm: Realm, constructor: GuestObject
                     return source;
                 }
                 const receiver: Value = { kind: "object", object: source.value };
-                for (const key of source.value.ownPropertyKeys()) {
+                const keys = source.value.internalOwnPropertyKeys(context, loc);
+                if (keys.type === "throw") {
+                    return keys;
+                }
+                for (const key of keys.value) {
                     const step = context.tick(loc);
                     if (step.type === "throw") {
                         return step;

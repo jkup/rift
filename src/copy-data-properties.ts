@@ -25,7 +25,11 @@ export function copyDataProperties(
         return boxed;
     }
     const receiver: Value = { kind: "object", object: boxed.value };
-    for (const key of boxed.value.ownPropertyKeys()) {
+    const keys = boxed.value.internalOwnPropertyKeys(context, loc);
+    if (keys.type === "throw") {
+        return keys;
+    }
+    for (const key of keys.value) {
         const tick = context.tick(loc);
         if (tick.type === "throw") {
             return tick;

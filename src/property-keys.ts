@@ -1,6 +1,17 @@
 import type { PropertyKey } from "./runtime.js";
 import { numberToString, stringToNumber } from "./conversion.js";
 
+export function canonicalNumericIndex(key: PropertyKey): number | undefined {
+    if (typeof key !== "string") {
+        return undefined;
+    }
+    if (key === "-0") {
+        return -0;
+    }
+    const number = stringToNumber(key);
+    return numberToString(number) === key ? number : undefined;
+}
+
 // String exotic indices use canonical numeric strings, without Array's ceiling.
 export function stringIndex(key: PropertyKey, length: number): number | undefined {
     if (typeof key !== "string") {

@@ -9,6 +9,11 @@ import {
 } from "../runtime.js";
 
 export function registerObjectIntegrity(realm: Realm, constructor: GuestObject): void {
+    registerIntegrityChanges(realm, constructor);
+    registerIntegrityChecks(realm, constructor);
+}
+
+function registerIntegrityChanges(realm: Realm, constructor: GuestObject): void {
     for (const name of ["preventExtensions", "seal", "freeze"]) {
         realm.registerBuiltin(
             constructor,
@@ -35,7 +40,11 @@ export function registerObjectIntegrity(realm: Realm, constructor: GuestObject):
                 if (name === "preventExtensions") {
                     return normal(input);
                 }
-                for (const key of object.ownPropertyKeys()) {
+                const keys = object.internalOwnPropertyKeys(context, loc);
+                if (keys.type === "throw") {
+                    return keys;
+                }
+                for (const key of keys.value) {
                     const step = context.tick(loc);
                     if (step.type === "throw") {
                         return step;
@@ -67,6 +76,9 @@ export function registerObjectIntegrity(realm: Realm, constructor: GuestObject):
             },
         );
     }
+}
+
+function registerIntegrityChecks(realm: Realm, constructor: GuestObject): void {
     for (const name of ["isExtensible", "isSealed", "isFrozen"]) {
         realm.registerBuiltin(
             constructor,
@@ -84,7 +96,11 @@ export function registerObjectIntegrity(realm: Realm, constructor: GuestObject):
                 if (extensible) {
                     return normal({ kind: "boolean", value: false });
                 }
-                for (const key of input.object.ownPropertyKeys()) {
+                const keys = input.object.internalOwnPropertyKeys(context, loc);
+                if (keys.type === "throw") {
+                    return keys;
+                }
+                for (const key of keys.value) {
                     const tick = context.tick(loc);
                     if (tick.type === "throw") {
                         return tick;

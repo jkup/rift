@@ -82,7 +82,11 @@ function enterFrame(current: Frame, context: OperationContext, loc: Location): V
         current.length = length.value;
         return normal();
     }
-    for (const key of object.ownPropertyKeys()) {
+    const keys = object.internalOwnPropertyKeys(context, loc);
+    if (keys.type === "throw") {
+        return keys;
+    }
+    for (const key of keys.value) {
         const step = context.tick(loc);
         if (step.type === "throw") {
             return step;

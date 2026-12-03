@@ -32,7 +32,11 @@ function defineProperties(
     const source = converted.value;
     const receiver: Value = { kind: "object", object: source };
     const descriptors: { key: PropertyKey; descriptor: PropertyDescriptorUpdate }[] = [];
-    for (const key of source.ownPropertyKeys()) {
+    const keys = source.internalOwnPropertyKeys(context, loc);
+    if (keys.type === "throw") {
+        return keys;
+    }
+    for (const key of keys.value) {
         const tick = context.tick(loc);
         if (tick.type === "throw") {
             return tick;
@@ -294,6 +298,10 @@ export function registerObjectDescriptors(realm: Realm, constructor: GuestObject
                 : defineProperties(object, properties, context, loc);
         },
     );
+    registerOwnPropertyDescriptors(realm, constructor);
+}
+
+function registerOwnPropertyDescriptors(realm: Realm, constructor: GuestObject): void {
     realm.registerBuiltin(
         constructor,
         "getOwnPropertyDescriptors",
@@ -303,13 +311,16 @@ export function registerObjectDescriptors(realm: Realm, constructor: GuestObject
             if (boxed.type === "throw") {
                 return boxed;
             }
-            const keys = boxed.value.ownPropertyKeys();
+            const keys = boxed.value.internalOwnPropertyKeys(context, loc);
+            if (keys.type === "throw") {
+                return keys;
+            }
             const allocation = context.tick(loc);
             if (allocation.type === "throw") {
                 return allocation;
             }
             const result = context.realm.createObject();
-            for (const key of keys) {
+            for (const key of keys.value) {
                 const tick = context.tick(loc);
                 if (tick.type === "throw") {
                     return tick;
