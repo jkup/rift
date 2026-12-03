@@ -3,7 +3,7 @@ import { registerDate } from "./builtins/date.js";
 import { registerTemporal } from "./builtins/temporal/temporal.js";
 import { registerBigInt } from "./builtins/bigint.js";
 import { registerDisposableStack } from "./builtins/disposable-stack.js";
-import { registerArrayBuffer } from "./builtins/array-buffer.js";
+import { registerBinary } from "./builtins/binary.js";
 import { BinaryIntrinsics } from "./binary-intrinsics.js";
 import { createTemplateObject } from "./template-object.js";
 import { registerConsole } from "./builtins/console.js";
@@ -352,7 +352,7 @@ export class Realm {
             registerStringSearch(this);
             this.installMaps();
             registerDisposableStack(this);
-            this.binary.arrayBufferConstructor = registerArrayBuffer(this);
+            registerBinary(this);
             registerMapIterators(this);
             registerSet(this);
             registerSetIterators(this);

@@ -4,6 +4,7 @@ import type { Location } from "./syntax.js";
 
 export type ConstructorPrototype =
     | "ArrayBuffer"
+    | "DataView"
     | "Iterator"
     | "DisposableStack"
     | "Temporal.ZonedDateTime"
@@ -64,6 +65,8 @@ export function getPrototypeFromConstructor(
     switch (intrinsic) {
         case "ArrayBuffer":
             return { type: "normal", value: realm.binary.arrayBufferPrototype };
+        case "DataView":
+            return { type: "normal", value: realm.binary.dataViewPrototype };
         case "DisposableStack":
             return { type: "normal", value: realm.disposableStackPrototype };
         case "Iterator":

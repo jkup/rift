@@ -127,6 +127,7 @@ const entries = [
     ["test/async-iterator.ts", "async-iterator"],
     ["test/disposable-stack.ts", "disposable-stack"],
     ["test/array-buffer.ts", "array-buffer"],
+    ["test/data-view.ts", "data-view"],
     ["test/for-await.ts", "for-await"],
     ["test/async-arrow.ts", "async-arrow"],
     ["test/async-lexical-conflicts.ts", "async-lexical-conflicts"],
