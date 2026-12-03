@@ -2,6 +2,8 @@ import type { Realm } from "../realm.js";
 import { GuestTypedArray } from "../typed-array-object.js";
 import { elementKinds, elementSize, type ElementKind } from "../binary-elements.js";
 import { constructTypedArray } from "../typed-array-create.js";
+import { registerTypedArrayFactories } from "./typed-array-factory.js";
+import { registerTypedArrayReads } from "./typed-array-read.js";
 import { wellKnownSpecies, wellKnownToStringTag } from "../symbols.js";
 import {
     languageFailure,
@@ -106,6 +108,8 @@ export function registerTypedArrays(realm: Realm): void {
         get: { kind: "object", object: species },
         configurable: true,
     });
+    registerTypedArrayFactories(realm, base);
+    registerTypedArrayReads(realm);
     for (const name of ["buffer", "byteLength", "byteOffset", "length", "tag"]) {
         const key = name === "tag" ? wellKnownToStringTag : name;
         const getterName = name === "tag" ? "get [Symbol.toStringTag]" : "get " + name;

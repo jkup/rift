@@ -232,7 +232,7 @@ function toElementString(value: Value, context: OperationContext, loc: Location)
     return toString(primitive.value, loc, context.realm);
 }
 
-function joinIndexedProperties(
+export function joinIndexedProperties(
     object: GuestObject,
     length: number,
     separator: string,

@@ -15,6 +15,65 @@ function run(text: string, realm: Realm = new Realm((_line: string) => {}, "scri
 }
 const cases: { source: string; expected: string }[] = [
     {
+        source: `var a=new Float64Array([NaN,-0,3,3]);[a.includes(NaN),a.indexOf(NaN),a.indexOf(0),a.lastIndexOf(3),a.lastIndexOf(3,undefined),a.at(-1),a.at(99),a.join('|'),a.toString(),a.toString===Array.prototype.toString].join(':')`,
+        expected: "true:-1:1:3:-1:3::NaN|0|3|3:NaN,0,3,3:true",
+    },
+    {
+        source: `var a=new Uint8Array([1,2]);Object.defineProperty(a,'length',{get(){throw 1;}});var i=Array.prototype.values.call(a);
+            [i.next().value,i.next().value,i.next().done,Array.from(a.keys()).join(','),Array.from(a.entries()).map(x=>x.join('=')).join(','),a[Symbol.iterator]===a.values].join(':')`,
+        expected: "1:2:true:0,1:0=1,1=2:true",
+    },
+    {
+        source: `var b=new ArrayBuffer(2,{maxByteLength:4}),a=new Uint8Array(b),i=a.values();a[0]=1;a[1]=2;var out=i.next().value;
+            b.resize(4);a[2]=3;out+=':'+i.next().value+':'+i.next().value;b.resize(0);out+=':'+i.next().done;b.resize(4);out+=':'+i.next().done;out`,
+        expected: "1:2:3:true:true",
+    },
+    {
+        source: `var b=new ArrayBuffer(2,{maxByteLength:4}),a=new Uint8Array(b,0,2),i=a.values();a[0]=5;b.resize(1);var out='';
+            try{i.next();}catch(e){out+=e.name;}b.resize(2);out+=':'+i.next().value;b.transfer();try{i.next();}catch(e){out+=':'+e.name;}out`,
+        expected: "TypeError:5:TypeError",
+    },
+    {
+        source: `var a=new Uint8Array([1,2]),b=new Uint8Array([1,2]);
+            var yes=a.includes(undefined,{valueOf(){a.buffer.transfer();return 0;}});
+            var no=b.indexOf(undefined,{valueOf(){b.buffer.transfer();return 0;}});yes+':'+no`,
+        expected: "true:-1",
+    },
+    {
+        source: `var a=new Uint8Array([1,2,3]);var out=a.join({toString(){a.buffer.transfer();return '-';}});
+            Number.prototype.toLocaleString=function(){return 'n'+this;};var b=new Uint8Array([4,5]);out+':'+b.toLocaleString()`,
+        expected: "--:n4,n5",
+    },
+    {
+        source: `class A extends Uint16Array{}var a=A.of(1,65537),b=A.from({0:3,1:4,length:2},function(v,i){return v+i+this.x;},{x:2});
+            [a instanceof A,a[0],a[1],b instanceof A,b[0],b[1],Uint8Array.from.length,Uint8Array.of.length].join(':')`,
+        expected: "true:1:1:true:5:7:1:0",
+    },
+    {
+        source: `var out='',n=0;var src={[Symbol.iterator](){out+='I';return {next(){out+='N';return n++<2?{value:n}:{done:true};}};}};
+            function C(len){out+='C'+len;return new Uint8Array(len);}
+            var a=Uint8Array.from.call(C,src,function(v,i){out+='M'+i;return v;});out+':'+a[0]+':'+a[1]`,
+        expected: "INNNC2M0M1:1:2",
+    },
+    {
+        source: `var out='';var src={get [Symbol.iterator](){out+='I';},get length(){out+='L';return 2;},get 0(){out+='0';return 7;},get 1(){out+='1';return 8;}};
+            function C(len){out+='C'+len;return new Uint8Array(len);}
+            Uint8Array.from.call(C,src,function(v,i){out+='M'+i;return v;});out`,
+        expected: "ILC20M01M1",
+    },
+    {
+        source: `var out='';var src={get [Symbol.iterator](){out+='wrong';return null;}};
+            try{Uint8Array.from.call({},src,7);}catch(e){out+=e.name;}
+            try{Uint8Array.from(src,7);}catch(e){out+=':'+e.name;}
+            for(var C of [function(){return {};},function(){return new Uint8Array(0);},function(){var a=new Uint8Array(2);a.buffer.transfer();return a;}]){
+                try{Uint8Array.of.call(C,1);}catch(e){out+=':'+e.name;}}out`,
+        expected: "TypeError:TypeError:TypeError:TypeError:TypeError",
+    },
+    {
+        source: `var a=Uint8Array.from('12');var b=BigInt64Array.of(1n,-2n);[a[0],a[1],b[0],b[1]].join(':')`,
+        expected: "1:2:1:-2",
+    },
+    {
         source: `var out='';for(var C of [Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float16Array,Float32Array,Float64Array]) {
             var a=new C([-1,257]);out+=a[0]+','+a[1]+','+a.BYTES_PER_ELEMENT+';';}out`,
         expected:
