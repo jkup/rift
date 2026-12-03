@@ -15,6 +15,42 @@ function run(text: string, realm: Realm = new Realm((_line: string) => {}, "scri
 }
 const cases: { source: string; expected: string }[] = [
     {
+        source: `var a=Uint8Array.fromHex('00fF7b');[a.toHex(),a.toBase64(),Uint8Array.fromBase64('AP97').join(','),Uint8Array.fromBase64('x-_y',{alphabet:'base64url'}).toBase64({alphabet:'base64url',omitPadding:true}),Uint8Array.fromHex('ff').toBase64({omitPadding:true})].join(':')`,
+        expected: "00ff7b:AP97:0,255,123:x-_y:/w",
+    },
+    {
+        source: `var b=new Uint8Array([9,9,9,9,9]),a=b.subarray(1,4),r=a.setFromHex('123456zz');var out=[r.read,r.written,b.toHex()].join(':');
+            try{a.setFromHex('aaffzz');}catch(e){out+=':'+e.name;}out+=':'+b.toHex();
+            try{a.setFromHex('123');}catch(e){out+=':'+e.name;}out+':'+b.toHex()`,
+        expected: "6:3:0912345609:SyntaxError:09aaff5609:SyntaxError:09aaff5609",
+    },
+    {
+        source: `var a=new Uint8Array(5),r=a.setFromBase64('Zm9vYmFy');[r.read,r.written,a.toHex()].join(':')`,
+        expected: "4:3:666f6f0000",
+    },
+    {
+        source: `var a=new Uint8Array(5),out='';try{a.setFromBase64('Zm9vZh==',{lastChunkHandling:'strict'});}catch(e){out=e.name;}out+':'+a.toHex()+':'+Uint8Array.fromBase64('Zh==').toHex()+':'+Uint8Array.fromBase64('Zm9vZg',{lastChunkHandling:'stop-before-partial'}).toHex()`,
+        expected: "SyntaxError:666f6f0000:66:666f6f",
+    },
+    {
+        source: `var a=new Uint8Array(0),r=a.setFromBase64('!');var out=r.read+':'+r.written;try{a.setFromHex('x');}catch(e){out+=':'+e.name;}out`,
+        expected: "0:0:SyntaxError",
+    },
+    {
+        source: `var a=new Uint8Array([1]),order='';try{a.toBase64({get alphabet(){order+='A';a.buffer.transfer();return 'base64';},get omitPadding(){order+='P';return false;}});}catch(e){order+=':'+e.name;}order`,
+        expected: "AP:TypeError",
+    },
+    {
+        source: `var b=new ArrayBuffer(4,{maxByteLength:8}),a=new Uint8Array(b),order='';var r=a.setFromBase64('Zg==',{get alphabet(){order+='A';b.resize(1);return 'base64';},get lastChunkHandling(){order+='L';return 'strict';}});[order,r.read,r.written,a.toHex()].join(':')`,
+        expected: "AL:4:1:66",
+    },
+    {
+        source: `var out='';try{Uint8Array.fromBase64('Zg==',{alphabet:{toString(){out+='bad';return 'base64';}}});}catch(e){out+=e.name;}
+            try{Uint8Array.prototype.toHex.call(new Uint8ClampedArray(1));}catch(e){out+=':'+e.name;}
+            var a=Uint8Array.fromHex.call(function(){throw 1;},'ff');out+':'+a[0]+':'+(Object.getPrototypeOf(a)===Uint8Array.prototype)`,
+        expected: "TypeError:TypeError:255:true",
+    },
+    {
         source: `var a=new Float64Array([NaN,3,0,-0,2,NaN,-Infinity,Infinity]);var same=a.sort()===a;
             [same,a.join(','),Object.is(a[1],-0),Object.is(a[2],0),Number.isNaN(a[6]),Number.isNaN(a[7])].join(':')`,
         expected: "true:-Infinity,0,0,2,3,Infinity,NaN,NaN:true:true:true:true",
@@ -322,13 +358,17 @@ for (const entry of cases) {
     }
 }
 const realm = new Realm((_line: string) => {}, "script");
-run("var a=new Uint8Array(10000); ''", realm);
+run("var a=new Uint8Array(10000),spaces=' '.repeat(1000),encoded='AA'.repeat(1000); ''", realm);
 for (const source of [
     "Reflect.ownKeys(a)",
     "Object.keys(a)",
     "Object.assign({},a)",
     "JSON.stringify(a)",
     "for(var k in a){}",
+    "a.toBase64()",
+    "a.toHex()",
+    "Uint8Array.fromBase64(spaces)",
+    "Uint8Array.fromHex(encoded)",
 ]) {
     const prepared = prepareBoundedScript({ id: "typed-keys-budget", text: source }, realm);
     if (prepared.kind !== "ready") {

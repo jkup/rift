@@ -8,6 +8,7 @@ import { registerTypedArrayCallbacks } from "./typed-array-callback.js";
 import { registerTypedArrayMutators } from "./typed-array-mutation.js";
 import { registerTypedArrayCopies } from "./typed-array-copy.js";
 import { registerTypedArraySort } from "./typed-array-sort.js";
+import { registerUint8ArrayText } from "./uint8array-text.js";
 import { wellKnownSpecies, wellKnownToStringTag } from "../symbols.js";
 import {
     languageFailure,
@@ -129,4 +130,5 @@ export function registerTypedArrays(realm: Realm): void {
     for (const kind of elementKinds) {
         registerConstructor(realm, base, kind);
     }
+    registerUint8ArrayText(realm);
 }
