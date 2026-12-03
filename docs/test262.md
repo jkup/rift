@@ -5,6 +5,77 @@ It reports the full local Test262 corpus selection on **2026-11-22**, using Rift
 native Windows driver and its default skip policy. It is not a claim of complete
 ECMAScript support or a measurement of the Node execution lane.
 
+## Binary API update (2026-12-03)
+
+ArrayBuffer, DataView and all twelve typed-array constructors are implemented,
+including Float16 and BigInt element types. Views share guest-owned storage;
+resizing and transfer/detachment update their bounds. Typed arrays implement
+integer-indexed properties, factories, iteration, callbacks, species, overlapping
+copies, stable numeric sorting and copying methods. Uint8Array also supports
+base64 and hex encoding. Allocation, enumeration and bulk work remain bounded by
+the execution budget.
+
+The full native comparison used baseline `14e9b335` (the same runtime present at
+`73419261`) and implementation `165a5483`, with clean Test262 revision
+`2e58f87d8350ad51224617a041c6e041d52f8444`, eight workers and unchanged default
+limits and policy. All variant identities, source hashes and transformed
+harness/test input hashes match.
+
+| Outcome | Before | After |
+| --- | ---: | ---: |
+| Pass | 73,812 | 79,218 |
+| Skip | 10,734 | 10,734 |
+| Unsupported | 9,241 | 9,241 |
+| Fail | 4,519 | 2,756 |
+| Resource limit | 1,180 | 1,384 |
+| Harness error | 3,847 | 0 |
+| Crash | 19 | 19 |
+| Total | 103,352 | 103,352 |
+
+Passing coverage increased from **71.42% to 76.65%**, gaining **5,406 variants
+and 5.23 percentage points**, with **no pass regressions**. Of the former harness
+errors, 3,607 now pass, 188 hit a resource limit and 52 fail in the test body.
+Another 1,799 formerly failing variants now pass and 16 hit a resource limit.
+Both full reports retain exit code 2 because the same 19 existing driver crashes
+remain. Neither run had timeouts, output limits, input errors, cancellations or
+unknown-variant files. Skips remain in every denominator.
+
+The five focused native family comparisons agree with the full run:
+
+| Family | Total | Pass before | Pass after | Fail after | Limit after | Skip |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| ArrayBuffer | 442 | 0 | 348 | 38 | 0 | 56 |
+| DataView | 1,120 | 0 | 862 | 22 | 0 | 236 |
+| TypedArray | 2,890 | 0 | 2,448 | 26 | 136 | 280 |
+| TypedArrayConstructors | 1,446 | 0 | 1,170 | 16 | 6 | 254 |
+| Uint8Array | 140 | 0 | 128 | 4 | 0 | 8 |
+| Total | 6,038 | 0 | 4,956 | 106 | 142 | 834 |
+
+All 106 remaining family failures require the separate immutable-ArrayBuffer
+proposal (84) or Proxy (22). The 142 limits are step-budget stops, including
+expanded constructor/input matrices in the harness. Separate diagnostics at one
+million steps passed 138; the remaining four passed at ten million steps.
+These diagnostic passes are **not** included in the official totals, which retain
+the original 100,000-step limit. SharedArrayBuffer, Atomics and Test262 host services
+remain outside this item, with their existing skip policy.
+
+Validation passed formatting, lint, nine readability tests, typecheck, 46 runner
+tests, all ten compiler probes, all **1,013 Node guest cases with no skips**, and
+24 Test262 runner checks under each of Node and native. The binary drivers and
+array-sort regression driver passed expected-result checks in both lanes. Native
+builds passed static-only compilation and the separate zero-dynamic coverage gate.
+Thirty thousand seeded Node comparisons also checked base64 partial writes and
+input-consumption counts. No structural allowance increased; two old exceptions
+were removed. The full native guest-driver suite was not rebuilt; native coverage
+used the focused drivers, compiler probes and complete Test262 corpus. The frozen
+observation-integration mismatch documented below remains a pre-existing limitation.
+
+The [comparison summary](data/test262-binary-summary.json) records counts,
+revisions, compiler pin, report/binary hashes and validation scope. Full runs reused
+the coverage-checked native driver from the focused run. Reproduce with
+`npm run test262` against the corpus revision above; select a family with
+`--filter built-ins/ArrayBuffer/` or the corresponding family name.
+
 ## Async completion update (2026-12-02)
 
 Async completion is now supported by the native corpus runner. The focused

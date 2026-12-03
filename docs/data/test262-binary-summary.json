@@ -1,0 +1,217 @@
+{
+  "date": "2026-12-03",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "baselineRevision": "14e9b3358248691f272d0113f90fe2cc4c837c64",
+  "implementationRevision": "165a5483da0532bed6854701b62153febbff3a93",
+  "method": "Full native runs reuse the static-only, zero-dynamic driver built by focused npm run test262. Same clean corpus revision, execution transport, feature policy, default limits and eight workers. All variant identities, test source hashes and transformed harness/test input hashes match.",
+  "compilerPin": {
+    "repository": "https://github.com/vercel-labs/scriptc.git",
+    "baseRevision": "6c60b0bcbfc6edd34ce5c1cdb588d42bdb7171ff",
+    "testedRevision": "f4f0d422d2051f7deef499a163bc4e7b97f6643c",
+    "sourceTree": "cc4868b5273a299ddca7414c0f848b42db638ba9",
+    "patch": "typed-weak-storage.patch",
+    "patchSha256": "0ea42244d343d63e8b8d76fbf7874df59b64f61b21c0414c831e12cd6b40aa92",
+    "buildDependencies": {
+      "node": "24.22.0",
+      "pnpm": "11.1.3",
+      "zig": "0.16.0",
+      "linuxLLVMHelper": {
+        "name": "@scriptc/llvm-linux-x64-gnu",
+        "version": "0.4.7",
+        "integrity": "sha512-6cqebbHdOQDk+kEAHmix2bbb4RxD0k0k/xNLGQvprDdot2zw+4g44/frM5VI/ZP2ryCPuPIfG0KRVAh2RX2v5Q==",
+        "archiveSha256": "5f685532ea6ac7d863a2af24780ad9863f6c308f176b462d84863d1dfb3c8746",
+        "helperSha256": "d0d73cf45e9686ad143803c57203a85b4b74d664019413eafa646a9bff255b84"
+      },
+      "windowsLLVMHelper": {
+        "name": "@scriptc/llvm-win32-x64-msvc",
+        "version": "0.4.7",
+        "integrity": "sha512-pNTo1d/tarCiN40PYbYoREc84NiaPEY6IghWsiE1/cKySdGzqC1Oi9ItHEQRTkEKayuj0eVngOYy+HvNJUAolw==",
+        "archiveSha256": "75942b9b33a559275f16578651248093a5d28d482577410844de1b19b7f12715",
+        "helperSha256": "f074804b1d87b42117ed45b5f6909219150cbe0d2716b5c238246b104169e3b9"
+      },
+      "macosArm64LLVMHelper": {
+        "name": "@scriptc/llvm-darwin-arm64",
+        "version": "0.4.7",
+        "integrity": "sha512-7ebKccmgGlddOCLfWbNPO27KwyaVswRr45+Faaf9lsZDgSC2jEpJYvcz1izrFITp+MyrhYQb2bZiEivv3RPfvQ==",
+        "archiveSha256": "26be0d728bd01a56bec1d89f3454c3db920f289947dc0614f0029496270a72e1",
+        "helperSha256": "a8da847d9e195edf29037a0b795b5e67c775dcd85a1b747d2ea5eddcb79ef268"
+      },
+      "macosX64LLVMHelper": {
+        "name": "@scriptc/llvm-darwin-x64",
+        "version": "0.4.7",
+        "integrity": "sha512-IqvvyXn4quKxYwHXsY2jk/hyEzmxDw1n2dqkCAQEncKGRuUdlo/6wqlU79EAkwb5c7otPhTXt5XoMUYYG6JPTw==",
+        "archiveSha256": "b4fa1ff8ceb3a38291a55b92c87c14d04cf8c8e454c7def5cc3c126e1a459397",
+        "helperSha256": "4f7a412d30264b8852b0dd482d8ef6923d9c5b169ba45f64f6b98e29838de5f6"
+      }
+    }
+  },
+  "platform": "Windows x64",
+  "lane": "native",
+  "workersPerRun": 8,
+  "limits": {
+    "sourceUnits": 100000,
+    "parseDepth": 128,
+    "steps": 100000,
+    "calls": 64,
+    "evaluationDepth": 256,
+    "wallMs": 10000,
+    "outputBytes": 1048576
+  },
+  "discoveredFiles": 53795,
+  "knownVariants": 103352,
+  "unknownVariantFiles": 0,
+  "before": {
+    "counts": {
+      "skip": 10734,
+      "pass": 73812,
+      "unsupported": 9241,
+      "resource-limit": 1180,
+      "fail": 4519,
+      "harness-error": 3847,
+      "crash": 19
+    },
+    "exitCode": 2,
+    "driverSha256": "b23c72952d6100fc86dfc71f82ad06d2a9a958ca64f1ef4a24f524ce448c1225",
+    "reportSha256": "f3e676a6c2366b960a7ccb8ae154d4c2d7c68065ab2623373a0bc4e78a5cb466",
+    "selectionSha256": "c37c9886cc5d95a79ac640979b15cba1e51cb7382474775d8b468581141574af"
+  },
+  "after": {
+    "counts": {
+      "skip": 10734,
+      "pass": 79218,
+      "unsupported": 9241,
+      "resource-limit": 1384,
+      "fail": 2756,
+      "crash": 19
+    },
+    "exitCode": 2,
+    "driverSha256": "4a05f7080ee5c2848fffc0cfaabcaa2548ba343660b88b09a25090331276c1b9",
+    "reportSha256": "55cb6e748cd393a1a2be803a487a4ee837e855df52eb13d0233287ddef7aabd8",
+    "selectionSha256": "c37c9886cc5d95a79ac640979b15cba1e51cb7382474775d8b468581141574af"
+  },
+  "newlyPassing": 5406,
+  "netPassingGain": 5406,
+  "percentagePointGain": 5.23066800835978,
+  "passRegressions": [],
+  "families": [
+    {
+      "name": "ArrayBuffer",
+      "total": 442,
+      "before": {
+        "fail": 376,
+        "harness-error": 10,
+        "skip": 56
+      },
+      "after": {
+        "pass": 348,
+        "skip": 56,
+        "fail": 38
+      }
+    },
+    {
+      "name": "DataView",
+      "total": 1120,
+      "before": {
+        "skip": 236,
+        "fail": 884
+      },
+      "after": {
+        "skip": 236,
+        "pass": 862,
+        "fail": 22
+      }
+    },
+    {
+      "name": "TypedArray",
+      "total": 2890,
+      "before": {
+        "harness-error": 2578,
+        "skip": 280,
+        "fail": 32
+      },
+      "after": {
+        "pass": 2448,
+        "skip": 280,
+        "resource-limit": 136,
+        "fail": 26
+      }
+    },
+    {
+      "name": "TypedArrayConstructors",
+      "total": 1446,
+      "before": {
+        "fail": 222,
+        "harness-error": 970,
+        "skip": 254
+      },
+      "after": {
+        "pass": 1170,
+        "skip": 254,
+        "resource-limit": 6,
+        "fail": 16
+      }
+    },
+    {
+      "name": "Uint8Array",
+      "total": 140,
+      "before": {
+        "fail": 124,
+        "skip": 8,
+        "harness-error": 8
+      },
+      "after": {
+        "pass": 128,
+        "skip": 8,
+        "fail": 4
+      }
+    }
+  ],
+  "transitions": {
+    "fail -> pass": 1799,
+    "harness-error -> pass": 3607,
+    "fail -> resource-limit": 16,
+    "harness-error -> resource-limit": 188,
+    "harness-error -> fail": 52
+  },
+  "focusedReports": {
+    "ArrayBuffer": "run-xVgLPt",
+    "DataView": "run-we6PCC",
+    "TypedArrayAndConstructors": "run-Gnk5wx",
+    "Uint8Array": "run-UHkTfo"
+  },
+  "focusedRemaining": {
+    "immutableBufferFailures": 84,
+    "proxyFailures": 22,
+    "stepLimits": 142,
+    "skips": 834
+  },
+  "budgetDiagnostics": {
+    "excludedFromOfficialCounts": true,
+    "steps1000000": {
+      "selected": 142,
+      "pass": 138,
+      "resourceLimit": 4
+    },
+    "steps10000000": {
+      "selected": 4,
+      "pass": 4
+    }
+  },
+  "validation": {
+    "nodeGuests": {
+      "pass": 1013,
+      "fail": 0,
+      "skip": 0
+    },
+    "compilerProbes": 10,
+    "runnerTests": 46,
+    "readabilityTests": 9,
+    "test262RunnerTests": {
+      "node": 24,
+      "native": 24
+    },
+    "staticOnly": true,
+    "dynamicStatements": 0,
+    "fullNativeGuestSuiteRebuilt": false
+  }
+}
