@@ -20,6 +20,7 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/host/` | Observation drivers, conformance controls and wire serialization for host tooling. |
 | `src/script-environment.ts`, `src/global-environment.ts` | Bindings and scope lookup. |
 | `src/realm.ts`, `src/runtime.ts`, `src/builtins/` | Guest values, objects and built-in operations. |
+| `src/binary-buffer.ts`, `src/binary-elements.ts`, `src/typed-array-object.ts` | Guest buffer storage, view bounds, numeric byte conversions and integer-indexed properties. |
 | `src/temporal/`, `src/builtins/temporal/` | ISO calendar arithmetic, Temporal objects and guest-facing methods. |
 | `src/regexp/`, `src/builtins/regexp/` | Pattern types, parsing, matching and guest-facing RegExp methods. |
 | `src/time-zone/` | Zone lookup, local-time resolution, recurrence rules and generated IANA tables. |
@@ -58,6 +59,9 @@ For a small builtin, read
 Rift implements the areas below, with incomplete ECMAScript conformance. See the
 [Test262 results by API and language area](test262.md) for measured passes and gaps.
 “Implemented” describes available functionality, not a claim that every test passes.
+This table describes the current source's Script profile; older release packages
+retain the capabilities of their recorded revisions. The latest full native
+measurement is **79,218 / 103,352 (76.65%, 2026-12-03)**, including skips.
 
 | Area | Availability | Scope and limits |
 | --- | --- | --- |
@@ -71,7 +75,7 @@ Rift implements the areas below, with incomplete ECMAScript conformance. See the
 | Date and Temporal | Implemented within scope | Date defaults to UTC with selectable pinned IANA zones; Temporal supports ISO-calendar operations. |
 | RegExp | Partial | Unicode mode, property escapes, backreferences, lookaround, scoped modifiers, RegExp.escape and legacy compile/static accessors; no Unicode sets. |
 | WeakMap and WeakSet | Partial | Patched native compiler typed weak storage; no weak symbol keys. |
-| Typed arrays, ArrayBuffer and DataView | Supported, bounded | Fixed and resizable buffers, transfer/detachment, shared views, all Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. SharedArrayBuffer, Atomics and immutable buffers remain unavailable. |
+| Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed and resizable buffers, transfer/detachment, views over the same buffer, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. SharedArrayBuffer, Atomics and immutable buffers remain unavailable. |
 | Modules and Intl | Unsupported | Explicitly skipped by the corpus runner. |
 | WeakRef and FinalizationRegistry | Unsupported | Explicit feature skips in the corpus runner. |
 | Shared memory and Atomics | Unsupported | Explicit feature skips; no agent/shared-memory services. |
@@ -80,9 +84,9 @@ Rift implements the areas below, with incomplete ECMAScript conformance. See the
 Source size, recursion, execution steps and some operations have explicit limits.
 An unsupported operation or resource stop is distinct from a guest exception.
 
-Known followups include native Number.toPrecision exponential formatting, eval
-source tracking (`unregistered Script source`) and escaped class-name ranges
-(`invalid class source range`). A passing Node test does not prove native behavior.
+Known followups include native Number.toPrecision exponential formatting and eval
+source tracking (`unregistered Script source`). The latest full native run retains
+19 existing driver crashes. A passing Node test does not prove native behavior.
 
 ## Number formatting
 

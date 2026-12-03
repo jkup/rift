@@ -15,12 +15,22 @@ Rift is a work in progress. It runs JavaScript scripts, but does not support
 modules (`import`/`export`) or provide Node.js or browser APIs such as filesystem
 access, networking or the DOM. See [supported features and limits](docs/architecture.md#supported-features-and-limits)
 for supported JavaScript features and other known gaps.
-The [Test262 support tables](docs/test262.md) show measured results by API and
-language area, including failures, skips and execution limits.
+The current source includes ArrayBuffer, DataView and all twelve typed-array
+constructors, with resizable buffers, transfer/detachment and Uint8Array base64/hex
+methods. The Test262 runner also supports async completion.
+
+The latest full **Windows x64 native** Test262 run (2026-12-03, source `8851071a`)
+passed **79,218 / 103,352 variants (76.65%)**, including skips in the denominator.
+Conformance remains incomplete, with 19 existing driver crashes. The
+[current support tables and limitations](docs/test262.md) report every outcome
+by API and language area; this score does not describe older release binaries.
 
 ## Try Rift
 
-Download a native preview and run it without installing Node.js or build tools:
+The downloads below are the **2026-11-20.4 historical preview**. They predate the
+binary APIs and async Test262 runner support described above. Use
+[Run from source](#run-from-source) for the current feature set. These older
+previews can be run without installing Node.js or build tools:
 
 | Platform | Download |
 | --- | --- |

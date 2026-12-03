@@ -1,5 +1,11 @@
 # Test262
 
+The [current full report](../../docs/test262.md) and
+[JSON summary](../../docs/data/test262-summary.json) describe the 2026-12-03 native
+run: **79,218 / 103,352 passing variants (76.65%)**, including skips. Dated
+snapshots and implementation comparisons are historical; a new runner invocation
+writes a local report and does not automatically refresh those documentation files.
+
 ## Native corpus runner
 
 With the [pinned compiler](../../toolchain/scriptc/README.md) installed:
