@@ -5,6 +5,7 @@ import { constructTypedArray } from "../typed-array-create.js";
 import { registerTypedArrayFactories } from "./typed-array-factory.js";
 import { registerTypedArrayReads } from "./typed-array-read.js";
 import { registerTypedArrayCallbacks } from "./typed-array-callback.js";
+import { registerTypedArrayMutators } from "./typed-array-mutation.js";
 import { wellKnownSpecies, wellKnownToStringTag } from "../symbols.js";
 import {
     languageFailure,
@@ -112,6 +113,7 @@ export function registerTypedArrays(realm: Realm): void {
     registerTypedArrayFactories(realm, base);
     registerTypedArrayReads(realm);
     registerTypedArrayCallbacks(realm);
+    registerTypedArrayMutators(realm);
     for (const name of ["buffer", "byteLength", "byteOffset", "length", "tag"]) {
         const key = name === "tag" ? wellKnownToStringTag : name;
         const getterName = name === "tag" ? "get [Symbol.toStringTag]" : "get " + name;

@@ -15,6 +15,44 @@ function run(text: string, realm: Realm = new Realm((_line: string) => {}, "scri
 }
 const cases: { source: string; expected: string }[] = [
     {
+        source: `var a=new Uint8Array([1,2,3,4]);var x=a.fill(9,1,3)===a;var y=a.copyWithin(1,0,3)===a;var z=a.reverse()===a;[x,y,z,a.join(',')].join(':')`,
+        expected: "true:true:true:9,9,1,1",
+    },
+    {
+        source: `var a=new Uint8Array([1,2,3,4]);a.set(new Uint8Array(a.buffer,0,3),1);var b=new Uint8Array([1,2,3,4]);b.set(new Uint8Array(b.buffer,1,3),0);a.join(',')+':'+b.join(',')`,
+        expected: "1,1,2,3:2,3,4,4",
+    },
+    {
+        source: `var b=new ArrayBuffer(8),a=new Uint8Array(b),s=new Uint16Array(b,0,3);s[0]=257;s[1]=514;s[2]=771;a.set(s,2);a.join(',')`,
+        expected: "1,1,1,2,3,3,0,0",
+    },
+    {
+        source: `var b=new ArrayBuffer(12),d=new DataView(b);d.setUint32(0,0x7fc00123,true);d.setUint32(4,0x7fc00456,true);var a=new Float32Array(b);a.copyWithin(1,0,2);[d.getUint32(4,true),d.getUint32(8,true)].join(':')`,
+        expected: "2143289635:2143290454",
+    },
+    {
+        source: `var b=new ArrayBuffer(4,{maxByteLength:8}),a=new Uint8Array(b);a.set([1,2,3,4]);var order='';
+            a.fill({valueOf(){order+='V';return 7;}},{valueOf(){order+='S';return 0;}},{valueOf(){order+='E';b.resize(2);return 4;}});order+':'+a.join(',')`,
+        expected: "VSE:7,7",
+    },
+    {
+        source: `var a=new Uint8Array([1,2]),order='';var src={get length(){order+='L';return 2;},get 0(){order+='0';a.buffer.transfer();return {valueOf(){order+='V';return 4;}};},get 1(){order+='1';return 5;}};
+            a.set(src,{valueOf(){order+='O';return 0;}});order+':'+a.length`,
+        expected: "OL0V1:0",
+    },
+    {
+        source: `var a=new Uint8Array(1),out='';a.buffer.transfer();
+            try{a.set([],{valueOf(){out+='O';return -1;}});}catch(e){out+=e.name;}
+            var b=new Uint8Array(0);try{b.set({get length(){out+='L';return 0;}},Infinity);}catch(e){out+=':'+e.name;}
+            try{b.set(new BigInt64Array(0));}catch(e){out+=':'+e.name;}out`,
+        expected: "ORangeErrorL:RangeError:TypeError",
+    },
+    {
+        source: `var a=new Uint8Array(2),out='';try{a.fill({valueOf(){a.buffer.transfer();return 1;}},0,0);}catch(e){out+=e.name;}
+            var b=new Uint8Array(2);var r=b.copyWithin({valueOf(){b.buffer.transfer();return 2;}},0);out+':'+(r===b)`,
+        expected: "TypeError:true",
+    },
+    {
         source: `var a=new Uint8Array([1,2,3]),trace='';var m=a.map(function(v,i,o){trace+=i+':'+(o===a)+':'+arguments.length+';';return v+this.n;},{n:3});
             [trace,m.join(','),a.filter(v=>v%2).join(','),a.every(v=>v>0),a.some(v=>v===2),a.find(v=>v>1),a.findIndex(v=>v>1),a.findLast(v=>v>1),a.findLastIndex(v=>v>1)].join('|')`,
         expected: "0:true:3;1:true:3;2:true:3;|4,5,6|1,3|true|true|2|1|3|2",

@@ -125,9 +125,26 @@ export function copyBufferBytes(
     sourceOffset: number,
     count: number,
 ): void {
-    // Callers already checked bounds and charged the operation. This forward
-    // copy is for distinct buffers or ranges whose overlap is explicitly safe.
+    // Callers already checked bounds and charged the operation. Forward order
+    // is explicit: species-created views can require sequential overlapping
+    // reads/writes. Use moveBufferBytes when the operation requires a snapshot.
     for (let index = 0; index < count; index++) {
         target.bytes[targetOffset + index] = source.bytes[sourceOffset + index];
+    }
+}
+
+export function moveBufferBytes(
+    target: GuestArrayBuffer,
+    targetOffset: number,
+    source: GuestArrayBuffer,
+    sourceOffset: number,
+    count: number,
+): void {
+    if (target === source && targetOffset > sourceOffset && targetOffset < sourceOffset + count) {
+        for (let index = count - 1; index >= 0; index--) {
+            target.bytes[targetOffset + index] = source.bytes[sourceOffset + index];
+        }
+    } else {
+        copyBufferBytes(target, targetOffset, source, sourceOffset, count);
     }
 }
