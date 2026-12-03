@@ -1,6 +1,6 @@
 import type { Realm } from "../realm.js";
 import { GuestTypedArray } from "../typed-array-object.js";
-import { elementSize, type ElementKind } from "../binary-elements.js";
+import { elementKinds, elementSize, type ElementKind } from "../binary-elements.js";
 import { constructTypedArray } from "../typed-array-create.js";
 import { wellKnownSpecies, wellKnownToStringTag } from "../symbols.js";
 import {
@@ -114,5 +114,7 @@ export function registerTypedArrays(realm: Realm): void {
         );
         proto.bootstrapDefine(key, { get: { kind: "object", object: getter }, configurable: true });
     }
-    registerConstructor(realm, base, "Uint8");
+    for (const kind of elementKinds) {
+        registerConstructor(realm, base, kind);
+    }
 }

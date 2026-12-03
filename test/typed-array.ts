@@ -15,6 +15,38 @@ function run(text: string, realm: Realm = new Realm((_line: string) => {}, "scri
 }
 const cases: { source: string; expected: string }[] = [
     {
+        source: `var out='';for(var C of [Int8Array,Uint8Array,Uint8ClampedArray,Int16Array,Uint16Array,Int32Array,Uint32Array,Float16Array,Float32Array,Float64Array]) {
+            var a=new C([-1,257]);out+=a[0]+','+a[1]+','+a.BYTES_PER_ELEMENT+';';}out`,
+        expected:
+            "-1,1,1;255,1,1;0,255,1;-1,257,2;65535,257,2;-1,257,4;4294967295,257,4;-1,257,2;-1,257,4;-1,257,8;",
+    },
+    {
+        source: `var a=new Uint8ClampedArray([NaN,-1,0.5,1.5,2.5,254.5,255.5,Infinity]);Array.prototype.join.call(a,':')`,
+        expected: "0:0:0:2:2:254:255:255",
+    },
+    {
+        source: `var a=new BigInt64Array([-1n,9223372036854775808n]),b=new BigUint64Array(a);[a[0],a[1],b[0],b[1],b.BYTES_PER_ELEMENT].join(':')`,
+        expected: "-1:-9223372036854775808:18446744073709551615:9223372036854775808:8",
+    },
+    {
+        source: `var out='';for(var f of [()=>new BigInt64Array([1]),()=>new Int8Array([1n]),()=>new Int8Array(new BigInt64Array(0)),()=>new BigInt64Array(new Int8Array(0)),()=>new Uint16Array(new ArrayBuffer(3)),()=>new Uint32Array(new ArrayBuffer(8),1)]){
+            try{f();}catch(e){out+=e.name+',';}}out`,
+        expected: "TypeError,TypeError,TypeError,TypeError,RangeError,RangeError,",
+    },
+    {
+        source: `var b=new ArrayBuffer(8),d=new DataView(b),f=new Float32Array(b),u=new Uint32Array(b);f[0]=-0;d.setFloat32(4,1.5,true);[Object.is(f[0],-0),u[0],f[1],u[1]].join(':')`,
+        expected: "true:2147483648:1.5:1069547520",
+    },
+    {
+        source: `var b=new ArrayBuffer(6,{maxByteLength:12}),a=new Uint16Array(b,2),f=new Uint16Array(b,2,2);a[0]=65535;b.resize(5);
+            var out=[a.length,a.byteLength,f.length,a[0]].join(':');b.resize(8);out+=':'+a.length+':'+f.length+':'+a[1];out`,
+        expected: "1:2:0:65535:3:2:0",
+    },
+    {
+        source: `var b=new ArrayBuffer(4),d=new DataView(b);d.setUint32(0,0x7fc00123,true);var a=new Float32Array(b),c=new Float32Array(a);new DataView(c.buffer).getUint32(0,true)+':'+Number.isNaN(c[0])`,
+        expected: "2143289635:true",
+    },
+    {
         source: `var a=new Uint8Array([1,258,-1]);[a.length,a.byteLength,a.byteOffset,a[0],a[1],a[2],a[3],ArrayBuffer.isView(a),Object.prototype.toString.call(a)].join(':')`,
         expected: "3:3:0:1:2:255::true:[object Uint8Array]",
     },
