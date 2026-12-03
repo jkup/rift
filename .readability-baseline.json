@@ -447,12 +447,6 @@
         },
         {
             "filename": "src/realm.ts",
-            "name": "<module>",
-            "rule": "fileLines",
-            "value": 610
-        },
-        {
-            "filename": "src/realm.ts",
             "name": "Realm.constructor.callback",
             "rule": "functionLines",
             "value": 174
@@ -917,7 +911,7 @@
             "filename": "tools/run-guests.mjs",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 3118
+            "value": 2564
         },
         {
             "filename": "tools/test262/dispatch-controls.test.mjs",

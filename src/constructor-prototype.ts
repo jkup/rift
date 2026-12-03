@@ -3,6 +3,7 @@ import type { ObjectCompletion } from "./object-conversion.js";
 import type { Location } from "./syntax.js";
 
 export type ConstructorPrototype =
+    | "ArrayBuffer"
     | "Iterator"
     | "DisposableStack"
     | "Temporal.ZonedDateTime"
@@ -61,6 +62,8 @@ export function getPrototypeFromConstructor(
     // Bound callable metadata retains its target's Realm; proxies are unsupported.
     const realm = callable.realm;
     switch (intrinsic) {
+        case "ArrayBuffer":
+            return { type: "normal", value: realm.binary.arrayBufferPrototype };
         case "DisposableStack":
             return { type: "normal", value: realm.disposableStackPrototype };
         case "Iterator":

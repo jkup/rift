@@ -3,6 +3,9 @@ import { registerDate } from "./builtins/date.js";
 import { registerTemporal } from "./builtins/temporal/temporal.js";
 import { registerBigInt } from "./builtins/bigint.js";
 import { registerDisposableStack } from "./builtins/disposable-stack.js";
+import { registerArrayBuffer } from "./builtins/array-buffer.js";
+import { BinaryIntrinsics } from "./binary-intrinsics.js";
+import { createTemplateObject } from "./template-object.js";
 import { registerConsole } from "./builtins/console.js";
 import type { TemplateObjectExpr } from "./syntax.js";
 import { registerAsyncIterators } from "./async-iterator.js";
@@ -122,37 +125,11 @@ export class Realm {
         if (cached !== undefined) {
             return normal({ kind: "object", object: cached });
         }
-        const template = this.createArray(),
-            raw = this.createArray();
-        for (let i = 0; i < site.cooked.length; i++) {
-            const tick = context.tick(site.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            const text = site.cooked[i];
-            template.bootstrapDefine(String(i), {
-                value: text === null ? UNDEFINED : { kind: "string", value: text },
-                writable: false,
-                enumerable: true,
-                configurable: false,
-            });
-            raw.bootstrapDefine(String(i), {
-                value: { kind: "string", value: site.raw[i] },
-                writable: false,
-                enumerable: true,
-                configurable: false,
-            });
+        const created = createTemplateObject(site, context, this);
+        if (created.type === "throw") {
+            return created;
         }
-        raw.bootstrapDefine("length", { writable: false });
-        raw.preventExtensions();
-        template.bootstrapDefine("raw", {
-            value: { kind: "object", object: raw },
-            writable: false,
-            enumerable: false,
-            configurable: false,
-        });
-        template.bootstrapDefine("length", { writable: false });
-        template.preventExtensions();
+        const template = created.value;
         this.templateMap.set(site, template);
         return normal({ kind: "object", object: template });
     }
@@ -185,6 +162,7 @@ export class Realm {
     readonly weakMapPrototype: GuestObject;
     readonly weakSetPrototype: GuestObject;
     readonly disposableStackPrototype: GuestObject;
+    readonly binary: BinaryIntrinsics;
     readonly mapIteratorPrototype: GuestObject;
     readonly setPrototype: GuestObject;
     readonly setIteratorPrototype: GuestObject;
@@ -269,6 +247,7 @@ export class Realm {
         this.weakMapPrototype = new GuestObject(this.objectPrototype);
         this.weakSetPrototype = new GuestObject(this.objectPrototype);
         this.disposableStackPrototype = new GuestObject(this.objectPrototype);
+        this.binary = new BinaryIntrinsics(this.objectPrototype);
         this.mapIteratorPrototype = new GuestObject(this.iteratorPrototype);
         this.setPrototype = new GuestObject(this.objectPrototype);
         this.setIteratorPrototype = new GuestObject(this.iteratorPrototype);
@@ -371,16 +350,20 @@ export class Realm {
             this.arrayValues = registerArrayIterators(this);
             registerStringIterator(this);
             registerStringSearch(this);
-            registerMap(this);
-            registerWeakMap(this);
-            registerWeakSet(this);
+            this.installMaps();
             registerDisposableStack(this);
+            this.binary.arrayBufferConstructor = registerArrayBuffer(this);
             registerMapIterators(this);
             registerSet(this);
             registerSetIterators(this);
             registerTemporal(this);
             registerDate(this);
         }
+    }
+    private installMaps(): void {
+        registerMap(this);
+        registerWeakMap(this);
+        registerWeakSet(this);
     }
     get global(): Environment {
         if (this.legacyGlobal === null) {

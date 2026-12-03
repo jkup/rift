@@ -43,6 +43,7 @@ export const scriptGlobalKeys = [
     "WeakMap",
     "WeakSet",
     "DisposableStack",
+    "ArrayBuffer",
     "Set",
     "Temporal",
     "Date",
