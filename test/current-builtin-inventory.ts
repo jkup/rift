@@ -6,6 +6,7 @@ export const scriptGlobalKeys = [
     "console",
     "Function",
     "Reflect",
+    "Proxy",
     "Promise",
     "RegExp",
     "globalThis",
