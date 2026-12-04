@@ -68,8 +68,9 @@ const conflict = prepareBoundedScript(
     new Realm((_line: string): void => {}, "script"),
 );
 check(
-    conflict.kind === "conflict" &&
-        conflict.conflict.kind === "duplicate-lexical" &&
+    conflict.kind === "blocked" &&
+        conflict.rejection.kind === "syntax-error" &&
+        conflict.rejection.ruleCode === "declaration-conflict" &&
         conflict.diagnostic.phase === "parse",
     "shared CaseBlock lexical conflict",
 );

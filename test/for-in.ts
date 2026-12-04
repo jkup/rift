@@ -90,11 +90,14 @@ for (const prefix of ["", "'use strict';"]) {
                 " k in {a:1,b:2}){let k=9;a.push(k);}a.join(',')==='9,9';",
         );
         for (const body of ["var k;", "{var k;}", "{if(false){var k;}}"]) {
+            const conflict = prepareBoundedScript(
+                { id: "conflict", text: prefix + "for(" + kind + " k in {})" + body },
+                fresh(),
+            );
             check(
-                prepareBoundedScript(
-                    { id: "conflict", text: prefix + "for(" + kind + " k in {})" + body },
-                    fresh(),
-                ).kind === "conflict",
+                conflict.kind === "blocked" &&
+                    conflict.rejection.kind === "syntax-error" &&
+                    conflict.rejection.ruleCode === "declaration-conflict",
                 "head/body conflict",
             );
         }

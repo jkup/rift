@@ -83,11 +83,14 @@ for (const kind of ["let", "const"]) {
             "loop completion value",
         );
         for (const body of ["var x;", "{var x;}", "{if(false){var x;}}"]) {
+            const conflict = prepareBoundedScript(
+                { id: "conflict", text: prefix + "for(" + kind + " x of [])" + body },
+                fresh(),
+            );
             check(
-                prepareBoundedScript(
-                    { id: "conflict", text: prefix + "for(" + kind + " x of [])" + body },
-                    fresh(),
-                ).kind === "conflict",
+                conflict.kind === "blocked" &&
+                    conflict.rejection.kind === "syntax-error" &&
+                    conflict.rejection.ruleCode === "declaration-conflict",
                 "head/body var conflict",
             );
         }

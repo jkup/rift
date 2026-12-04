@@ -141,8 +141,11 @@ for (const source of [
     "{const x=1;var x;}",
     "switch(1){case 1:const x=1;break;case 2:const x=2;}",
 ]) {
+    const conflict = prepareBoundedScript({ id: "conflict", text: source }, fresh());
     check(
-        prepareBoundedScript({ id: "conflict", text: source }, fresh()).kind === "conflict",
+        conflict.kind === "blocked" &&
+            conflict.rejection.kind === "syntax-error" &&
+            conflict.rejection.ruleCode === "declaration-conflict",
         "conflict " + source,
     );
 }

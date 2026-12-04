@@ -62,11 +62,14 @@ for (const prefix of ["", "'use strict';"]) {
     }
     for (const kind of ["let", "const"]) {
         for (const body of ["var i;", "{var i;}", "{if(false){var i;}}"]) {
+            const conflict = prepareBoundedScript(
+                { id: "conflict", text: prefix + "for(" + kind + " i=0;false;)" + body },
+                fresh(),
+            );
             check(
-                prepareBoundedScript(
-                    { id: "conflict", text: prefix + "for(" + kind + " i=0;false;)" + body },
-                    fresh(),
-                ).kind === "conflict",
+                conflict.kind === "blocked" &&
+                    conflict.rejection.kind === "syntax-error" &&
+                    conflict.rejection.ruleCode === "declaration-conflict",
                 "head/body var conflict",
             );
         }

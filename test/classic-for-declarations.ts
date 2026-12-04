@@ -167,8 +167,15 @@ for (const [id, text] of invalid) {
         id === "duplicate-let" || id === "duplicate-pattern" || id === "lexical-var-conflict"
             ? "conflict"
             : "blocked";
-    if (prepared.kind !== expected) {
+    if (prepared.kind !== "blocked") {
         throw new Error("invalid loop phase: " + id);
+    }
+    if (
+        expected === "conflict" &&
+        (prepared.rejection.kind !== "syntax-error" ||
+            prepared.rejection.ruleCode !== "declaration-conflict")
+    ) {
+        throw new Error("conflict certification: " + id);
     }
     if (prepared.diagnostic.phase !== "parse" || prepared.diagnostic.name !== "SyntaxError") {
         throw new Error("invalid loop diagnostic: " + id);

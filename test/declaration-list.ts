@@ -169,8 +169,16 @@ for (const item of negative) {
         { id: "negative-list", text: item.text },
         new Realm((_line: string) => {}, "script"),
     );
-    if (result.kind !== item.kind) {
+    if (result.kind !== (item.kind === "conflict" ? "blocked" : item.kind)) {
         throw new Error("negative kind " + item.text);
+    }
+    if (
+        item.kind === "conflict" &&
+        (result.kind !== "blocked" ||
+            result.rejection.kind !== "syntax-error" ||
+            result.rejection.ruleCode !== "declaration-conflict")
+    ) {
+        throw new Error("conflict certification: " + item.text);
     }
     if (result.kind === "ready" || result.kind === "profile-rejected") {
         throw new Error("negative admitted");
