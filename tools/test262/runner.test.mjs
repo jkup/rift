@@ -13,6 +13,7 @@ import {
 } from "./runner-execute.mjs";
 import { parseScriptDriverResult } from "./script-driver-result.mjs";
 import { options, summarize } from "./run.mjs";
+import { needsUnsupportedHost } from "./host-services.mjs";
 import { mapConcurrent } from "../native-build-runner.mjs";
 
 const scratchRoot = resolve("build/test262-runner-tests");
@@ -49,6 +50,242 @@ async function prepare(name, frontmatter, source) {
     );
     return store.prepare(path, policy);
 }
+
+test("host planning distinguishes supported services from actual unsupported references", () => {
+    for (const text of [
+        "// $262.agent.start(); $DONE();\n1;",
+        "'$262.agent and $DONE';",
+        "/\\$262.agent/;",
+        "$262.createRealm().global;",
+        "$262['detachArrayBuffer'](buffer);",
+        "$262.evalScript('var x = 1');",
+    ]) {
+        assert.equal(needsUnsupportedHost(text, false), false, text);
+    }
+    for (const text of [
+        "$262.agent.start('');",
+        "$262.gc();",
+        "$262[key]();",
+        "$262['IsHTMLDDA']",
+        "$DONE();",
+        "eval('$262.agent.start()');",
+        "$262.evalScript('$262.gc()');",
+    ]) {
+        assert.equal(needsUnsupportedHost(text, false), true, text);
+    }
+});
+
+test("assignment-target certification parses the whole source before accepting an early error", async () => {
+    const invalid = [
+        "x - y = 1",
+        "(x + y) = 1",
+        "true = 1",
+        "null += 1",
+        "'text' = 1",
+        "this = 1",
+        "(x ? y : z) = 1",
+        "(x, y) = 1",
+        "(x = y) = 1",
+        "(function(){}) = 1",
+        "(class {}) = 1",
+        "new Object() = 1",
+        "x?.y = 1",
+        "++true",
+        "false--",
+        "(x + y)++",
+        "++(x + y)",
+    ];
+    for (const [index, source] of invalid.entries()) {
+        for (const row of await prepare(
+            "assignment-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "throw new Test262Error('body ran'); " + source + ";",
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.observation.result.ruleCode, "assignment-target");
+        }
+    }
+    const valid = `var x = 1, y = 2, z = { value: 3 }; x - y; (x) = 4; z.value += 1;
+        ++x; z.value--; (z?.value); (z?.value, z).value = 7;
+        assert.sameValue(x, 5); assert.sameValue(z.value, 7);`;
+    for (const row of await prepare("assignment-valid", "", valid)) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+    for (const [index, source] of [
+        "(x + y) = 1; import('x');",
+        "(x + y) = 1; @",
+        "f() = 1",
+        "(x + y) = 1; let duplicate; let duplicate;",
+    ].entries()) {
+        for (const row of await prepare(
+            "assignment-unsupported-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            assert.equal((await executeTest(row, execution)).status, "unsupported", source);
+        }
+    }
+});
+
+test("Test262 services preserve globals, realm identity, errors and buffer detachment", async () => {
+    const rows = await prepare(
+        "host-services",
+        "",
+        `
+        assert.sameValue($262.global, globalThis);
+        var other = $262.createRealm();
+        assert.notSameValue(other.global, globalThis);
+        assert.notSameValue(other.global.Object, Object);
+        assert.sameValue(other.global.$262, other);
+        assert.sameValue(other.evalScript('var answer = 40; let lexical = 2; answer + lexical;'), 42);
+        assert.sameValue(other.global.answer, 40);
+        assert.sameValue(other.evalScript('lexical += 1; lexical'), 3);
+        assert.sameValue(other.global.lexical, undefined);
+        assert.sameValue(typeof answer, 'undefined');
+        assert.sameValue(other.evalScript('this'), other.global);
+        assert.throws(other.global.TypeError, function() { other.evalScript('throw new TypeError()'); });
+        assert.throws(other.global.SyntaxError, function() { other.evalScript('return 1'); });
+        assert.throws(other.global.SyntaxError, function() { other.evalScript('let lexical;'); });
+        assert.sameValue(other.evalScript('var third = $262.createRealm(); third.evalScript("6 * 7")'), 42);
+        assert.sameValue(other.evalScript.call(null, 'answer'), 40);
+        var buffer = new ArrayBuffer(8), view = new Uint8Array(buffer), data = new DataView(buffer);
+        view[0] = 42;
+        assert.throws(TypeError, function() { $262.detachArrayBuffer(buffer, 1); });
+        assert.sameValue(view[0], 42);
+        assert.sameValue(other.detachArrayBuffer(buffer), undefined);
+        assert.sameValue(buffer.byteLength, 0);
+        assert.sameValue(view.length, 0);
+        assert.throws(TypeError, function() { data.getUint8(0); });
+        assert.sameValue($262.detachArrayBuffer(buffer), undefined);
+        assert.throws(TypeError, function() { $262.detachArrayBuffer({}); });
+        assert.throws(other.global.TypeError, function() { other.detachArrayBuffer({}); });
+    `,
+    );
+    for (const row of rows) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass", JSON.stringify(result));
+    }
+});
+
+test("Test262 generated source provenance survives uncaught throws and queued jobs", async () => {
+    const cases = [
+        [
+            "host-throw",
+            "negative:\n  phase: runtime\n  type: TypeError",
+            "$262.createRealm().evalScript('throw new TypeError()')",
+        ],
+        [
+            "host-function",
+            "negative:\n  phase: runtime\n  type: RangeError",
+            "$262.createRealm().evalScript('(function(){throw new RangeError()})')()",
+        ],
+        [
+            "host-jobs",
+            "flags: [async]",
+            "var other = $262.createRealm(); other.global.done = $DONE; other.evalScript('Promise.resolve().then(function(){ done(); });');",
+        ],
+        [
+            "guest-eval-source",
+            "negative:\n  phase: runtime\n  type: TypeError",
+            "$262.createRealm().global.eval('throw new TypeError()');",
+        ],
+        [
+            "guest-function-source",
+            "negative:\n  phase: runtime\n  type: RangeError",
+            "$262.createRealm().global.Function('throw new RangeError()')();",
+        ],
+        [
+            "nested-guest-eval",
+            "negative:\n  phase: runtime\n  type: TypeError",
+            "eval('eval(\"throw new TypeError()\")');",
+        ],
+        [
+            "host-from-eval",
+            "negative:\n  phase: runtime\n  type: TypeError",
+            "eval('$262.evalScript(\"throw new TypeError()\")');",
+        ],
+    ];
+    for (const [name, metadata, source] of cases) {
+        for (const row of await prepare(name, metadata, source)) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.throws(() =>
+                parseScriptDriverResult(
+                    Buffer.from(JSON.stringify(result.observation)),
+                    createBinding(row, defaultLimits),
+                ),
+            );
+        }
+    }
+});
+
+test("host registration decoder rejects forged parents, realms, sources and locations", async () => {
+    const [row] = await prepare(
+        "host-protocol",
+        "negative:\n  phase: runtime\n  type: TypeError",
+        "$262.createRealm().evalScript('throw new TypeError()');",
+    );
+    const result = await executeTest(row, execution);
+    assert.equal(result.status, "pass");
+    const binding = createBinding(row, defaultLimits);
+    const child = {
+        ...result.observation,
+        nonce: binding.nonce,
+        requestSha256: binding.requestSha256,
+    };
+    for (const mutate of [
+        (value) => {
+            value.host.realms[0].id = "test";
+        },
+        (value) => {
+            value.host.sources[0].id = row.inputs[0].unit.id;
+        },
+        (value) => {
+            value.host.sources[0].parent.unitId = value.host.sources[0].id;
+        },
+        (value) => {
+            value.host.sources[0].parent.location.line = 999999;
+        },
+        (value) => {
+            value.source.realmId = "unknown";
+        },
+        (value) => {
+            value.source.location.line = 999999;
+        },
+    ]) {
+        const invalid = structuredClone(child);
+        mutate(invalid);
+        assert.throws(
+            () => parseScriptDriverResult(Buffer.from(JSON.stringify(invalid)), binding, true),
+            /protocol/,
+        );
+    }
+});
+
+test("Test262 nested scripts share execution and source limits", async () => {
+    for (const [name, source, reason] of [
+        ["host-steps", "$262.evalScript('while(true){}');", "steps"],
+        [
+            "host-recursion",
+            "$262.evalScript('function f(){ $262.evalScript(\"f()\"); } f();');",
+            "calls",
+        ],
+        ["host-source", "$262.evalScript(' '.repeat(100001));", "source-units"],
+        ["host-realms", "while(true) { $262.createRealm(); }", "steps"],
+    ]) {
+        for (const row of await prepare(name, "", source)) {
+            const run =
+                name === "host-source"
+                    ? { ...execution, limits: { ...defaultLimits, steps: 1000000 } }
+                    : execution;
+            const result = await executeTest(row, run);
+            assert.equal(result.status, "resource-limit", JSON.stringify(result));
+            assert.equal(result.reason, reason);
+        }
+    }
+});
 
 test("metadata expands both modes; fixtures are not standalone tests", async () => {
     const rows = await prepare("variants", "", "assert.sameValue(1, 1);");
@@ -114,7 +351,12 @@ test("async planning loads completion before includes and retains unsupported ho
         assert.equal((await executeTest(row, execution)).status, "pass");
     }
     for (const [name, flags, source, reason] of [
-        ["async-host", "[async]", "$262.createRealm(); $DONE();", "profile:test262-host-services"],
+        [
+            "async-host",
+            "[async]",
+            "$262.agent.start(''); $DONE();",
+            "profile:test262-host-services",
+        ],
         ["unflagged-done", "[]", "$DONE();", "profile:test262-host-services"],
         ["async-module", "[async, module]", "$DONE();", "profile:module"],
         ["async-agent", "[async, CanBlockIsTrue]", "$DONE();", "profile:CanBlockIsTrue"],
@@ -272,7 +514,7 @@ test("async results are bound to the requested action and validate failure prove
     };
     const encode = (value) => Buffer.from(JSON.stringify(value));
     assert.equal(
-        parseScriptDriverResult(encode(child), binding).result.reasonCode,
+        parseScriptDriverResult(encode(child), binding, true).result.reasonCode,
         "missing-completion",
     );
     const sync = createBinding({ ...row, async: false }, defaultLimits);
@@ -285,6 +527,7 @@ test("async results are bound to the requested action and validate failure prove
                     requestSha256: sync.requestSha256,
                 }),
                 sync,
+                true,
             ),
         /protocol/,
     );
@@ -296,6 +539,7 @@ test("async results are bound to the requested action and validate failure prove
                     result: { kind: "async-failure", reasonCode: "job-throw" },
                 }),
                 binding,
+                true,
             ),
         /protocol/,
     );

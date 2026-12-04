@@ -293,7 +293,7 @@
             "filename": "src/host/script-observation.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 1162
+            "value": 1159
         },
         {
             "filename": "src/host/script-observation.ts",
@@ -347,7 +347,7 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 4593
+            "value": 4592
         },
         {
             "filename": "src/parser.ts",
@@ -551,7 +551,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11503
+            "value": 11496
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -635,13 +635,13 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.performEval.callback",
             "rule": "functionLines",
-            "value": 153
+            "value": 152
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.callScript.callback",
             "rule": "functionLines",
-            "value": 133
+            "value": 132
         },
         {
             "filename": "src/script-execution-internal.ts",

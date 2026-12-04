@@ -28,6 +28,12 @@ import { GuestArray } from "../array-object.js";
 import { wellKnownSpecies } from "../symbols.js";
 import { mapObject } from "../array-map.js";
 import { AsyncTestCompletion } from "./script-async-completion.js";
+import { Test262Host } from "./test262-host.js";
+import {
+    scriptSourceSite,
+    registeredRealmId,
+    verifyObservedHistory,
+} from "./script-source-site.js";
 import type {
     ChildV2,
     ObservationUnit,
@@ -88,10 +94,12 @@ class Attempt {
     private readyPrinted = false;
     private verified = false;
     private asyncCompletion: AsyncTestCompletion | null = null;
+    private host: Test262Host | null = null;
     constructor(
         private request: ScriptObservationRequest,
         private mode: "script-observation" | "conformance" = "script-observation",
         private preflightControl: boolean = false,
+        private test262 = false,
     ) {
         this.realms.set(this.realm, "test");
         if (request.action === "execute-async") {
@@ -106,23 +114,12 @@ class Attempt {
             : this.realm;
     }
     private realmId(realm: Realm): string {
-        const id = this.realms.get(realm);
-        if (id === undefined) {
-            throw new Error("unregistered entry Realm");
-        }
-        return id;
+        return registeredRealmId(realm, this.realms);
     }
     private site(snapshot: ScriptSourceSnapshot): ScriptSite {
-        const unitId = this.records.get(snapshot.record);
-        const realmId = this.realms.get(snapshot.realm);
-        if (unitId === undefined || unitId !== snapshot.unitId || realmId === undefined) {
-            throw new Error("unregistered Script source");
-        }
-        return {
-            unitId,
-            realmId,
-            location: { line: snapshot.loc.line, column: snapshot.loc.column },
-        };
+        return this.host === null
+            ? scriptSourceSite(snapshot, this.records, this.realms)
+            : this.host.site(snapshot);
     }
     private original(
         completion: ThrowCompletion,
@@ -158,7 +155,7 @@ class Attempt {
         source: ScriptSite | null,
         result: ScriptResult,
     ): ChildV2 {
-        return {
+        const answer: ChildV2 = {
             driverVersion: 2,
             nonce: this.request.nonce,
             requestSha256: this.request.requestSha256,
@@ -172,6 +169,10 @@ class Attempt {
             inspection: null,
             result,
         };
+        if (this.host !== null) {
+            answer.host = this.host.registrations();
+        }
+        return answer;
     }
     private observed(unit: ObservationUnit, observed: ObservedScriptEvaluation): ChildV2 {
         const evaluation = observed.evaluation;
@@ -329,6 +330,10 @@ class Attempt {
             maxCalls: this.request.calls,
         });
         this.session = session;
+        if (this.test262) {
+            this.host = new Test262Host(session, this.records, this.realms);
+            this.host.install(this.realm);
+        }
         let steps = 0;
         for (const unit of this.request.units) {
             const prepared = prepareBoundedScript(
@@ -360,18 +365,7 @@ class Attempt {
                 );
                 steps = state.steps;
             }
-            if (observed.source !== null) {
-                const history = session.inspect().lastAbrupt;
-                check(
-                    history !== null &&
-                        history.record === observed.source.record &&
-                        history.realm === observed.source.realm &&
-                        history.unitId === observed.source.unitId &&
-                        history.loc.line === observed.source.loc.line &&
-                        history.loc.column === observed.source.loc.column,
-                    "original history retained",
-                );
-            }
+            verifyObservedHistory(session, observed.source);
             if (
                 this.control.startsWith("guest-") &&
                 unit.id === "u" + (this.request.units.length - 2) &&
@@ -413,6 +407,9 @@ class Attempt {
                     answer.result = checkpoint.result;
                     answer.source =
                         checkpoint.source === null ? null : this.site(checkpoint.source);
+                    if (this.host !== null) {
+                        answer.host = this.host.registrations();
+                    }
                 }
                 return answer;
             }
@@ -834,7 +831,7 @@ class Attempt {
     }
 }
 
-export function observeScripts(request: ScriptObservationRequest): ChildV2 {
+export function observeScripts(request: ScriptObservationRequest, test262 = false): ChildV2 {
     if (
         !Number.isSafeInteger(request.steps) ||
         request.steps < 0 ||
@@ -853,7 +850,7 @@ export function observeScripts(request: ScriptObservationRequest): ChildV2 {
             throw new Error("invalid Script occurrence order");
         }
     }
-    return new Attempt(request).run();
+    return new Attempt(request, "script-observation", false, test262).run();
 }
 
 export function observeScriptControl(

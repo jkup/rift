@@ -425,24 +425,26 @@ function checkOperation(v, b, s) {
         site(v.inspection.original.site);
     }
 }
-function decode(json) {
+function decode(json, maximum = 65536) {
     if (Buffer.isBuffer(json)) {
-        need(json.length <= 65536);
+        need(json.length <= maximum);
         json = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(json);
     }
-    need(typeof json === "string" && Buffer.byteLength(json, "utf8") <= 65536);
+    need(typeof json === "string" && Buffer.byteLength(json, "utf8") <= maximum);
     const value = JSON.parse(json);
     const doc = parseDocument(json, { uniqueKeys: true, schema: "json", strict: true });
     need(doc.errors.length === 0 && doc.warnings.length === 0);
     return value;
 }
 
-export function parseScriptDriverResult(bytes, binding) {
+export function parseScriptDriverResult(bytes, binding, test262 = false) {
     const s = bindingState(binding);
     need(Buffer.isBuffer(bytes));
-    const v = decode(bytes);
+    const v = decode(bytes, test262 ? binding.limits.outputBytes : 65536);
+    const fields = test262 ? { host: (host) => registerHost(host, s, binding, v.operation) } : {};
     need(
         record(v, {
+            ...fields,
             driverVersion: one([2]),
             nonce: id,
             requestSha256: sha,
@@ -464,4 +466,46 @@ export function parseScriptDriverResult(bytes, binding) {
     );
     checkOperation(v, binding, s);
     return v;
+}
+
+// Only the Test262 route accepts runtime registrations. The historical closed
+// observation protocol remains unchanged. Every generated source is anchored to
+// a previously registered source, with independently checked location bounds.
+function registerHost(host, state, binding, operation) {
+    need(
+        record(host, {
+            realms: array((entry) => record(entry, { id, parent: siteShape })),
+            sources: array((entry) =>
+                record(entry, {
+                    id,
+                    text: (text) => typeof text === "string" && text.length <= 100000,
+                    parent: siteShape,
+                }),
+            ),
+        }),
+    );
+    for (const entry of host.realms) {
+        need(!state.realms.has(entry.id));
+        state.realms.add(entry.id);
+    }
+    for (const entry of host.sources) {
+        need(!state.units.has(entry.id));
+        const parent = state.units.get(entry.parent.unitId);
+        need(parent);
+        state.units.set(entry.id, { id: entry.id, ordinal: parent.ordinal, role: parent.role });
+        state.sources.set(entry.id, entry.text);
+    }
+    const current = binding.units.find((unit) => unit.id === operation?.unitId);
+    need(current);
+    for (const entry of [...host.realms, ...host.sources]) {
+        const parent = entry.parent,
+            unit = state.units.get(parent.unitId);
+        need(unit && unit.ordinal <= current.ordinal && state.realms.has(parent.realmId));
+        const lines = state.sources.get(parent.unitId).split(/\r\n|[\r\n\u2028\u2029]/);
+        need(
+            parent.location.line <= lines.length &&
+                parent.location.column <= lines[parent.location.line - 1].length + 1,
+        );
+    }
+    return true;
 }

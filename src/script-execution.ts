@@ -1,6 +1,7 @@
 export {
     createScriptSession,
     evaluateScript,
+    evaluateHostScript,
     drainScriptJobs,
 } from "./script-execution-internal.js";
 export type {

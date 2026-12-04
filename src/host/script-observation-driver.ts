@@ -51,7 +51,7 @@ function main(): void {
     if (args.length < 11 || (args.length - 8) % 3 !== 0) {
         throw new Error("invalid Script argument count");
     }
-    if (args[0] !== "script-observation") {
+    if (args[0] !== "script-observation" && args[0] !== "test262") {
         throw new Error("invalid Script mode");
     }
     const action = args[1];
@@ -90,15 +90,18 @@ function main(): void {
             text: readFileSync(args[n + 2], "utf8"),
         });
     }
-    const result = observeScripts({
-        nonce: args[2],
-        requestSha256: args[3],
-        action,
-        preflightId: args[4] === "-" ? null : args[4],
-        steps,
-        calls,
-        units,
-    });
+    const result = observeScripts(
+        {
+            nonce: args[2],
+            requestSha256: args[3],
+            action,
+            preflightId: args[4] === "-" ? null : args[4],
+            steps,
+            calls,
+            units,
+        },
+        args[0] === "test262",
+    );
     writeFileSync(args[5], scriptObservationJSONRecord(result), "utf8");
 }
 try {

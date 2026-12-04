@@ -1,3 +1,4 @@
+import { recordNumericAssignment, certifyAssignmentTarget } from "./parser-assignment-audit.js";
 import type { CatchBindingPattern, DeclarationStmt, ForStmt } from "./syntax.js";
 import { isStrictReservedIdentifier } from "./identifier-names.js";
 import { PrivateSyntaxScope, type PrivateSyntaxIssue } from "./private-syntax.js";
@@ -204,6 +205,43 @@ export function parseBoundedScriptPreparation(
     superContext: SuperContext = "none",
     privateNames: readonly string[] = [],
 ): DeclarationPlanResult {
+    const original = prepareBeforeAssignmentAudit(
+        unit,
+        nodes,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (
+        original.kind !== "blocked" ||
+        original.rejection.kind !== "unsupported-syntax" ||
+        original.rejection.capabilityCode !== "parse.assignment-target"
+    ) {
+        return original;
+    }
+    const audit = parseStructuralSource(
+        unit,
+        null,
+        true,
+        "assignment",
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (audit.kind === "blocked" || audit.earlyErrorCandidates.length === 0) {
+        return original;
+    }
+    return certifyAssignmentTarget(original, audit, inheritedStrict);
+}
+function prepareBeforeAssignmentAudit(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict = false,
+    newTargetAllowed = false,
+    superContext: SuperContext = "none",
+    privateNames: readonly string[] = [],
+): DeclarationPlanResult {
     const original = prepareBeforeAsyncStatementAudit(
         unit,
         nodes,
@@ -231,7 +269,7 @@ export function parseBoundedScriptPreparation(
     if (audit.kind === "blocked") {
         return original;
     }
-    const first = audit.asyncStatementCandidates[0];
+    const first = audit.earlyErrorCandidates[0];
     if (
         first === undefined ||
         first.line !== original.diagnostic.loc.line ||
@@ -649,7 +687,8 @@ type StructuralAudit =
     | "lexical"
     | "separator"
     | "return"
-    | "async-statement";
+    | "async-statement"
+    | "assignment";
 type ParserPurpose =
     | "legacy"
     | "return-audit"
@@ -660,10 +699,13 @@ type ParserPurpose =
     | "bounded-lexical-statement-audit"
     | "bounded-numeric-separator-audit"
     | "bounded-return-audit"
-    | "bounded-async-statement-audit";
+    | "bounded-async-statement-audit"
+    | "bounded-assignment-audit";
 
 function structuralParserPurpose(audit: StructuralAudit, bounded: boolean): ParserPurpose {
     switch (audit) {
+        case "assignment":
+            return "bounded-assignment-audit";
         case "async-statement":
             return "bounded-async-statement-audit";
         case "return":
@@ -690,7 +732,7 @@ type StructuralSource =
           numericCandidates: readonly NumericAssignmentCandidate[];
           lexicalCandidates: readonly LexicalStatementCandidate[];
           returnCandidates: readonly ReturnCandidate[];
-          asyncStatementCandidates: readonly Location[];
+          earlyErrorCandidates: readonly Location[];
       }
     | {
           kind: "blocked";
@@ -797,7 +839,7 @@ function parseStructuralSource(
         numericCandidates: parser.numericCandidates,
         lexicalCandidates: parser.lexicalCandidates,
         returnCandidates: parser.returnCandidates,
-        asyncStatementCandidates: parser.asyncStatementCandidates,
+        earlyErrorCandidates: parser.earlyErrorCandidates,
     };
 }
 type ObjectCoverEntry =
@@ -849,7 +891,7 @@ class Parser {
     error: Diagnostic | null = null;
     rejection: Rejection | null = null;
     readonly returnCandidates: ReturnCandidate[] = [];
-    readonly asyncStatementCandidates: Location[] = [];
+    readonly earlyErrorCandidates: Location[] = [];
     regexpError: Diagnostic | null = null;
     constructor(
         public tokens: Token[],
@@ -869,27 +911,10 @@ class Parser {
         return token.text;
     }
     private structuralPlan(): boolean {
-        return (
-            this.purpose === "declaration-plan" ||
-            this.purpose === "bounded-plan" ||
-            this.purpose === "bounded-parameter-audit" ||
-            this.purpose === "bounded-numeric-assignment-audit" ||
-            this.purpose === "bounded-lexical-statement-audit" ||
-            this.purpose === "bounded-numeric-separator-audit" ||
-            this.purpose === "bounded-return-audit" ||
-            this.purpose === "bounded-async-statement-audit"
-        );
+        return this.purpose !== "legacy" && this.purpose !== "return-audit";
     }
     private boundedPlan(): boolean {
-        return (
-            this.purpose === "bounded-plan" ||
-            this.purpose === "bounded-parameter-audit" ||
-            this.purpose === "bounded-numeric-assignment-audit" ||
-            this.purpose === "bounded-lexical-statement-audit" ||
-            this.purpose === "bounded-numeric-separator-audit" ||
-            this.purpose === "bounded-return-audit" ||
-            this.purpose === "bounded-async-statement-audit"
-        );
+        return this.structuralPlan() && this.purpose !== "declaration-plan";
     }
     private token(index: number): Token {
         while (index >= this.tokens.length && this.lexer !== null) {
@@ -1098,7 +1123,7 @@ class Parser {
         ) {
             return false;
         }
-        this.asyncStatementCandidates.push(this.current().loc);
+        this.earlyErrorCandidates.push(this.current().loc);
         return true;
     }
     branch(context: LexicalStatementContext): Stmt {
@@ -2796,54 +2821,29 @@ class Parser {
         }
         return 0;
     }
-    private deferNumericTarget(target: Expr, operator: Token): boolean {
-        if (this.error !== null || this.purpose !== "bounded-numeric-assignment-audit") {
+    private deferAssignmentTarget(target: Expr, operator: Token): boolean {
+        if (this.error !== null) {
             return false;
         }
-        const numeric = this.numericTokens.get(target),
-            op = operator.text;
-        if (numeric === undefined) {
-            return false;
+        if (this.purpose === "bounded-assignment-audit") {
+            // Sloppy call targets have Annex B runtime semantics. Leave them
+            // unsupported until strictness and web-compat evaluation are handled.
+            if (target.kind === "call" || target.kind === "super-call") {
+                return false;
+            }
+            this.earlyErrorCandidates.push(target.loc);
+            return true;
         }
-        if (
-            op !== "=" &&
-            op !== "+=" &&
-            op !== "-=" &&
-            op !== "*=" &&
-            op !== "/=" &&
-            op !== "%=" &&
-            op !== "**=" &&
-            op !== "&=" &&
-            op !== "|=" &&
-            op !== "^=" &&
-            op !== "<<=" &&
-            op !== ">>=" &&
-            op !== ">>>=" &&
-            op !== "&&=" &&
-            op !== "||=" &&
-            op !== "??=" &&
-            op !== "++" &&
-            op !== "--"
-        ) {
-            return false;
-        }
-        // Continued audit trees have no retained or executable authority.
-        this.numericCandidates.push({
-            ruleCode: "assignment-target",
-            target: {
-                text: this.source.text.slice(numeric.start, numeric.end),
-                start: numeric.start,
-                end: numeric.end,
-                loc: { line: numeric.loc.line, column: numeric.loc.column },
-            },
-            operator: {
-                text: op,
-                start: operator.start,
-                end: operator.end,
-                loc: { line: operator.loc.line, column: operator.loc.column },
-            },
-        });
-        return true;
+        return (
+            this.purpose === "bounded-numeric-assignment-audit" &&
+            recordNumericAssignment(
+                target,
+                operator,
+                this.source.text,
+                this.numericTokens,
+                this.numericCandidates,
+            )
+        );
     }
     expression(min: number, allowIn = true): Expr {
         const loc = this.current().loc;
@@ -3019,7 +3019,7 @@ class Parser {
                     left.kind !== "identifier" &&
                     left.kind !== "member" &&
                     left.kind !== "super-member" &&
-                    !this.deferNumericTarget(left, increment)
+                    !this.deferAssignmentTarget(left, increment)
                 ) {
                     this.fail(
                         { kind: "unsupported-syntax", capabilityCode: "parse.assignment-target" },
@@ -3120,7 +3120,7 @@ class Parser {
                     left.kind !== "member" &&
                     left.kind !== "super-member"
                 ) {
-                    if (!this.deferNumericTarget(left, operatorToken)) {
+                    if (!this.deferAssignmentTarget(left, operatorToken)) {
                         this.fail(
                             {
                                 kind: "unsupported-syntax",
@@ -4363,7 +4363,7 @@ class Parser {
                 target.kind !== "identifier" &&
                 target.kind !== "member" &&
                 target.kind !== "super-member" &&
-                !this.deferNumericTarget(target, t)
+                !this.deferAssignmentTarget(target, t)
             ) {
                 this.fail(
                     { kind: "unsupported-syntax", capabilityCode: "parse.assignment-target" },

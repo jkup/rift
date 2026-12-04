@@ -1,6 +1,7 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { metadata, variants, localBytes, sha256, blobHash } from "./input.mjs";
+import { needsUnsupportedHost } from "./host-services.mjs";
 
 const decode = (bytes) => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
 
@@ -105,10 +106,10 @@ export function inputStore(corpus, directory) {
                           ].map(include),
                       );
             const test = await snapshot(bytes, path, "test", variant);
-            // Keep unsupported host services explicit, including $DONE without
-            // the async flag. The async driver provides the completion protocol.
             const hostService = [...harness, test].some(
-                (value) => /\$262\b/.test(value.text) || (!async && /\$DONE\b/.test(value.text)),
+                (value) =>
+                    !(value === test && meta.negative?.phase === "parse") &&
+                    needsUnsupportedHost(value.text, async),
             );
             return hostService
                 ? { ...row, status: "skip", reason: "profile:test262-host-services" }

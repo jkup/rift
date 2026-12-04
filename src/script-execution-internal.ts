@@ -1,3 +1,34 @@
+import {
+    functionIntrinsicPrototype,
+    functionInstancePrototype,
+    functionThisMode,
+} from "./script-function-metadata.js";
+import { chargeScriptSource } from "./script-source-budget.js";
+import type { BuiltinPermit } from "./script-execution-types.js";
+import type {
+    ScriptJobFailure,
+    ScriptJobDrain,
+    QueuedScriptJob,
+    ScriptLimits,
+    ScriptEvaluation,
+    ScriptSourceSnapshot,
+    ScriptThrowInspection,
+    ObservedScriptEvaluation,
+    ScriptFrameSnapshot,
+    ScriptSessionSnapshot,
+} from "./script-execution-types.js";
+export type {
+    ScriptJobFailure,
+    ScriptJobDrain,
+    QueuedScriptJob,
+    ScriptLimits,
+    ScriptEvaluation,
+    ScriptSourceSnapshot,
+    ScriptThrowInspection,
+    ObservedScriptEvaluation,
+    ScriptFrameSnapshot,
+    ScriptSessionSnapshot,
+} from "./script-execution-types.js";
 import type {
     GeneratorAbrupt,
     GeneratorPending,
@@ -156,29 +187,6 @@ import {
     type ScriptStatementCompletion,
     type ScriptStatementPayload,
 } from "./script-completion.js";
-
-function functionIntrinsicPrototype(realm: Realm, source: FunctionSource): GuestObject {
-    if (source.async === true) {
-        return source.generator === true
-            ? realm.asyncGeneratorFunctionPrototype
-            : realm.asyncFunctionPrototype;
-    }
-    return source.generator === true ? realm.generatorFunctionPrototype : realm.functionPrototype;
-}
-
-function functionInstancePrototype(realm: Realm, source: FunctionSource): GuestObject {
-    if (source.generator !== true) {
-        return realm.objectPrototype;
-    }
-    return source.async === true ? realm.asyncGeneratorPrototype : realm.generatorPrototype;
-}
-
-function functionThisMode(lexical: boolean, strict: boolean): "lexical" | "strict" | "global" {
-    if (lexical) {
-        return "lexical";
-    }
-    return strict ? "strict" : "global";
-}
 
 function definitionDescriptor(
     kind: string,
@@ -576,6 +584,7 @@ type ScriptState = {
 export type { ExecutableScript };
 class ExecutableScript {
     #state: ScriptState | null = null;
+    #dynamicParent: ScriptSourceSnapshot | null = null;
     #activationKey = new ActivationKey();
     #completedMaterializations = 0;
     private constructor() {}
@@ -823,6 +832,24 @@ class ExecutableScript {
     }
     belongsTo(realm: Realm): boolean {
         return this.#readState().realm === realm;
+    }
+    inspectDynamicSource(): { text: string; unitId: string; parent: ScriptSourceSnapshot } | null {
+        const parent = this.#dynamicParent;
+        if (parent === null) {
+            return null;
+        }
+        const state = this.#readState();
+        return { text: state.nodes.source.text, unitId: state.plan.unit.id, parent };
+    }
+    static linkDynamicSource(
+        record: ExecutableScript,
+        parent: ScriptSourceSnapshot,
+        key: ExecutionKey,
+    ): void {
+        if (key !== executionKey || record.#dynamicParent !== null) {
+            throw new Error("invalid dynamic source association");
+        }
+        record.#dynamicParent = parent;
     }
     #validateEnvironment(environment: ScriptEnvironment, context: OperationContext): void {
         const state = this.#readState();
@@ -2581,6 +2608,9 @@ export function createDynamicFunction(
     if (complete.type === "throw") {
         return complete;
     }
+    if (pendingBuiltin !== null && pendingBuiltin.context === context) {
+        ExecutableScript.linkDynamicSource(complete.record, pendingBuiltin.source, executionKey);
+    }
     const prototype = getPrototypeFromConstructor(
         newTarget,
         dynamicFunctionName(kind),
@@ -2618,56 +2648,6 @@ function copyStrictness(strictness: StrictnessMetadata): StrictnessMetadata {
 
 class ExecutionKey {}
 const executionKey = new ExecutionKey();
-export type ScriptJobFailure = {
-    readonly completion: ThrowCompletion;
-    readonly source: ScriptSourceSnapshot;
-};
-export type ScriptJobDrain = {
-    readonly completed: number;
-    readonly failures: ScriptJobFailure[];
-    readonly fatal: boolean;
-};
-type QueuedScriptJob = {
-    readonly realm: Realm;
-    readonly run: (context: OperationContext) => ValueCompletion;
-    readonly source: ScriptSourceSnapshot;
-};
-export type ScriptLimits = { readonly maxSteps: number; readonly maxCalls: number };
-export type ScriptEvaluation =
-    | { phase: "body"; completion: ValueCompletion }
-    | { phase: "instantiation"; completion: ThrowCompletion };
-export type ScriptSourceSnapshot = {
-    readonly realm: Realm;
-    readonly record: ExecutableScript;
-    readonly unitId: string;
-    readonly loc: Location;
-};
-export type ScriptThrowInspection =
-    | { readonly kind: "available"; readonly name: string; readonly realm: Realm }
-    | { readonly kind: "absent" | "non-callable" | "foreign-profile" }
-    | { readonly kind: "non-string-name"; readonly realm: Realm }
-    | {
-          readonly kind: "abrupt" | "resource-limit" | "unsupported-operation";
-          readonly completion: ThrowCompletion;
-          readonly source: ScriptSourceSnapshot;
-      };
-export type ObservedScriptEvaluation = {
-    readonly evaluation: ScriptEvaluation;
-    readonly source: ScriptSourceSnapshot | null;
-    readonly inspection: ScriptThrowInspection | null;
-};
-export type ScriptFrameSnapshot = {
-    readonly realm: Realm;
-    readonly record: ExecutableScript;
-    readonly scopeId: number;
-    readonly lexical: ScriptEnvironment;
-    readonly variable: ScriptEnvironment;
-    readonly strict: boolean;
-    readonly thisValue: Value;
-    readonly function: ScriptGuestCallable | null;
-    readonly privateEnvironment: PrivateEnvironment | null;
-    readonly phase: "instantiation" | "body";
-};
 export type { GeneratorResumeCallable };
 class GeneratorResumeCallable {
     readonly kind = "generator-resume";
@@ -2981,35 +2961,6 @@ type PreparedFunctionBody = {
     environment: ScriptFunctionEnvironment;
 };
 type FunctionPreparation = { type: "normal"; activation: PreparedFunctionBody } | ThrowCompletion;
-export type ScriptSessionSnapshot = {
-    steps: number;
-    calls: number;
-    depth: number;
-    active: ScriptFrameSnapshot | null;
-    lastAbrupt: ScriptSourceSnapshot | null;
-};
-type BuiltinPermit =
-    | {
-          kind: "call";
-          context: OperationContext;
-          realm: Realm;
-          invoke: Builtin;
-          receiver: Value;
-          args: Value[];
-          loc: Location;
-          used: boolean;
-      }
-    | {
-          kind: "construct";
-          context: OperationContext;
-          realm: Realm;
-          invoke: ConstructBuiltin;
-          callee: GuestObject;
-          newTarget: GuestObject;
-          args: Value[];
-          loc: Location;
-          used: boolean;
-      };
 let pendingBuiltin: BuiltinPermit | null = null;
 // Consume-only: possessing a context never creates dispatcher authority. This
 // check intentionally reads no context fields; Realm performs profile checks first.
@@ -3122,6 +3073,24 @@ class ScriptSession {
             ? { completed: 0, failures: [], fatal: false }
             : session.#engine.drainJobs(executionKey);
     }
+    static evaluateHost(
+        session: ScriptSession,
+        record: ExecutableScript,
+        context: OperationContext,
+    ): ScriptEvaluation {
+        if (
+            !(session instanceof ScriptSession) ||
+            !(#engine in session) ||
+            session.#engine === null ||
+            session.#engine.context !== context ||
+            pendingBuiltin === null ||
+            !pendingBuiltin.used ||
+            pendingBuiltin.context !== context
+        ) {
+            throw new Error("host Script requires the active builtin session");
+        }
+        return session.#engine.runScript(record, executionKey, false, true).evaluation;
+    }
     inspect(): ScriptSessionSnapshot {
         if (!(#engine in this)) {
             throw new Error("invalid Script session");
@@ -3151,6 +3120,13 @@ export function drainScriptJobs(session: ScriptSession): ScriptJobDrain {
 }
 export function evaluateScript(session: ScriptSession, record: ExecutableScript): ScriptEvaluation {
     return ScriptSession.evaluate(session, record);
+}
+export function evaluateHostScript(
+    session: ScriptSession,
+    record: ExecutableScript,
+    context: OperationContext,
+): ScriptEvaluation {
+    return ScriptSession.evaluateHost(session, record, context);
 }
 export function evaluateScriptObserved(
     session: ScriptSession,
@@ -4435,16 +4411,22 @@ class ExecutionEngine {
         record: ExecutableScript,
         key: ExecutionKey,
         observed: boolean,
+        nested = false,
     ): ObservedScriptEvaluation {
         if (key !== executionKey || !this.#script) {
             throw new Error("invalid Script entry");
         }
-        if (this.#frame !== null) {
+        if (this.#frame !== null && !nested) {
             throw new Error("Script session already active");
         }
         const state = ExecutableScript.state(record, key);
         const realm = state.realm;
         const savedRealm = this.activeContext.realm;
+        const savedFrame = this.#frame,
+            savedLegacy = this.#legacyGlobalFunctions,
+            savedInspection = this.#inspectionSource;
+        this.#legacyGlobalFunctions = new Set();
+        this.#inspectionSource = null;
         const savedCalls = this.calls,
             savedDepth = this.depth;
         const global: ScriptEnvironment = { kind: "global", record: realm.globalEnvironment };
@@ -4464,7 +4446,6 @@ class ExecutionEngine {
         };
         this.activeContext.realm = realm;
         try {
-            this.#legacyGlobalFunctions.clear();
             const setup = record.instantiateGlobals(
                 realm.globalEnvironment,
                 this.context,
@@ -4500,8 +4481,9 @@ class ExecutionEngine {
             this.#jobs = [];
             throw error;
         } finally {
-            this.#frame = null;
-            this.#legacyGlobalFunctions.clear();
+            this.#frame = savedFrame;
+            this.#legacyGlobalFunctions = savedLegacy;
+            this.#inspectionSource = savedInspection;
             this.activeContext.realm = savedRealm;
             this.calls = savedCalls;
             this.depth = savedDepth;
@@ -7001,6 +6983,7 @@ class ExecutionEngine {
         this.#frame = { ...saved, realm: fn.realm };
         pendingBuiltin = {
             kind: "construct",
+            source: this.#currentSource(loc),
             context: this.context,
             realm: fn.realm,
             invoke: fn.invoke,
@@ -7349,24 +7332,22 @@ class ExecutionEngine {
         }
         return null;
     }
+    #currentSource(loc: Location): ScriptSourceSnapshot {
+        const frame = this.#active();
+        return {
+            record: frame.record,
+            realm: frame.realm,
+            unitId: ExecutableScript.state(frame.record, executionKey).plan.unit.id,
+            loc,
+        };
+    }
     #performEval(input: Value, direct: boolean, loc: Location): ValueCompletion {
         if (input.kind !== "string") {
             return normal(input);
         }
-        if (input.value.length > 100000) {
-            return resourceFailure(
-                "source-units",
-                input.value.length,
-                100000,
-                "eval source exceeds 100000 UTF-16 units",
-                loc,
-            );
-        }
-        for (let i = 0; i < input.value.length; i++) {
-            const tick = this.tick(loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
+        const budget = chargeScriptSource(input.value, this.context, loc);
+        if (budget.type === "throw") {
+            return budget;
         }
         const saved = this.#active(),
             realm = this.context.realm;
@@ -7435,6 +7416,16 @@ class ExecutionEngine {
         }
         const record = prepared.record,
             state = ExecutableScript.state(record, executionKey);
+        ExecutableScript.linkDynamicSource(
+            record,
+            {
+                record: saved.record,
+                realm: saved.realm,
+                unitId: ExecutableScript.state(saved.record, executionKey).plan.unit.id,
+                loc,
+            },
+            executionKey,
+        );
         if (
             functionEnvironment?.kind === "class-initializer" &&
             (state.nodes.freeArguments?.length ?? 0) !== 0
@@ -7592,6 +7583,7 @@ class ExecutionEngine {
                 const previous = pendingBuiltin;
                 pendingBuiltin = {
                     kind: "call",
+                    source: this.#currentSource(loc),
                     context: this.context,
                     realm: fn.realm,
                     invoke: fn.invoke,
@@ -7604,8 +7596,6 @@ class ExecutionEngine {
                     const result = fn.invoke(receiver, args, this.context, loc);
                     if (result.type === "throw") {
                         this.#capture(result);
-                    }
-                    if (result.type === "throw") {
                         return result;
                     }
                     if (result.type === "normal") {

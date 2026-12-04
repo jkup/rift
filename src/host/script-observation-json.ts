@@ -126,7 +126,9 @@ export function scriptObservationJSONRecord(value: ChildV2): string {
               operationJSON(value.inspection.operation) +
               "}";
     return (
-        '{"driverVersion":2,"nonce":' +
+        "{" +
+        hostJSON(value) +
+        '"driverVersion":2,"nonce":' +
         jsonString(value.nonce) +
         ',"requestSha256":' +
         jsonString(value.requestSha256) +
@@ -150,4 +152,27 @@ export function scriptObservationJSONRecord(value: ChildV2): string {
         resultJSON(value.result) +
         "}"
     );
+}
+
+function hostJSON(value: ChildV2): string {
+    if (value.host === undefined) {
+        return "";
+    }
+    const realms: string[] = [],
+        sources: string[] = [];
+    for (const entry of value.host.realms) {
+        realms.push('{"id":' + jsonString(entry.id) + ',"parent":' + siteJSON(entry.parent) + "}");
+    }
+    for (const entry of value.host.sources) {
+        sources.push(
+            '{"id":' +
+                jsonString(entry.id) +
+                ',"text":' +
+                jsonString(entry.text) +
+                ',"parent":' +
+                siteJSON(entry.parent) +
+                "}",
+        );
+    }
+    return '"host":{"realms":[' + realms.join(",") + '],"sources":[' + sources.join(",") + "]},";
 }

@@ -113,6 +113,10 @@ export type ScriptResult =
           diagnostic?: string;
       };
 export type ChildV2 = {
+    host?: {
+        realms: { id: string; parent: ScriptSite }[];
+        sources: { id: string; text: string; parent: ScriptSite }[];
+    };
     driverVersion: 2;
     nonce: string;
     requestSha256: string;

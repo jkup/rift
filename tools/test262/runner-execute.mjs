@@ -145,7 +145,7 @@ export async function executeTest(row, execution) {
     const resultPath = join(directory, `${binding.nonce}.json`);
     const args = [
         ...prefix,
-        "script-observation",
+        "test262",
         binding.action,
         binding.nonce,
         binding.requestSha256,
@@ -160,10 +160,10 @@ export async function executeTest(row, execution) {
         if (transport.status) {
             return transport;
         }
-        if ((await stat(resultPath)).size > 65536) {
+        if ((await stat(resultPath)).size > limits.outputBytes) {
             throw new Error("oversized driver result");
         }
-        const observation = parseScriptDriverResult(await readFile(resultPath), binding);
+        const observation = parseScriptDriverResult(await readFile(resultPath), binding, true);
         return { ...transport, ...classifyResult(observation, row.negative), observation };
     } catch (error) {
         return { ...transport, status: "harness-error", reason: error.message };
