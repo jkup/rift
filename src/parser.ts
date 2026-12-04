@@ -1,3 +1,9 @@
+import {
+    structuralParserPurpose,
+    type StructuralAudit,
+    type StructuralSource,
+    type ParserPurpose,
+} from "./parser-structural-types.js";
 import { recordNumericAssignment, certifyAssignmentTarget } from "./parser-assignment-audit.js";
 import type { CatchBindingPattern, DeclarationStmt, ForStmt } from "./syntax.js";
 import { isStrictReservedIdentifier } from "./identifier-names.js";
@@ -216,15 +222,17 @@ export function parseBoundedScriptPreparation(
     if (
         original.kind !== "blocked" ||
         original.rejection.kind !== "unsupported-syntax" ||
-        original.rejection.capabilityCode !== "parse.assignment-target"
+        (original.rejection.capabilityCode !== "parse.assignment-target" &&
+            original.rejection.capabilityCode !== "parse.binding-identifier")
     ) {
         return original;
     }
+    const binding = original.rejection.capabilityCode === "parse.binding-identifier";
     const audit = parseStructuralSource(
         unit,
         null,
         true,
-        "assignment",
+        binding ? "binding" : "assignment",
         newTargetAllowed,
         superContext,
         privateNames,
@@ -232,7 +240,7 @@ export function parseBoundedScriptPreparation(
     if (audit.kind === "blocked" || audit.earlyErrorCandidates.length === 0) {
         return original;
     }
-    return certifyAssignmentTarget(original, audit, inheritedStrict);
+    return certifyAssignmentTarget(original, audit, inheritedStrict, binding);
 }
 function prepareBeforeAssignmentAudit(
     unit: ScriptSourceUnit,
@@ -680,67 +688,6 @@ export function auditBoundedScriptLexicalStatements(
     );
 }
 
-type StructuralAudit =
-    | "none"
-    | "parameter"
-    | "numeric"
-    | "lexical"
-    | "separator"
-    | "return"
-    | "async-statement"
-    | "assignment";
-type ParserPurpose =
-    | "legacy"
-    | "return-audit"
-    | "declaration-plan"
-    | "bounded-plan"
-    | "bounded-parameter-audit"
-    | "bounded-numeric-assignment-audit"
-    | "bounded-lexical-statement-audit"
-    | "bounded-numeric-separator-audit"
-    | "bounded-return-audit"
-    | "bounded-async-statement-audit"
-    | "bounded-assignment-audit";
-
-function structuralParserPurpose(audit: StructuralAudit, bounded: boolean): ParserPurpose {
-    switch (audit) {
-        case "assignment":
-            return "bounded-assignment-audit";
-        case "async-statement":
-            return "bounded-async-statement-audit";
-        case "return":
-            return "bounded-return-audit";
-        case "separator":
-            return "bounded-numeric-separator-audit";
-        case "lexical":
-            return "bounded-lexical-statement-audit";
-        case "numeric":
-            return "bounded-numeric-assignment-audit";
-        case "parameter":
-            return "bounded-parameter-audit";
-        case "none":
-            return bounded ? "bounded-plan" : "declaration-plan";
-    }
-}
-
-type StructuralSource =
-    | {
-          kind: "parsed";
-          body: Stmt[];
-          tokens: Token[];
-          bindings: Map<number, ParsedBinding[]>;
-          numericCandidates: readonly NumericAssignmentCandidate[];
-          lexicalCandidates: readonly LexicalStatementCandidate[];
-          returnCandidates: readonly ReturnCandidate[];
-          earlyErrorCandidates: readonly Location[];
-      }
-    | {
-          kind: "blocked";
-          goal: "Script";
-          unit: ScriptSourceUnit;
-          rejection: Rejection;
-          diagnostic: Diagnostic;
-      };
 // One lexical/parser path for both public plans and non-emitting audit evidence.
 function parseStructuralSource(
     source: ScriptSourceUnit,
@@ -982,6 +929,17 @@ class Parser {
         }
         this.expect(";");
     }
+    private bindingFailure(message: string, loc: Location, resumable = true): void {
+        if (resumable && this.purpose === "bounded-binding-audit" && this.error === null) {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail(
+            { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
+            message,
+            loc,
+        );
+    }
     name(): string {
         const t = this.take();
         if (
@@ -998,11 +956,7 @@ class Parser {
                             (t.text === "let" || isStrictReservedIdentifier(t.text))))
                 ))
         ) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
-                "expected binding identifier",
-                t.loc,
-            );
+            this.bindingFailure("expected binding identifier", t.loc, t.kind === "word");
         }
         this.recordAwaitIdentifier(t.text, t.loc);
         return t.text;
@@ -1019,11 +973,7 @@ class Parser {
     }
     private checkLexicalName(site: DeclarationSite): void {
         if (this.boundedPlan() && site.name === "let") {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
-                "lexical declarations cannot bind let",
-                site.loc,
-            );
+            this.bindingFailure("lexical declarations cannot bind let", site.loc);
         }
     }
     private yieldIdentifierAllowed(name: string): boolean {
@@ -3873,11 +3823,7 @@ class Parser {
         this.awaitCoverIdentifiers = outerAwaitCover;
         if (allowArrow && this.at("=>")) {
             if (asyncPrefix !== null && asyncAwaitCover.length !== 0) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
-                    "await is reserved in async parameters",
-                    asyncAwaitCover[0],
-                );
+                this.bindingFailure("await is reserved in async parameters", asyncAwaitCover[0]);
             }
             const params: string[] = [],
                 parameters: FormalParameter[] = [];
@@ -4071,11 +4017,7 @@ class Parser {
                 const parameter = this.current(),
                     name = this.name();
                 if (name === "await") {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
-                        "await is reserved in async parameters",
-                        parameter.loc,
-                    );
+                    this.bindingFailure("await is reserved in async parameters", parameter.loc);
                 }
                 return this.arrowBody(
                     t,

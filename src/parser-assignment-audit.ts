@@ -2,6 +2,7 @@ import type { Expr, Stmt } from "./syntax.js";
 import type { Token } from "./lexer.js";
 import {
     collectNumericAssignmentAudit,
+    collectBoundedScriptPreparation,
     type NumericAssignmentCandidate,
     type DeclarationPlanResult,
     type ParsedBinding,
@@ -11,6 +12,7 @@ export function certifyAssignmentTarget(
     original: DeclarationPlanResult,
     audit: { body: Stmt[]; tokens: Token[]; bindings: Map<number, ParsedBinding[]> },
     inheritedStrict: boolean,
+    binding = false,
 ): DeclarationPlanResult {
     if (original.kind !== "blocked") {
         throw new Error("assignment certification requires a blocked preparation");
@@ -25,10 +27,19 @@ export function certifyAssignmentTarget(
         [],
         inheritedStrict,
     );
-    if (scope.kind !== "none") {
+    if (
+        scope.kind !== "none" &&
+        !(binding && certifiedBindingScope(original, audit, inheritedStrict))
+    ) {
         return original;
     }
-    return { ...original, rejection: { kind: "syntax-error", ruleCode: "assignment-target" } };
+    return {
+        ...original,
+        rejection: {
+            kind: "syntax-error",
+            ruleCode: binding ? "restricted-identifier" : "assignment-target",
+        },
+    };
 }
 
 export function recordNumericAssignment(
@@ -82,4 +93,25 @@ export function recordNumericAssignment(
         },
     });
     return true;
+}
+
+function certifiedBindingScope(
+    original: DeclarationPlanResult,
+    audit: { body: Stmt[]; tokens: Token[]; bindings: Map<number, ParsedBinding[]> },
+    inheritedStrict: boolean,
+): boolean {
+    const scope = collectBoundedScriptPreparation(
+        original.unit,
+        audit.body,
+        audit.tokens,
+        audit.bindings,
+        null,
+        inheritedStrict,
+    );
+    return (
+        scope.kind === "blocked" &&
+        scope.rejection.kind === "syntax-error" &&
+        (scope.rejection.ruleCode === "strict-reserved-identifier" ||
+            scope.rejection.ruleCode === "restricted-identifier")
+    );
 }

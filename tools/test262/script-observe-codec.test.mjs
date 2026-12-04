@@ -184,7 +184,7 @@ test("approved closure: exactly the reviewed C predicates and D2/D4 rules and ar
         "need((b.action==='execute' || op.stage==='harness') && op.phase!=='parse' && ['resource-limit','unsupported-operation'].includes(o.kind));";
     const ruleFrom = "ruleCode:one(['return-outside-function'])";
     const ruleTo =
-        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape'])";
+        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape'])";
     const runtimeFrom = "'runtime.map-species']",
         runtimeTo =
             "'runtime.map-species','runtime.splice-species','runtime.json-reviver','runtime.slice-species','runtime.concat-species','runtime.filter-species','runtime.flat-species','runtime.flatmap-species','runtime.dynamic-function-source','runtime.eval-source','runtime.regexp-pattern','runtime.temporal-time-zone','runtime.weak-symbol-key']";
@@ -206,7 +206,15 @@ test("approved closure: exactly the reviewed C predicates and D2/D4 rules and ar
             'import { guards, guardPhaseAllowed } from "./script-resource-guards.mjs";';
         assert.equal(imported.split(importLine).length, 2);
         assert.equal(imported.split(guardImport).length, 2);
+        const syntaxImport = 'import { scriptSyntaxRules } from "./script-syntax-rules.mjs";';
+        const syntaxList = readFileSync(
+            new URL("script-syntax-rules.mjs", import.meta.url),
+            "utf8",
+        ).match(/= (\[[\s\S]*?\]);/)[1];
+        assert.equal(imported.split(syntaxImport).length, 2);
         const actual = imported
+                .replace(syntaxImport, "")
+                .replace("one(scriptSyntaxRules)", "one(" + syntaxList + ")")
                 .replace(importLine, "")
                 .replace(guardImport, "")
                 .replaceAll("\r\n", "\n"),

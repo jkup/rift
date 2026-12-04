@@ -730,3 +730,63 @@ test("summary keeps denominators and CLI rejects invalid scheduling controls", (
         assert.throws(() => options(args));
     }
 });
+
+test("binding identifier certification respects strictness, context, and complete-source vetoes", async () => {
+    const invalid = [
+        '"use strict"; var eval;',
+        'function arguments(){ "use strict"; }',
+        'function f(eval){ "use strict"; }',
+        '"use strict"; try {} catch (arguments) {}',
+        '"use strict"; eval = 1;',
+        '"use strict"; ++arguments;',
+        "class C { field = arguments; }",
+        "let let;",
+        "const { x: let } = {};",
+        "var enum;",
+        "function f(if) {}",
+        "function* g(yield) {}",
+        "async function f(await) {}",
+        "async await => 0;",
+        "async (await) => 0;",
+        "class C { static { var await; } }",
+    ];
+    for (const [index, source] of invalid.entries()) {
+        for (const row of await prepare(
+            "binding-invalid-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", source + JSON.stringify(result));
+            assert.equal(result.observation.testBodyEvaluated, false);
+        }
+    }
+    const valid = [
+        "var eval = 1, arguments = 2, yield = 3, await = 4; assert.sameValue(eval + arguments + yield + await, 10);",
+        "function f(eval, arguments) { return eval + arguments; } assert.sameValue(f(1,2),3);",
+        "var let = 1; let = 2; assert.sameValue(let,2);",
+        "async function f() { function g(await) { return await; } return g(1); }",
+        "function* f() { function g(yield) { return yield; } return g(1); }",
+        "class C { field = function() { return arguments; }; }",
+    ];
+    for (const [index, source] of valid.entries()) {
+        for (const row of await prepare("binding-valid-" + index, "flags: [noStrict]", source)) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", source + JSON.stringify(result));
+        }
+    }
+    for (const [index, source] of [
+        'var enum; import("x");',
+        '"use strict"; var eval; @',
+        "async (await) => 0; var broken = ;",
+        "var enum; let x; let x;",
+    ].entries()) {
+        for (const row of await prepare(
+            "binding-veto-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            assert.equal((await executeTest(row, execution)).status, "unsupported", source);
+        }
+    }
+});

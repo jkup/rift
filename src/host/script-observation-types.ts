@@ -81,6 +81,7 @@ export type ScriptResult =
           ruleCode:
               | "strict-legacy-escape"
               | "strict-legacy-number"
+              | "restricted-identifier"
               | "strict-reserved-identifier"
               | "async-function-statement"
               | "return-outside-function"

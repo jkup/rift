@@ -1,3 +1,4 @@
+import { scriptSyntaxRules } from "./script-syntax-rules.mjs";
 import { guards, guardPhaseAllowed } from "./script-resource-guards.mjs";
 import { runtimeCodes } from "./runtime-capability-codes.mjs";
 import { createHash } from "node:crypto";
@@ -266,20 +267,7 @@ function resultShape(x, parent = false) {
         "syntax-error": {
             phase: one(["parse"]),
             constructorName: one(["SyntaxError"]),
-            ruleCode: one([
-                "return-outside-function",
-                "duplicate-block-lexical-function",
-                "duplicate-strict-parameter",
-                "assignment-target",
-                "lexical-declaration-statement",
-                "numeric-separator",
-                "regexp-literal",
-                "private-name",
-                "async-function-statement",
-                "strict-reserved-identifier",
-                "strict-legacy-number",
-                "strict-legacy-escape",
-            ]),
+            ruleCode: one(scriptSyntaxRules),
         },
         "unsupported-syntax": { capabilityCode: one(syntaxCodes) },
         "unsupported-operation": { phase: one(["runtime"]), capabilityCode: one(runtimeCodes) },

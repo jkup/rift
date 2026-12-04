@@ -1,3 +1,4 @@
+import { declarationConflict } from "./script-declaration-conflicts.js";
 import { isStrictReservedIdentifier } from "./identifier-names.js";
 import { hasParameterExpressions } from "./formal-parameters.js";
 import type { DestructuringPattern, ClassInitializer } from "./syntax.js";
@@ -183,7 +184,7 @@ export function collectBoundedScriptPreparation(
     body: Stmt[],
     tokens: Token[],
     bindings: Map<number, ParsedBinding[]>,
-    nodes: DeclarationNodes,
+    nodes: DeclarationNodes | null,
     inheritedStrict = false,
 ): DeclarationPlanResult {
     const analysis = new DeclarationCollector(unit, tokens, bindings, nodes, true, inheritedStrict);
@@ -1530,6 +1531,44 @@ class DeclarationCollector {
             }
         }
     }
+    private projectRestrictedIdentifier(
+        certifyStrictSyntax: boolean,
+    ): DeclarationPlanResult | null {
+        if (this.initializerArguments.length !== 0) {
+            return {
+                kind: "blocked",
+                goal: "Script",
+                unit: this.unit,
+                rejection: certifyStrictSyntax
+                    ? { kind: "syntax-error", ruleCode: "restricted-identifier" }
+                    : { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
+                diagnostic: {
+                    phase: "parse",
+                    name: "SyntaxError",
+                    message: "arguments is forbidden in a class initializer",
+                    loc: this.initializerArguments[0],
+                },
+            };
+        }
+        const restricted = this.restrictedBinding();
+        if (restricted !== null) {
+            return {
+                kind: "blocked",
+                goal: "Script",
+                unit: this.unit,
+                rejection: certifyStrictSyntax
+                    ? { kind: "syntax-error", ruleCode: "restricted-identifier" }
+                    : { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
+                diagnostic: {
+                    phase: "parse",
+                    name: "SyntaxError",
+                    message: restricted.name + " binding or assignment in strict code",
+                    loc: restricted.loc,
+                },
+            };
+        }
+        return null;
+    }
     project(ignoreStrictParameters = false, certifyStrictSyntax = false): DeclarationPlanResult {
         if (this.strictLabelledFunctions.length !== 0) {
             return {
@@ -1565,40 +1604,9 @@ class DeclarationCollector {
                 },
             };
         }
-        if (this.initializerArguments.length !== 0) {
-            return {
-                kind: "blocked",
-                goal: "Script",
-                unit: this.unit,
-                rejection: {
-                    kind: "unsupported-syntax",
-                    capabilityCode: "parse.binding-identifier",
-                },
-                diagnostic: {
-                    phase: "parse",
-                    name: "SyntaxError",
-                    message: "arguments is forbidden in a class initializer",
-                    loc: this.initializerArguments[0],
-                },
-            };
-        }
-        const restricted = this.restrictedBinding();
+        const restricted = this.projectRestrictedIdentifier(certifyStrictSyntax);
         if (restricted !== null) {
-            return {
-                kind: "blocked",
-                goal: "Script",
-                unit: this.unit,
-                rejection: {
-                    kind: "unsupported-syntax",
-                    capabilityCode: "parse.binding-identifier",
-                },
-                diagnostic: {
-                    phase: "parse",
-                    name: "SyntaxError",
-                    message: restricted.name + " binding or assignment in strict code",
-                    loc: restricted.loc,
-                },
-            };
+            return restricted;
         }
         const identifier = this.firstStrictIdentifier();
         if (identifier !== null) {
@@ -2162,42 +2170,6 @@ function otherConflict(
             loc: { line: later.loc.line, column: later.loc.column },
         },
     };
-}
-
-function declarationConflict(
-    scope: DeclarationScope,
-    declarations: readonly Declaration[],
-): DeclarationConflict | null {
-    const lexicals = new Map<string, DeclarationSite>();
-    for (const id of scope.lexicalDeclarations) {
-        const site = declarations[id].site;
-        const first = lexicals.get(site.name);
-        if (first !== undefined) {
-            return { kind: "duplicate-lexical", scope: scope.id, first, second: site };
-        }
-        lexicals.set(site.name, site);
-    }
-    const vars = new Map<string, DeclarationSite>();
-    for (const id of scope.varDeclarations) {
-        const site = declarations[id].site;
-        if (!vars.has(site.name)) {
-            vars.set(site.name, site);
-        }
-    }
-    for (const id of scope.lexicalDeclarations) {
-        const first = declarations[id].site;
-        const second = vars.get(first.name);
-        if (second !== undefined) {
-            return { kind: "lexical-var", scope: scope.id, first, second };
-        }
-    }
-    for (const first of scope.formals) {
-        const second = lexicals.get(first.name);
-        if (second !== undefined) {
-            return { kind: "formal-lexical", scope: scope.id, first, second };
-        }
-    }
-    return null;
 }
 
 // Pure selection only. Global admission must still perform its own reverse scan

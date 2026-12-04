@@ -293,7 +293,7 @@
             "filename": "src/host/script-observation.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 1159
+            "value": 1145
         },
         {
             "filename": "src/host/script-observation.ts",
@@ -347,7 +347,7 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 4592
+            "value": 4536
         },
         {
             "filename": "src/parser.ts",
@@ -425,13 +425,13 @@
             "filename": "src/parser.ts",
             "name": "Parser.parenthesizedExpression.callback",
             "rule": "functionLines",
-            "value": 149
+            "value": 145
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.primary.callback",
             "rule": "functionLines",
-            "value": 532
+            "value": 528
         },
         {
             "filename": "src/parser.ts",
@@ -509,7 +509,7 @@
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2177
+            "value": 2150
         },
         {
             "filename": "src/script-declarations.ts",
@@ -533,7 +533,7 @@
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.project.callback",
             "rule": "functionLines",
-            "value": 281
+            "value": 250
         },
         {
             "filename": "src/script-declarations.ts",
@@ -965,7 +965,7 @@
             "filename": "tools/test262/script-result.mjs",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 840
+            "value": 828
         }
     ]
 }

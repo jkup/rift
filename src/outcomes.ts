@@ -48,6 +48,7 @@ export type RuntimeCapability =
 export type SyntaxRule =
     | "strict-legacy-escape"
     | "strict-legacy-number"
+    | "restricted-identifier"
     | "strict-reserved-identifier"
     | "async-function-statement"
     | "private-name"
