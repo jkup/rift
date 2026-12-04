@@ -1,8 +1,8 @@
 # Test262
 
 The [current full report](../../docs/test262.md) and
-[JSON summary](../../docs/data/test262-summary.json) describe the 2026-12-03 native
-run: **79,218 / 103,352 passing variants (76.65%)**, including skips. Dated
+[JSON summary](../../docs/data/test262-summary.json) describe the 2026-12-04 native
+run: **80,849 / 103,352 passing variants (78.23%)**, including skips. Dated
 snapshots and implementation comparisons are historical; a new runner invocation
 writes a local report and does not automatically refresh those documentation files.
 
@@ -50,10 +50,13 @@ immediately: Rift has no external timer or I/O source that could settle it later
 Parse-negative bodies remain unevaluated and do not require async completion.
 Async harness controls run before any selected async variants.
 
-Modules, agents, Intl and other Test262 host services are explicit profile skips.
-The conservative `$262` scan, and `$DONE` scan in tests without the async flag,
-can also skip mentions in comments or strings. `runner-policy.json` lists known
-unsupported features;
+`$262.createRealm`, `global`, `evalScript` and `detachArrayBuffer` are supported.
+Nested scripts share the execution session and budgets; source/realm registrations
+retain error provenance. Modules, agents, Intl, collection services and unsupported
+host features remain explicit skips. The host-service scan inspects references and
+literal dynamic source, ignoring comments and ordinary strings. Parse-negative test
+bodies never execute and do not require host services. `runner-policy.json` lists
+known unsupported features;
 `--no-feature-skips` attempts them. Unknown features are attempted.
 
 ## Results

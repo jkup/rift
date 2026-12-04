@@ -17,11 +17,11 @@ access, networking or the DOM. See [supported features and limits](docs/architec
 for supported JavaScript features and other known gaps.
 The current source includes ArrayBuffer, DataView and all twelve typed-array
 constructors, with resizable buffers, transfer/detachment and Uint8Array base64/hex
-methods. The Test262 runner also supports async completion.
+methods. The Test262 runner also supports async completion, cross-realm evaluation and buffer detachment.
 
-The latest full **Windows x64 native** Test262 run (2026-12-03, source `8851071a`)
-passed **79,218 / 103,352 variants (76.65%)**, including skips in the denominator.
-Conformance remains incomplete, with 19 existing driver crashes. The
+The latest full **Windows x64 native** Test262 run (2026-12-04, source `5032f499`)
+passed **80,849 / 103,352 variants (78.23%)**, including skips in the denominator.
+Conformance remains incomplete, with 0 driver crashes in this run. The
 [current support tables and limitations](docs/test262.md) report every outcome
 by API and language area; this score does not describe older release binaries.
 

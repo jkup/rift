@@ -61,7 +61,7 @@ Rift implements the areas below, with incomplete ECMAScript conformance. See the
 “Implemented” describes available functionality, not a claim that every test passes.
 This table describes the current source's Script profile; older release packages
 retain the capabilities of their recorded revisions. The latest full native
-measurement is **79,218 / 103,352 (76.65%, 2026-12-03)**, including skips.
+measurement is **80,849 / 103,352 (78.23%, 2026-12-04)**, including skips.
 
 | Area | Availability | Scope and limits |
 | --- | --- | --- |
@@ -84,9 +84,9 @@ measurement is **79,218 / 103,352 (76.65%, 2026-12-03)**, including skips.
 Source size, recursion, execution steps and some operations have explicit limits.
 An unsupported operation or resource stop is distinct from a guest exception.
 
-Known followups include native Number.toPrecision exponential formatting and eval
-source tracking (`unregistered Script source`). The latest full native run retains
-19 existing driver crashes. A passing Node test does not prove native behavior.
+Known followups include native Number.toPrecision exponential formatting. The Test262
+host tracks dynamically generated sources and realms; the latest full native run has
+0 driver crashes. A passing Node test does not prove native behavior.
 
 ## Number formatting
 

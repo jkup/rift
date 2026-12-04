@@ -1,0 +1,97 @@
+{
+  "date": "2026-12-04",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "limits": {
+    "sourceUnits": 100000,
+    "parseDepth": 128,
+    "steps": 100000,
+    "calls": 64,
+    "evaluationDepth": 256,
+    "wallMs": 10000,
+    "outputBytes": 1048576
+  },
+  "policy": {
+    "features": {
+      "SharedArrayBuffer": "shared memory is not implemented",
+      "Atomics": "agent and shared-memory services are not implemented",
+      "WeakRef": "weak-reference host jobs are not implemented",
+      "FinalizationRegistry": "finalization host jobs are not implemented",
+      "IsHTMLDDA": "the host does not provide IsHTMLDDA"
+    }
+  },
+  "before": {
+    "revision": "8851071a0bc6e178fbb6988456786fc9cf328a0b",
+    "counts": {
+      "skip": 10734,
+      "pass": 79218,
+      "unsupported": 9241,
+      "resource-limit": 1384,
+      "fail": 2756,
+      "crash": 19
+    },
+    "report": "build/test262-runs/run-nrVYDL/report.json",
+    "reportSha256": "3510ceb5cb8a941c79aca9aa93202c3b633ab55ba939382160cb902031693907"
+  },
+  "after": {
+    "revision": "5032f499aff6ee0b0e5010bab7673f2a0a543440",
+    "counts": {
+      "skip": 9133,
+      "pass": 80849,
+      "unsupported": 9063,
+      "resource-limit": 1404,
+      "fail": 2903
+    },
+    "report": "build/test262-runs/run-UJsmCZ/report.json",
+    "reportSha256": "42fba3b443af6cd3333a98f5bc98ddf50353856d5f2ef16f8cdb4bb5df610c8a"
+  },
+  "knownVariants": 103352,
+  "variantIdentitiesAndSourceHashesMatch": true,
+  "comparableInputs": 92618,
+  "newlyAttempted": 1601,
+  "newPasses": 1631,
+  "netPassGain": 1631,
+  "percentagePointGain": 1.5781020202802074,
+  "passRegressions": [],
+  "transitions": {
+    "skip -> pass": 1004,
+    "skip -> fail": 145,
+    "skip -> resource-limit": 18,
+    "skip -> unsupported": 434,
+    "unsupported -> pass": 626,
+    "crash -> pass": 1,
+    "crash -> resource-limit": 2,
+    "crash -> unsupported": 14,
+    "crash -> fail": 2
+  },
+  "hostServices": {
+    "before": {
+      "skip": 1639
+    },
+    "after": {
+      "pass": 1004,
+      "fail": 145,
+      "resource-limit": 18,
+      "unsupported": 434,
+      "skip": 38
+    }
+  },
+  "assignmentTargets": {
+    "before": {
+      "unsupported": 611,
+      "skip": 6,
+      "pass": 17
+    },
+    "after": {
+      "unsupported": 57,
+      "pass": 571,
+      "skip": 6
+    }
+  },
+  "parseNegativesUnsupported": 6100,
+  "crashes": [],
+  "nativeBuild": {
+    "staticOnly": true,
+    "zeroDynamicCoverage": true,
+    "verdict": "PASS"
+  }
+}
