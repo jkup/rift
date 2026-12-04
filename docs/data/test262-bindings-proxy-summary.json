@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-04",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "limits": {
+    "sourceUnits": 100000,
+    "parseDepth": 128,
+    "steps": 100000,
+    "calls": 64,
+    "evaluationDepth": 256,
+    "wallMs": 10000,
+    "outputBytes": 1048576
+  },
+  "policy": {
+    "features": {
+      "SharedArrayBuffer": "shared memory is not implemented",
+      "Atomics": "agent and shared-memory services are not implemented",
+      "WeakRef": "weak-reference host jobs are not implemented",
+      "FinalizationRegistry": "finalization host jobs are not implemented",
+      "IsHTMLDDA": "the host does not provide IsHTMLDDA"
+    }
+  },
+  "before": {
+    "revision": "5032f499aff6ee0b0e5010bab7673f2a0a543440",
+    "counts": {
+      "skip": 9133,
+      "pass": 80849,
+      "unsupported": 9063,
+      "resource-limit": 1404,
+      "fail": 2903
+    },
+    "report": "build/test262-runs/run-UJsmCZ/report.json",
+    "reportSha256": "42fba3b443af6cd3333a98f5bc98ddf50353856d5f2ef16f8cdb4bb5df610c8a"
+  },
+  "after": {
+    "revision": "f350477e7470036e4ce8aaec0a2260e939466876",
+    "counts": {
+      "skip": 9133,
+      "pass": 83484,
+      "unsupported": 7908,
+      "resource-limit": 1426,
+      "fail": 1401
+    },
+    "report": "build/test262-runs/run-YDgAn1/report.json",
+    "reportSha256": "d04eb0aa060e50f237a4f1b628d6cebced6a76d61426355b6d830e4388acdb20"
+  },
+  "knownVariants": 103352,
+  "variantIdentitiesAndSourceHashesMatch": true,
+  "comparableInputs": 94219,
+  "newlyAttempted": 0,
+  "newPasses": 2635,
+  "netPassGain": 2635,
+  "percentagePointGain": 2.549539438037,
+  "passRegressions": [],
+  "transitions": {
+    "fail -> pass": 1480,
+    "unsupported -> pass": 1155,
+    "fail -> resource-limit": 22
+  },
+  "bindingIdentifiers": {
+    "before": {
+      "unsupported": 972
+    },
+    "after": {
+      "pass": 760,
+      "unsupported": 212
+    }
+  },
+  "declarationConflicts": {
+    "before": {
+      "unsupported": 338
+    },
+    "after": {
+      "pass": 338
+    }
+  },
+  "proxy": {
+    "before": {
+      "fail": 597,
+      "unsupported": 9,
+      "skip": 1
+    },
+    "after": {
+      "pass": 597,
+      "unsupported": 9,
+      "skip": 1
+    }
+  },
+  "assignmentTargets": {
+    "before": {
+      "unsupported": 57,
+      "pass": 571,
+      "skip": 6
+    },
+    "after": {
+      "unsupported": 53,
+      "pass": 575,
+      "skip": 6
+    }
+  },
+  "parseNegativesUnsupported": 5002,
+  "crashes": [],
+  "nativeBuild": {
+    "staticOnly": true,
+    "zeroDynamicCoverage": true,
+    "verdict": "PASS"
+  }
+}

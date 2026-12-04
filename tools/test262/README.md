@@ -2,7 +2,7 @@
 
 The [current full report](../../docs/test262.md) and
 [JSON summary](../../docs/data/test262-summary.json) describe the 2026-12-04 native
-run: **80,849 / 103,352 passing variants (78.23%)**, including skips. Dated
+run: **83,484 / 103,352 passing variants (80.78%)**, including skips. Dated
 snapshots and implementation comparisons are historical; a new runner invocation
 writes a local report and does not automatically refresh those documentation files.
 

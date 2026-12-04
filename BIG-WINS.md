@@ -2,7 +2,7 @@
 
 When you finish and verify an item, delete its section from this file. When you finish the last item, delete `BIG-WINS.md` itself.
 
-The [current full native report](docs/test262.md) passed **80,849 of 103,352 variants (78.23%) on 2026-12-04**, including skips in the denominator. Async completion, binary APIs and the supported Test262 realm/buffer services are implemented and removed from this backlog. Counts below use that run. The order retains the original planning priorities; it is not a measured ranking of remaining gains. Difficulty is an estimate from 1 (small, isolated change) to 5 (subsystem work). Earlier percentage-gain estimates have been removed because they have not been re-estimated against the new feature set. Use the same corpus revision and denominator to measure actual gains; overlapping dependencies cannot be added as independent gains.
+The [current full native report](docs/test262.md) passed **83,484 of 103,352 variants (80.78%) on 2026-12-04**, including skips in the denominator. Async completion, binary APIs, the supported Test262 realm/buffer services and Proxy are implemented and removed from this backlog. Counts below use that run. The order retains the original planning priorities; it is not a measured ranking of remaining gains. Difficulty is an estimate from 1 (small, isolated change) to 5 (subsystem work). Earlier percentage-gain estimates have been removed because they have not been re-estimated against the new feature set. Use the same corpus revision and denominator to measure actual gains; overlapping dependencies cannot be added as independent gains.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [compiler contract](docs/compiler-contract.md) before implementation. For each item, capture a focused before-and-after run with `npm run test262 -- --filter <path-fragment>`, using the same corpus and execution limits. The [runner guide](tools/test262/README.md) explains setup, skip policy, and result categories. Report newly passing variants and remaining blockers in the PR.
 
@@ -14,7 +14,7 @@ Trace ISO assumptions in `src/temporal/temporal-calendar.ts` and `src/temporal/t
 
 ## Parser early errors · difficulty 4/5
 
-The current run classified 6,100 parse-negative variants as unsupported. That includes grammar Rift cannot yet distinguish from an early error; it is not a count of immediately recoverable passes. Assignment-target certification now passes 571 of 634 variants in the focused selection including Annex B. In `src/parser.ts`, continue with binding identifiers and class bodies. Remaining call targets need strict-mode early errors and separate sloppy-mode compatibility semantics.
+The current run classified 5,002 parse-negative variants as unsupported. That includes grammar Rift cannot yet distinguish from an early error; it is not a count of immediately recoverable passes. Assignment-target certification now passes 575 of 634 variants in the focused selection including Annex B. Restricted binding identifiers and lexical declaration conflicts now receive certified errors where the full grammar is understood. In `src/parser.ts`, continue with identifier references and class bodies. Remaining call targets need strict-mode early errors and separate sloppy-mode compatibility semantics.
 
 Pick one grammar rule. Pair a test that must throw a parse-phase `SyntaxError` with a nearby valid script, including strict and sloppy cases where the rule differs. Trace the rejection through `src/script-record.ts`, `src/host/script-observation.ts`, and the runner verdict. Preserve the unsupported result for grammar Rift cannot yet distinguish. Verify that a parse-negative test body never executes.
 
@@ -35,9 +35,3 @@ Use the host boundary for agent startup, shared-buffer broadcast, and reporting.
 The RegExp bucket recorded 358 unsupported variants and 894 resource stops. Start with `built-ins/RegExp/unicodeSets`. Extend the grammar and pattern representation in `src/regexp/regexp-pattern.ts` and `src/regexp/regexp-pattern-types.ts` for the `v` flag, including intersection, subtraction, and properties of strings. Test both accepted patterns and syntax errors.
 
 For resource stops, inspect the reported limit and reproduce a representative case before changing the matcher. Distinguish guest harness loops exhausting their step budget from expensive work in `src/regexp/regexp-matcher.ts`. Re-run with the original budgets and verify that existing `u`-mode behavior still passes.
-
-## Proxy · difficulty 5/5
-
-None of the 607 direct Proxy variants pass: 597 fail, 9 are unsupported and 1 is skipped. Proxy also blocks variants in the binary API families. Trace a property read through `src/runtime.ts`, `src/builtins/reflect.ts`, and guest member access. Start with `Proxy`, `Proxy.revocable`, and `[[Get]]`. Test absent-trap forwarding, receiver identity, a throwing trap, revocation, and invariants for a frozen target property.
-
-Extend dispatch to writes, descriptors, own keys, prototypes, extensibility, calls, and construction. Exercise each trap through both Reflect and ordinary guest syntax where applicable. Start with `built-ins/Proxy/get/`, then run `built-ins/Proxy` and `built-ins/Reflect` together as regression coverage.

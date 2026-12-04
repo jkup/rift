@@ -19,8 +19,8 @@ The current source includes ArrayBuffer, DataView and all twelve typed-array
 constructors, with resizable buffers, transfer/detachment and Uint8Array base64/hex
 methods. The Test262 runner also supports async completion, cross-realm evaluation and buffer detachment.
 
-The latest full **Windows x64 native** Test262 run (2026-12-04, source `5032f499`)
-passed **80,849 / 103,352 variants (78.23%)**, including skips in the denominator.
+The latest full **Windows x64 native** Test262 run (2026-12-04, source `f350477e`)
+passed **83,484 / 103,352 variants (80.78%)**, including skips in the denominator.
 Conformance remains incomplete, with 0 driver crashes in this run. The
 [current support tables and limitations](docs/test262.md) report every outcome
 by API and language area; this score does not describe older release binaries.

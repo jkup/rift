@@ -61,7 +61,7 @@ Rift implements the areas below, with incomplete ECMAScript conformance. See the
 “Implemented” describes available functionality, not a claim that every test passes.
 This table describes the current source's Script profile; older release packages
 retain the capabilities of their recorded revisions. The latest full native
-measurement is **80,849 / 103,352 (78.23%, 2026-12-04)**, including skips.
+measurement is **83,484 / 103,352 (80.78%, 2026-12-04)**, including skips.
 
 | Area | Availability | Scope and limits |
 | --- | --- | --- |
@@ -69,6 +69,7 @@ measurement is **80,849 / 103,352 (78.23%, 2026-12-04)**, including skips.
 | Classes | Implemented | Inheritance, private fields/methods, static blocks, super and new.target. |
 | Generators and async | Implemented within scope | Generators, async functions, async generators and for-await-of. The corpus runner supports Test262 async completion and bounded guest job draining; agents remain unavailable. |
 | Core builtins | Implemented | Objects, arrays, Number, BigInt, strings, symbols, Map, Set (including algebra and relationship methods), iterators, JSON (including rawJSON/isRawJSON and reviver source context) and Reflect. |
+| Proxy | Implemented within scope | All essential traps, revocation, target invariants, receiver forwarding, callable/constructible targets and array branding. Forwarding shares the execution depth budget. |
 | Iterator helpers | Partial | Public Iterator, Iterator.from, lazy map/filter/flatMap/take/drop/chunks/windows and eager toArray, forEach, some, every, find, reduce, includes and join. Iterator disposal is implemented; Iterator.zip and zipKeyed are not yet implemented. |
 | Error objects | Implemented | Standard error constructors, AggregateError and SuppressedError. |
 | Explicit resource management | Partial | Synchronous DisposableStack, including use, adopt, defer, move and disposal with suppressed errors. No using/await using declarations or AsyncDisposableStack. |

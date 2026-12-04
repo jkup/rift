@@ -9,7 +9,7 @@ available platforms. Drafts are visible only to repository collaborators.
 Release capabilities belong to the source revision recorded in each archive's
 `manifest.json`. The README currently links the **2026-11-20.4 historical preview**,
 which predates ArrayBuffer, DataView, typed arrays and async Test262 completion.
-The current source's **78.23% Test262 result (2026-12-04)** does not apply to those
+The current source's **80.78% Test262 result (2026-12-04)** does not apply to those
 downloads. See the [current report](test262.md) and [source instructions](../README.md#run-from-source)
 for the new feature set. A source change or documentation update does not rebuild
 or republish existing release assets.
