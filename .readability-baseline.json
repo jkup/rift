@@ -509,7 +509,7 @@
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2150
+            "value": 2130
         },
         {
             "filename": "src/script-declarations.ts",

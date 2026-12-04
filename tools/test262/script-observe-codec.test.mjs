@@ -184,7 +184,7 @@ test("approved closure: exactly the reviewed C predicates and D2/D4 rules and ar
         "need((b.action==='execute' || op.stage==='harness') && op.phase!=='parse' && ['resource-limit','unsupported-operation'].includes(o.kind));";
     const ruleFrom = "ruleCode:one(['return-outside-function'])";
     const ruleTo =
-        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape'])";
+        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','declaration-conflict','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape'])";
     const runtimeFrom = "'runtime.map-species']",
         runtimeTo =
             "'runtime.map-species','runtime.splice-species','runtime.json-reviver','runtime.slice-species','runtime.concat-species','runtime.filter-species','runtime.flat-species','runtime.flatmap-species','runtime.dynamic-function-source','runtime.eval-source','runtime.regexp-pattern','runtime.temporal-time-zone','runtime.weak-symbol-key']";
@@ -210,7 +210,7 @@ test("approved closure: exactly the reviewed C predicates and D2/D4 rules and ar
         const syntaxList = readFileSync(
             new URL("script-syntax-rules.mjs", import.meta.url),
             "utf8",
-        ).match(/= (\[[\s\S]*?\]);/)[1];
+        ).match(/Object\.freeze\((\[[\s\S]*?\])\);/)[1];
         assert.equal(imported.split(syntaxImport).length, 2);
         const actual = imported
                 .replace(syntaxImport, "")

@@ -89,24 +89,27 @@ for (const text of [
     );
     check(effects === 0, "strict preparation must not execute");
 }
-for (const text of [
-    "function* f(yield){}",
-    "function* f({yield}){}",
-    "function* f(x=yield){}",
-    "function* f(){var yield=1}",
-    "(function* yield(){});",
-    "function* f(){function yield(){}}",
-    "function* f(){var g=(yield)=>1;}",
-    "function* f(){var g=async(yield)=>1;}",
-    "function* f(){var g=(x=yield 1)=>x;}",
-    '"use strict";var yield=1;import x from "x";',
-    '"use strict";var yield=1;var x=;',
+for (const [text, certified] of [
+    ["function* f(yield){}", "syntax-error"],
+    ["function* f({yield}){}", "syntax-error"],
+    ["function* f(x=yield){}", "unsupported-syntax"],
+    ["function* f(){var yield=1}", "syntax-error"],
+    ["(function* yield(){});", "syntax-error"],
+    ["function* f(){function yield(){}}", "syntax-error"],
+    ["function* f(){var g=(yield)=>1;}", "unsupported-syntax"],
+    ["function* f(){var g=async(yield)=>1;}", "unsupported-syntax"],
+    ["function* f(){var g=(x=yield 1)=>x;}", "unsupported-syntax"],
+    ['"use strict";var yield=1;import x from "x";', "unsupported-syntax"],
+    ['"use strict";var yield=1;var x=;', "unsupported-syntax"],
 ]) {
     const prepared = prepareBoundedScript(
         { id: "yield-unsupported", text },
         new Realm((_line: string) => {}, "script"),
     );
-    check(prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax", text);
+    check(prepared.kind === "blocked" && prepared.rejection.kind === certified, text);
+    if (prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error") {
+        check(prepared.rejection.ruleCode === "restricted-identifier", "certified rule: " + text);
+    }
 }
 check(parse("var yield=1;").rejection?.kind === "unsupported-syntax", "legacy admission unchanged");
 check(executions.length === 36, "execution denominator");

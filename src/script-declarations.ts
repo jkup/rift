@@ -1,4 +1,7 @@
-import { declarationConflict } from "./script-declaration-conflicts.js";
+import {
+    declarationConflict,
+    certifyDeclarationConflicts,
+} from "./script-declaration-conflicts.js";
 import { isStrictReservedIdentifier } from "./identifier-names.js";
 import { hasParameterExpressions } from "./formal-parameters.js";
 import type { DestructuringPattern, ClassInitializer } from "./syntax.js";
@@ -191,30 +194,7 @@ export function collectBoundedScriptPreparation(
     analysis.collect(body);
     const ordinary = analysis.project(false, true);
     const audit = analysis.audit();
-    if (audit.kind !== "eligible") {
-        return ordinary;
-    }
-    if (
-        audit.candidates.length === 0 ||
-        ordinary.kind !== "conflict" ||
-        audit.sourceUnits !== unit.text.length ||
-        audit.consumedUnits !== unit.text.length
-    ) {
-        throw new Error("invalid block rule certification");
-    }
-    const candidate = audit.candidates[0];
-    return {
-        kind: "blocked",
-        goal: "Script",
-        unit,
-        rejection: { kind: "syntax-error", ruleCode: "duplicate-block-lexical-function" },
-        diagnostic: {
-            phase: "parse",
-            name: "SyntaxError",
-            message: "duplicate block lexical function: " + candidate.second.name,
-            loc: { line: candidate.second.loc.line, column: candidate.second.loc.column },
-        },
-    };
+    return certifyDeclarationConflicts(ordinary, audit);
 }
 
 export type BlockFunctionCandidate = {

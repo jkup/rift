@@ -116,7 +116,6 @@ for (const text of [
     '"use strict";var public=1;with({}){}',
     '"use strict";var public=1;var x=;',
     '"use strict";var public=1;' + "(".repeat(300) + "0" + ")".repeat(300),
-    "var enum=1;",
 ]) {
     const result = prepareBoundedScript(
         { id: "unsupported", text },
@@ -159,4 +158,15 @@ check(
         new Realm((_line: string) => {}, "script"),
     ).kind === "ready",
     "valid sloppy let binding admitted",
+);
+
+const reservedBinding = prepareBoundedScript(
+    { id: "enum-binding", text: "var enum=1;" },
+    new Realm((_line: string) => {}, "script"),
+);
+check(
+    reservedBinding.kind === "blocked" &&
+        reservedBinding.rejection.kind === "syntax-error" &&
+        reservedBinding.rejection.ruleCode === "restricted-identifier",
+    "reserved binding certification",
 );

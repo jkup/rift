@@ -63,24 +63,24 @@ for (const text of executions) {
     expectTrue(text);
     expectTrue('"use strict";' + text);
 }
-for (const text of [
-    "async function f(await){}",
-    "async function f({await}){}",
-    "async function f(x=await){}",
-    "async function f(){var await=1}",
-    "(async function await(){});",
-    "async function f(){function await(){}}",
-    "async await=>1;",
-    "async(await)=>1;",
-    "async({await})=>1;",
-    "async(x=await)=>x;",
-    "async(x=async(await))=>x;",
-    "async(x=(await)=>1)=>x;",
-    "async(x=class extends await{})=>x;",
-    "async(x=class{[await](){}})=>x;",
-    "async function f(){var g=(await)=>1}",
-    "class C{static{var await=1}}",
-    "class C{static{await:while(false){}}}",
+for (const [text, certified] of [
+    ["async function f(await){}", "syntax-error"],
+    ["async function f({await}){}", "syntax-error"],
+    ["async function f(x=await){}", "unsupported-syntax"],
+    ["async function f(){var await=1}", "syntax-error"],
+    ["(async function await(){});", "syntax-error"],
+    ["async function f(){function await(){}}", "syntax-error"],
+    ["async await=>1;", "syntax-error"],
+    ["async(await)=>1;", "syntax-error"],
+    ["async({await})=>1;", "syntax-error"],
+    ["async(x=await)=>x;", "syntax-error"],
+    ["async(x=async(await))=>x;", "syntax-error"],
+    ["async(x=(await)=>1)=>x;", "syntax-error"],
+    ["async(x=class extends await{})=>x;", "syntax-error"],
+    ["async(x=class{[await](){}})=>x;", "syntax-error"],
+    ["async function f(){var g=(await)=>1}", "unsupported-syntax"],
+    ["class C{static{var await=1}}", "syntax-error"],
+    ["class C{static{await:while(false){}}}", "unsupported-syntax"],
 ]) {
     let effects = 0;
     const realm = new Realm((_line: string) => {
@@ -90,7 +90,10 @@ for (const text of [
         { id: "await-invalid", text: 'console.log("no effect");' + text },
         realm,
     );
-    check(prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax", text);
+    check(prepared.kind === "blocked" && prepared.rejection.kind === certified, text);
+    if (prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error") {
+        check(prepared.rejection.ruleCode === "restricted-identifier", "certified rule: " + text);
+    }
     check(effects === 0, "invalid preparation must not execute");
 }
 check(parse("var await=1;").rejection?.kind === "unsupported-syntax", "legacy admission unchanged");

@@ -86,27 +86,30 @@ for (const text of [
     );
     check(effects === 0, "strict preparation must not execute");
 }
-for (const text of [
-    "let let=1;",
-    "const let=1;",
-    "let {let}={};",
-    "let {x:let}={};",
-    "let [let]=[];",
-    "for(let let in {}){}",
-    "for(const let of []){}",
-    "let[0];",
-    "let\n[0];",
-    "if(true)let[0];",
-    "for(let of []){}",
-    "for(let.x of []){}",
-    "for(let[0] in {}){}",
-    '"use strict";var let=1;import x from "x";',
+for (const [text, certified] of [
+    ["let let=1;", "syntax-error"],
+    ["const let=1;", "syntax-error"],
+    ["let {let}={};", "syntax-error"],
+    ["let {x:let}={};", "syntax-error"],
+    ["let [let]=[];", "syntax-error"],
+    ["for(let let in {}){}", "syntax-error"],
+    ["for(const let of []){}", "syntax-error"],
+    ["let[0];", "unsupported-syntax"],
+    ["let\n[0];", "unsupported-syntax"],
+    ["if(true)let[0];", "unsupported-syntax"],
+    ["for(let of []){}", "unsupported-syntax"],
+    ["for(let.x of []){}", "unsupported-syntax"],
+    ["for(let[0] in {}){}", "unsupported-syntax"],
+    ['"use strict";var let=1;import x from "x";', "unsupported-syntax"],
 ]) {
     const prepared = prepareBoundedScript(
         { id: "let-unsupported", text },
         new Realm((_line: string) => {}, "script"),
     );
-    check(prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax", text);
+    check(prepared.kind === "blocked" && prepared.rejection.kind === certified, text);
+    if (prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error") {
+        check(prepared.rejection.ruleCode === "restricted-identifier", "certified rule: " + text);
+    }
 }
 expectTrue('"use strict";class C{let(){return 7}}new C().let()===7');
 expectTrue('"use strict";let {let:x}={let:7};x===7');

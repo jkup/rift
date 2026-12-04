@@ -790,3 +790,59 @@ test("binding identifier certification respects strictness, context, and complet
         }
     }
 });
+
+test("declaration conflict certification preserves scope boundaries and sloppy Annex B", async () => {
+    const invalid = [
+        "let x; let x;",
+        "const x = 1; var x;",
+        "var x; class x {}",
+        "{ let x; { var x; } }",
+        "function f(x) { let x; }",
+        "function f({x}) { const x = 1; }",
+        "switch (0) { case 0: let x; break; case 1: let x; }",
+        "for (let x = 0; false;) { var x; }",
+        "for (let x of []) { var x; }",
+        "class C { static { let x; var x; } }",
+        "{ async function f() {} function f() {} }",
+    ];
+    for (const [index, source] of invalid.entries()) {
+        for (const row of await prepare(
+            "conflict-invalid-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", source + JSON.stringify(result));
+            assert.equal(result.observation.testBodyEvaluated, false);
+        }
+    }
+    const valid = [
+        "var x; var x;",
+        "let x; { let x; }",
+        "let x; function f() { var x; }",
+        "function f(x) { var x; }",
+        "switch (0) { case 0: { let x; } break; case 1: { let x; } }",
+        "try { throw 1; } catch (x) { var x; }",
+        "for (let x of []) {} var x;",
+        "class C { static { let x; } static { var x; } }",
+    ];
+    for (const [index, source] of valid.entries()) {
+        for (const row of await prepare("conflict-valid-" + index, "", source)) {
+            assert.equal((await executeTest(row, execution)).status, "pass", source);
+        }
+    }
+    for (const [index, source] of [
+        'let x; let x; import("x");',
+        "let x; let x; @",
+        "{ function f() {} function f() {} }",
+        "let x; let x; try {} catch (e) { let e; }",
+    ].entries()) {
+        for (const row of await prepare(
+            "conflict-veto-" + index,
+            "flags: [noStrict]\nnegative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            assert.equal((await executeTest(row, execution)).status, "unsupported", source);
+        }
+    }
+});

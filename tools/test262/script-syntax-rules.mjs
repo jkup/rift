@@ -1,5 +1,5 @@
 // Closed Script protocol rules; the historical v1 decoder keeps its own gate.
-export const scriptSyntaxRules = [
+export const scriptSyntaxRules = Object.freeze([
     "return-outside-function",
     "duplicate-block-lexical-function",
     "duplicate-strict-parameter",
@@ -9,8 +9,9 @@ export const scriptSyntaxRules = [
     "regexp-literal",
     "private-name",
     "async-function-statement",
+    "declaration-conflict",
     "restricted-identifier",
     "strict-reserved-identifier",
     "strict-legacy-number",
     "strict-legacy-escape",
-];
+]);

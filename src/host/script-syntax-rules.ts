@@ -7,6 +7,7 @@ export function checkScriptSyntaxRule(ruleCode: SyntaxRule): void {
         ruleCode !== "strict-legacy-number" &&
         ruleCode !== "strict-reserved-identifier" &&
         ruleCode !== "restricted-identifier" &&
+        ruleCode !== "declaration-conflict" &&
         ruleCode !== "async-function-statement" &&
         ruleCode !== "return-outside-function" &&
         ruleCode !== "duplicate-block-lexical-function" &&

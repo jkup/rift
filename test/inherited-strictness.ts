@@ -100,12 +100,7 @@ check(
         duplicate.diagnostic.loc.column === 14,
     "duplicate parameter offset",
 );
-rejection(
-    "function f(a,a){} var arguments;",
-    true,
-    "unsupported-syntax",
-    "parse.binding-identifier",
-);
+rejection("function f(a,a){} var arguments;", true, "syntax-error", "restricted-identifier");
 
 for (const text of [
     "var arguments;",
@@ -114,7 +109,7 @@ for (const text of [
     "try{}catch(arguments){}",
 ]) {
     check(prepare(text).plan.kind === "complete", "sloppy arguments accepted");
-    rejection(text, true, "unsupported-syntax", "parse.binding-identifier");
+    rejection(text, true, "syntax-error", "restricted-identifier");
 }
 check(prepare("var x;delete x;").plan.kind === "complete", "sloppy deletion");
 rejection("var x;delete x;", true, "unsupported-syntax", "parse.delete-identifier");
