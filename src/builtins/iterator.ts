@@ -55,7 +55,11 @@ function setInheritedProperty(
             loc,
         );
     }
-    const own = receiver.object.getOwnProperty(key);
+    const ownResult = receiver.object.internalGetOwnProperty(key, context, loc);
+    if (ownResult.type === "throw") {
+        return ownResult;
+    }
+    const own = ownResult.value;
     const result =
         own === undefined
             ? receiver.object.defineOwnProperty(

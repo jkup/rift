@@ -75,7 +75,7 @@ export function registerArraySearch(realm: Realm): void {
                 return iteration;
             }
             const key = numberToString(index);
-            const present = boxed.value.internalHasProperty(key, loc);
+            const present = boxed.value.internalHasProperty(key, loc, context);
             if (present.type === "throw") {
                 return present;
             }
@@ -186,7 +186,7 @@ export function registerArraySearch(realm: Realm): void {
                     return iteration;
                 }
                 const key = numberToString(index);
-                const present = boxed.value.internalHasProperty(key, loc);
+                const present = boxed.value.internalHasProperty(key, loc, context);
                 if (present.type === "throw") {
                     return present;
                 }

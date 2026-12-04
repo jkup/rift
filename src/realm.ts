@@ -11,13 +11,7 @@ import type { TemplateObjectExpr } from "./syntax.js";
 import { registerAsyncIterators } from "./async-iterator.js";
 import { registerPromise } from "./builtins/promise.js";
 import { registerRegExp } from "./builtins/regexp/regexp.js";
-import { registerReflect } from "./builtins/reflect.js";
-import {
-    registerFunctionConstructor,
-    registerGeneratorFunctionConstructor,
-    registerAsyncFunctionConstructor,
-    registerAsyncGeneratorFunctionConstructor,
-} from "./builtins/function-constructor.js";
+import { registerReflectionIntrinsics } from "./builtins/reflection-intrinsics.js";
 import { registerURI } from "./builtins/uri.js";
 import { registerArrayFlat } from "./builtins/array-flat.js";
 import { registerArrayIterators } from "./builtins/array-iterator.js";
@@ -306,11 +300,7 @@ export class Realm {
         this.installGlobal("Infinity", { kind: "number", value: Infinity }, false);
         registerConsole(this, output);
         if (profile === "script") {
-            registerFunctionConstructor(this);
-            registerGeneratorFunctionConstructor(this);
-            registerAsyncFunctionConstructor(this);
-            registerAsyncGeneratorFunctionConstructor(this);
-            registerReflect(this);
+            registerReflectionIntrinsics(this);
             this.promiseConstructor = registerPromise(this);
             registerAsyncIterators(this);
             registerRegExp(this);

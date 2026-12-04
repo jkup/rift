@@ -50,7 +50,7 @@ function testElements(
             return iteration;
         }
         const key = numberToString(index);
-        const present = boxed.value.internalHasProperty(key, loc);
+        const present = boxed.value.internalHasProperty(key, loc, context);
         if (present.type === "throw") {
             return present;
         }

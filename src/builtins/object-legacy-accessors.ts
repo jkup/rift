@@ -73,14 +73,22 @@ function lookupAccessor(
         if (tick.type === "throw") {
             return tick;
         }
-        const descriptor = candidate.getOwnProperty(key.value);
+        const descriptorResult = candidate.internalGetOwnProperty(key.value, context, loc);
+        if (descriptorResult.type === "throw") {
+            return descriptorResult;
+        }
+        const descriptor = descriptorResult.value;
         if (descriptor !== undefined) {
             if (descriptor.kind === "accessor") {
                 return normal(getter ? descriptor.get : descriptor.set);
             }
             return normal();
         }
-        candidate = candidate.getPrototypeOf();
+        const parent = candidate.internalGetPrototypeOf(context, loc);
+        if (parent.type === "throw") {
+            return parent;
+        }
+        candidate = parent.value;
     }
     return normal();
 }

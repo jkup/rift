@@ -64,7 +64,7 @@ function createPublicError(
         if (hasBudget.type === "throw") {
             return hasBudget;
         }
-        const present = options.object.internalHasProperty("cause", loc);
+        const present = options.object.internalHasProperty("cause", loc, context);
         if (present.type === "throw") {
             return present;
         }

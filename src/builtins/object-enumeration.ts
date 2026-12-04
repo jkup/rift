@@ -36,7 +36,11 @@ function enumerate(
         if (typeof key !== "string") {
             continue;
         }
-        const descriptor = object.getOwnProperty(key);
+        const descriptorResult = object.internalGetOwnProperty(key, context, loc);
+        if (descriptorResult.type === "throw") {
+            return descriptorResult;
+        }
+        const descriptor = descriptorResult.value;
         if (descriptor === undefined || !descriptor.enumerable) {
             continue;
         }
@@ -132,7 +136,11 @@ export function registerObjectEnumeration(realm: Realm, constructor: GuestObject
                     if (step.type === "throw") {
                         return step;
                     }
-                    const descriptor = source.value.getOwnProperty(key);
+                    const descriptorResult = source.value.internalGetOwnProperty(key, context, loc);
+                    if (descriptorResult.type === "throw") {
+                        return descriptorResult;
+                    }
+                    const descriptor = descriptorResult.value;
                     if (descriptor === undefined || !descriptor.enumerable) {
                         continue;
                     }

@@ -41,7 +41,11 @@ function defineProperties(
         if (tick.type === "throw") {
             return tick;
         }
-        const own = source.getOwnProperty(key);
+        const ownResult = source.internalGetOwnProperty(key, context, loc);
+        if (ownResult.type === "throw") {
+            return ownResult;
+        }
+        const own = ownResult.value;
         if (own === undefined || !own.enumerable) {
             continue;
         }
@@ -92,7 +96,7 @@ export function toDescriptor(
         if (step.type === "throw") {
             return step;
         }
-        const present = input.object.internalHasProperty(field, loc);
+        const present = input.object.internalHasProperty(field, loc, context);
         if (present.type === "throw") {
             return present;
         }
@@ -248,7 +252,8 @@ export function registerObjectDescriptors(realm: Realm, constructor: GuestObject
             if (key.type === "throw") {
                 return key;
             }
-            return descriptorObject(object.value.getOwnProperty(key.value), context, loc);
+            const own = object.value.internalGetOwnProperty(key.value, context, loc);
+            return own.type === "throw" ? own : descriptorObject(own.value, context, loc);
         },
     );
     realm.registerBuiltin(
@@ -325,7 +330,11 @@ function registerOwnPropertyDescriptors(realm: Realm, constructor: GuestObject):
                 if (tick.type === "throw") {
                     return tick;
                 }
-                const descriptor = descriptorObject(boxed.value.getOwnProperty(key), context, loc);
+                const own = boxed.value.internalGetOwnProperty(key, context, loc);
+                if (own.type === "throw") {
+                    return own;
+                }
+                const descriptor = descriptorObject(own.value, context, loc);
                 if (descriptor.type === "throw") {
                     return descriptor;
                 }

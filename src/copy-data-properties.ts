@@ -37,7 +37,11 @@ export function copyDataProperties(
         if (excluded !== null && excluded.has(key)) {
             continue;
         }
-        const descriptor = boxed.value.getOwnProperty(key);
+        const descriptorResult = boxed.value.internalGetOwnProperty(key, context, loc);
+        if (descriptorResult.type === "throw") {
+            return descriptorResult;
+        }
+        const descriptor = descriptorResult.value;
         if (descriptor === undefined || !descriptor.enumerable) {
             continue;
         }

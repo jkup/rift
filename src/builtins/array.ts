@@ -1,3 +1,5 @@
+import { GuestArray } from "../array-object.js";
+import { isGuestArray } from "../object-brand.js";
 import { getPrototypeFromConstructor } from "../constructor-prototype.js";
 import type { Realm } from "../realm.js";
 import { toObject } from "../object-conversion.js";
@@ -6,7 +8,6 @@ import { lengthOfArrayLike } from "../array-like.js";
 import { toPrimitive } from "../primitive-conversion.js";
 import { toString, numberToString, type StringCompletion } from "../conversion.js";
 import { stringConcat } from "../strings.js";
-import { GuestArray } from "../array-object.js";
 import { createArrayWithLength } from "../array-create.js";
 import { arrayFrom } from "../array-from.js";
 import { wellKnownSpecies, wellKnownUnscopables } from "../symbols.js";
@@ -196,12 +197,10 @@ export function registerArray(realm: Realm): GuestObject {
         enumerable: false,
         configurable: true,
     });
-    realm.registerBuiltin(constructor, "isArray", 1, (_receiver, args, _context, _loc) => {
+    realm.registerBuiltin(constructor, "isArray", 1, (_receiver, args, context, loc) => {
         const value = args.length === 0 ? UNDEFINED : args[0];
-        return normal({
-            kind: "boolean",
-            value: value.kind === "object" && value.object instanceof GuestArray,
-        });
+        const array = isGuestArray(value, context, loc);
+        return array.type === "throw" ? array : normal({ kind: "boolean", value: array.value });
     });
     realm.registerBuiltin(constructor, "of", 0, (receiver, args, context, loc) =>
         arrayOf(receiver, args, context, loc),

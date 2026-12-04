@@ -1,3 +1,12 @@
+import type { PreparedFunctionBody, FunctionPreparation } from "./script-internal-types.js";
+import type { Callable } from "./runtime.js";
+import type {
+    FunctionExecution,
+    ClassInitializerRecord,
+    PrivateMethodRecord,
+    ActiveOperationContext,
+} from "./script-internal-types.js";
+import { proxyCall, proxyConstruct } from "./proxy-call.js";
 import {
     functionIntrinsicPrototype,
     functionInstancePrototype,
@@ -83,13 +92,7 @@ import { copyDataProperties } from "./copy-data-properties.js";
 import { regExpCreate } from "./builtins/regexp/regexp.js";
 import type { SuperContext } from "./syntax.js";
 import { getPrototypeFromConstructor } from "./constructor-prototype.js";
-import type {
-    ClassExpr,
-    ClassElement,
-    ClassFieldInitializer,
-    ClassInitializer,
-    ClassStaticBlock,
-} from "./syntax.js";
+import type { ClassExpr, ClassElement, ClassInitializer, ClassStaticBlock } from "./syntax.js";
 import type { ArrayPattern, ObjectPattern, DestructuringPattern } from "./syntax.js";
 import { instanceofOperator } from "./builtins/function.js";
 import { createArgumentsObject } from "./arguments-object.js";
@@ -248,32 +251,7 @@ export function createEvalIntrinsic(realm: Realm): GuestObject {
     });
     return object;
 }
-type FunctionExecution = {
-    callee: GuestObject;
-    enter: (environment: ScriptEnvironment) => void;
-    evaluate: (initializer: Expr, name: string | null) => ValueCompletion;
-    initializePattern: (
-        pattern: DestructuringPattern,
-        value: Value,
-        environment: ScriptEnvironment,
-    ) => ValueCompletion;
-};
-type ClassFieldRecord = {
-    kind: "field";
-    key: PropertyKey | PrivateName;
-    loc: Location;
-    initializer: ClassFieldInitializer | null;
-    homeObject: GuestObject;
-};
-type ClassInitializerRecord =
-    | ClassFieldRecord
-    | {
-          kind: "static-block";
-          loc: Location;
-          initializer: ClassStaticBlock;
-          homeObject: GuestObject;
-      };
-type PrivateMethodRecord = { element: PrivateElement; loc: Location };
+
 // Both initializer arrays use this union: scriptc copies arrays when widening their element type.
 type CallableState = {
     async: boolean;
@@ -2955,12 +2933,6 @@ export function createAsyncGeneratorResumeIntrinsic(
     return asyncGeneratorHandler(realm, mode, null);
 }
 
-type PreparedFunctionBody = {
-    frame: ScriptFrameSnapshot;
-    body: Stmt[];
-    environment: ScriptFunctionEnvironment;
-};
-type FunctionPreparation = { type: "normal"; activation: PreparedFunctionBody } | ThrowCompletion;
 let pendingBuiltin: BuiltinPermit | null = null;
 // Consume-only: possessing a context never creates dispatcher authority. This
 // check intentionally reads no context fields; Realm performs profile checks first.
@@ -3137,13 +3109,6 @@ export function evaluateScriptObserved(
 
 // OperationContext is readonly to helpers, but this canonical projection is
 // engine-writable. Script callbacks capture their owner; hosts must not mutate it.
-type ActiveOperationContext = {
-    realm: Realm;
-    call: (callee: Value, receiver: Value, args: Value[], loc: Location) => ValueCompletion;
-    tick: (loc: Location) => ValueCompletion;
-    enqueueJob?: (job: ScriptJob, loc: Location) => ValueCompletion;
-    construct?: (callee: Value, args: Value[], newTarget: Value, loc: Location) => ValueCompletion;
-};
 
 class ExecutionEngine {
     #frame: ScriptFrameSnapshot | null = null;
@@ -3171,6 +3136,22 @@ class ExecutionEngine {
         }
         this.#script = key === executionKey;
         this.activeContext = {
+            enterObjectOperation: (loc) => {
+                if (this.depth >= 256) {
+                    return resourceFailure(
+                        "evaluation-depth",
+                        this.depth + 1,
+                        256,
+                        "object operation depth limit exceeded",
+                        loc,
+                    );
+                }
+                this.depth++;
+                return normal();
+            },
+            leaveObjectOperation: () => {
+                this.depth--;
+            },
             realm,
             call: (callee, receiver, args, loc) => this.call(callee, receiver, args, loc),
             tick: (loc) => this.tick(loc),
@@ -4174,6 +4155,7 @@ class ExecutionEngine {
             throw new Error("Script execution unavailable");
         }
         if (
+            fn.kind === "proxy" ||
             fn.kind === "script-guest" ||
             fn.kind === "bound" ||
             fn.kind === "eval" ||
@@ -4663,6 +4645,10 @@ class ExecutionEngine {
         const reference: Reference = { kind: "property", base, key, loc };
         return { kind: "script-super", reference, receiver, strict: this.#active().strict };
     }
+    #resolveBinding(name: string, loc: Location) {
+        const frame = this.#active();
+        return resolveScriptBinding(frame.lexical, name, loc, frame.strict, this.context);
+    }
     #privateBrandCheck(receiver: Value, description: string, loc: Location): ValueCompletion {
         if (receiver.kind !== "object") {
             return languageFailure(
@@ -4707,12 +4693,7 @@ class ExecutionEngine {
             return this.reference(expr, env, receiver);
         }
         if (expr.kind === "identifier") {
-            const result = resolveScriptBinding(
-                this.#active().lexical,
-                expr.name,
-                expr.loc,
-                this.#active().strict,
-            );
+            const result = this.#resolveBinding(expr.name, expr.loc);
             if (result.type === "throw") {
                 return { type: "abrupt", completion: result };
             }
@@ -4879,12 +4860,7 @@ class ExecutionEngine {
             return this.#reference(pattern.target, null, this.#active().thisValue);
         }
         if (pattern.kind === "binding" && environment === null) {
-            const target = resolveScriptBinding(
-                this.#active().lexical,
-                pattern.site.name,
-                pattern.loc,
-                this.#active().strict,
-            );
+            const target = this.#resolveBinding(pattern.site.name, pattern.loc);
             if (target.type === "throw") {
                 return { type: "abrupt", completion: target };
             }
@@ -6399,12 +6375,7 @@ class ExecutionEngine {
                     if (declaration.init === null) {
                         continue;
                     }
-                    const ref = resolveScriptBinding(
-                        this.#active().lexical,
-                        declaration.name,
-                        stmt.loc,
-                        this.#active().strict,
-                    );
+                    const ref = this.#resolveBinding(declaration.name, stmt.loc);
                     if (ref.type === "throw") {
                         return ref;
                     }
@@ -6784,43 +6755,11 @@ class ExecutionEngine {
         }
         const fn = callee.object.constructorSlot;
         const callable = callee.object.callable;
+        if (fn.kind === "proxy") {
+            return proxyConstruct(fn.state, args, newTarget.object, this.context, loc);
+        }
         if (fn.kind === "bound") {
-            if (
-                callable === null ||
-                callable.kind !== "bound" ||
-                fn !== callable ||
-                fn.realm.profile !== saved.realm.profile ||
-                fn.target.constructorSlot === null
-            ) {
-                throw new Error("invalid bound constructor metadata");
-            }
-            if (this.calls >= this.maxCalls) {
-                const result = resourceFailure(
-                    "calls",
-                    this.calls,
-                    this.maxCalls,
-                    "call depth limit exceeded",
-                    loc,
-                );
-                this.#capture(result);
-                return result;
-            }
-            this.calls++;
-            try {
-                const combined = this.#boundArguments(fn, args, loc);
-                if (combined.type === "throw") {
-                    return combined;
-                }
-                const target: Value = { kind: "object", object: fn.target };
-                return this.#construct(
-                    target,
-                    combined.args,
-                    loc,
-                    newTarget.object === callee.object ? target : newTarget,
-                );
-            } finally {
-                this.calls--;
-            }
+            return this.#constructBound(callee.object, fn, args, loc, newTarget.object);
         }
         if (fn.kind === "builtin-constructor") {
             return this.#constructBuiltin(callee.object, fn, args, loc, newTarget.object);
@@ -6942,6 +6881,51 @@ class ExecutionEngine {
             this.#frame = saved;
             this.activeContext.realm = savedRealm;
             this.calls = savedCalls;
+        }
+    }
+    #constructBound(
+        callee: GuestObject,
+        fn: BoundCallable,
+        args: Value[],
+        loc: Location,
+        newTarget: GuestObject,
+    ): ValueCompletion {
+        const callable = callee.callable;
+        if (
+            callable === null ||
+            callable.kind !== "bound" ||
+            fn !== callable ||
+            fn.realm.profile !== this.context.realm.profile ||
+            fn.target.constructorSlot === null
+        ) {
+            throw new Error("invalid bound constructor metadata");
+        }
+        if (this.calls >= this.maxCalls) {
+            const result = resourceFailure(
+                "calls",
+                this.calls,
+                this.maxCalls,
+                "call depth limit exceeded",
+                loc,
+            );
+            this.#capture(result);
+            return result;
+        }
+        this.calls++;
+        try {
+            const combined = this.#boundArguments(fn, args, loc);
+            if (combined.type === "throw") {
+                return combined;
+            }
+            const target: Value = { kind: "object", object: fn.target };
+            return this.#construct(
+                target,
+                combined.args,
+                loc,
+                newTarget === callee ? target : { kind: "object", object: newTarget },
+            );
+        } finally {
+            this.calls--;
         }
     }
     #constructBuiltin(
@@ -7505,6 +7489,9 @@ class ExecutionEngine {
             throw new Error("invalid private dispatch");
         }
         const fn = callee.object.callable;
+        if (fn.kind === "proxy") {
+            return proxyCall(fn.state, receiver, args, this.context, loc);
+        }
         if (fn.kind === "guest") {
             throw new Error("cross-profile callable invocation");
         }
@@ -7580,31 +7567,7 @@ class ExecutionEngine {
                 );
             }
             if (fn.kind === "builtin") {
-                const previous = pendingBuiltin;
-                pendingBuiltin = {
-                    kind: "call",
-                    source: this.#currentSource(loc),
-                    context: this.context,
-                    realm: fn.realm,
-                    invoke: fn.invoke,
-                    receiver,
-                    args,
-                    loc,
-                    used: false,
-                };
-                try {
-                    const result = fn.invoke(receiver, args, this.context, loc);
-                    if (result.type === "throw") {
-                        this.#capture(result);
-                        return result;
-                    }
-                    if (result.type === "normal") {
-                        return normal(result.value);
-                    }
-                    throw new Error("invalid completion escaped call boundary: " + result.type);
-                } finally {
-                    pendingBuiltin = previous;
-                }
+                return this.#callBuiltin(fn, receiver, args, loc);
             }
             if (fn.isClassConstructor) {
                 ExecutableScript.validateClassConstructor(fn.record, fn, executionKey);
@@ -7626,6 +7589,38 @@ class ExecutionEngine {
         }
     }
 
+    #callBuiltin(
+        fn: Extract<Callable, { kind: "builtin" }>,
+        receiver: Value,
+        args: Value[],
+        loc: Location,
+    ): ValueCompletion {
+        const previous = pendingBuiltin;
+        pendingBuiltin = {
+            kind: "call",
+            source: this.#currentSource(loc),
+            context: this.context,
+            realm: fn.realm,
+            invoke: fn.invoke,
+            receiver,
+            args,
+            loc,
+            used: false,
+        };
+        try {
+            const result = fn.invoke(receiver, args, this.context, loc);
+            if (result.type === "throw") {
+                this.#capture(result);
+                return result;
+            }
+            if (result.type === "normal") {
+                return normal(result.value);
+            }
+            throw new Error("invalid completion escaped call boundary: " + result.type);
+        } finally {
+            pendingBuiltin = previous;
+        }
+    }
     #enqueueAsyncGenerator(
         receiver: Value,
         mode: GeneratorResumeMode,

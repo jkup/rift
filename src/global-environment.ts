@@ -28,11 +28,11 @@ export class GlobalEnvironment {
     hasLexicalDeclaration(name: string): boolean {
         return this.lexicals.has(name);
     }
-    hasBinding(name: string, loc: Location): InternalBooleanCompletion {
+    hasBinding(name: string, loc: Location, context?: OperationContext): InternalBooleanCompletion {
         if (this.lexicals.has(name)) {
             return { type: "normal", value: true };
         }
-        return this.globalObject.internalHasProperty(name, loc);
+        return this.globalObject.internalHasProperty(name, loc, context);
     }
     createMutableBinding(name: string, loc: Location, realm: Realm | null): ValueCompletion {
         if (this.lexicals.has(name)) {
@@ -83,7 +83,7 @@ export class GlobalEnvironment {
             }
             return normal(binding.value);
         }
-        const present = this.globalObject.internalHasProperty(name, loc);
+        const present = this.globalObject.internalHasProperty(name, loc, context);
         if (present.type === "throw") {
             return present;
         }
@@ -131,7 +131,7 @@ export class GlobalEnvironment {
         context: OperationContext,
         loc: Location,
     ): ValueCompletion {
-        const present = this.globalObject.internalHasProperty(name, loc);
+        const present = this.globalObject.internalHasProperty(name, loc, context);
         if (present.type === "throw") {
             return present;
         }
@@ -291,8 +291,9 @@ export function resolveStrictGlobalBinding(
     environment: GlobalEnvironment,
     name: string,
     loc: Location,
+    context?: OperationContext,
 ): GlobalReferenceCompletion {
-    const present = environment.hasBinding(name, loc);
+    const present = environment.hasBinding(name, loc, context);
     if (present.type === "throw") {
         return present;
     }

@@ -45,7 +45,7 @@ export function applyBinaryOperator(
         if (key.type === "throw") {
             return key;
         }
-        const present = right.object.internalHasProperty(key.value, loc);
+        const present = right.object.internalHasProperty(key.value, loc, context);
         if (present.type === "throw") {
             return present;
         }

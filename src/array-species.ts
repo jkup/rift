@@ -1,4 +1,4 @@
-import { GuestArray } from "./array-object.js";
+import { isGuestArray, getFunctionRealm } from "./object-brand.js";
 import {
     languageFailure,
     unsupportedFailure,
@@ -22,7 +22,11 @@ export function arraySpeciesCreate(
     const input: Value = { kind: "object", object };
     const capability =
         method === "flatMap" ? "runtime.flatmap-species" : (`runtime.${method}-species` as const);
-    if (object instanceof GuestArray) {
+    const array = isGuestArray(input, context, loc);
+    if (array.type === "throw") {
+        return array;
+    }
+    if (array.value) {
         const constructor = object.internalGet("constructor", input, context, loc);
         if (constructor.type === "throw") {
             return constructor;
@@ -38,12 +42,14 @@ export function arraySpeciesCreate(
             }
         } else {
             let selected = constructor.value;
-            if (selected.kind === "object") {
-                const callable = selected.object.callable;
+            if (selected.kind === "object" && selected.object.constructorSlot !== null) {
+                const realm = getFunctionRealm(selected.object, context, loc);
+                if (realm.type === "throw") {
+                    return realm;
+                }
                 if (
-                    callable !== null &&
-                    callable.realm !== context.realm &&
-                    callable.realm.arrayConstructor === selected.object
+                    realm.value !== context.realm &&
+                    realm.value.arrayConstructor === selected.object
                 ) {
                     selected = { kind: "undefined" };
                 }

@@ -61,7 +61,7 @@ export function registerScriptArrayIteration(realm: Realm): void {
                 return step;
             }
             const key = numberToString(index);
-            const present = object.value.internalHasProperty(key, loc);
+            const present = object.value.internalHasProperty(key, loc, context);
             if (present.type === "throw") {
                 return present;
             }
@@ -124,7 +124,7 @@ export function registerScriptArrayIteration(realm: Realm): void {
                     return step;
                 }
                 const key = numberToString(index);
-                const present = object.value.internalHasProperty(key, loc);
+                const present = object.value.internalHasProperty(key, loc, context);
                 if (present.type === "throw") {
                     return present;
                 }

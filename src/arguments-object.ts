@@ -178,8 +178,12 @@ export class GuestArguments extends GuestObject {
         return super.internalSet(key, value, receiver, context, loc);
     }
 
-    override internalDelete(key: PropertyKey): InternalBooleanCompletion {
-        const deleted = super.internalDelete(key);
+    override internalDelete(
+        key: PropertyKey,
+        context?: OperationContext,
+        loc?: Location,
+    ): InternalBooleanCompletion {
+        const deleted = super.internalDelete(key, context, loc);
         if (deleted.type === "normal" && deleted.value) {
             this.parameterMap.delete(key);
         }

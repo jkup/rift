@@ -1,5 +1,5 @@
+import { isGuestArray } from "../object-brand.js";
 import type { Realm } from "../realm.js";
-import { GuestArray } from "../array-object.js";
 import { toObject } from "../object-conversion.js";
 import { lengthOfArrayLike } from "../array-like.js";
 import { arraySpeciesCreate } from "../array-species.js";
@@ -49,7 +49,7 @@ function flatten(
         }
         const index = frame.index++;
         const key = numberToString(index);
-        const present = frame.source.internalHasProperty(key, loc);
+        const present = frame.source.internalHasProperty(key, loc, context);
         if (present.type === "throw") {
             return present;
         }
@@ -74,7 +74,14 @@ function flatten(
             }
             element = mapped.value;
         }
-        if (frame.depth > 0 && element.kind === "object" && element.object instanceof GuestArray) {
+        const array =
+            frame.depth > 0
+                ? isGuestArray(element, context, loc)
+                : { type: "normal" as const, value: false };
+        if (array.type === "throw") {
+            return array;
+        }
+        if (array.value && element.kind === "object") {
             const nestedLength = lengthOfArrayLike(element.object, context, loc);
             if (nestedLength.type === "throw") {
                 return nestedLength;

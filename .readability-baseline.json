@@ -86,22 +86,10 @@
             "value": 238
         },
         {
-            "filename": "src/builtins/object.ts",
-            "name": "registerObject",
-            "rule": "functionLines",
-            "value": 103
-        },
-        {
             "filename": "src/builtins/promise.ts",
             "name": "registerPromise",
             "rule": "functionLines",
             "value": 145
-        },
-        {
-            "filename": "src/builtins/reflect.ts",
-            "name": "registerReflect",
-            "rule": "functionLines",
-            "value": 339
         },
         {
             "filename": "src/builtins/regexp/regexp-execution.ts",
@@ -443,7 +431,7 @@
             "filename": "src/realm.ts",
             "name": "Realm.constructor.callback",
             "rule": "functionLines",
-            "value": 174
+            "value": 170
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",
@@ -497,13 +485,7 @@
             "filename": "src/runtime.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 802
-        },
-        {
-            "filename": "src/runtime.ts",
-            "name": "validatePropertyDescriptor",
-            "rule": "functionLines",
-            "value": 108
+            "value": 719
         },
         {
             "filename": "src/script-declarations.ts",
@@ -551,7 +533,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11496
+            "value": 11490
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -611,7 +593,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.scriptStatement.callback",
             "rule": "functionLines",
-            "value": 746
+            "value": 741
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -623,7 +605,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.construct.callback",
             "rule": "functionLines",
-            "value": 183
+            "value": 151
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -641,7 +623,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.callScript.callback",
             "rule": "functionLines",
-            "value": 132
+            "value": 111
         },
         {
             "filename": "src/script-execution-internal.ts",

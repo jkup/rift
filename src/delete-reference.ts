@@ -30,7 +30,7 @@ export function deleteReference(
     if (key.type === "throw") {
         return key;
     }
-    const deleted = object.internalDelete(key.value);
+    const deleted = object.internalDelete(key.value, context, loc);
     if (deleted.type === "throw") {
         return deleted;
     }

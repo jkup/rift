@@ -1,4 +1,4 @@
-import { GuestArray } from "./array-object.js";
+import { isGuestArray } from "./object-brand.js";
 import { lengthOfArrayLike } from "./array-like.js";
 import { numberToString } from "./conversion.js";
 import {
@@ -18,6 +18,7 @@ type Frame = {
     key: string;
     value: Value;
     entered: boolean;
+    array: boolean;
     keys: string[];
     length: number;
     index: number;
@@ -31,6 +32,7 @@ function frame(holder: GuestObject, key: string, record: JSONParseRecord | null)
         key,
         value: UNDEFINED,
         entered: false,
+        array: false,
         keys: [],
         length: 0,
         index: 0,
@@ -74,7 +76,12 @@ function enterFrame(current: Frame, context: OperationContext, loc: Location): V
         return normal();
     }
     const object = read.value.object;
-    if (object instanceof GuestArray) {
+    const array = isGuestArray(read.value, context, loc);
+    if (array.type === "throw") {
+        return array;
+    }
+    current.array = array.value;
+    if (current.array) {
         const length = lengthOfArrayLike(object, context, loc);
         if (length.type === "throw") {
             return length;
@@ -94,7 +101,11 @@ function enterFrame(current: Frame, context: OperationContext, loc: Location): V
         if (typeof key !== "string") {
             continue;
         }
-        const descriptor = object.getOwnProperty(key);
+        const descriptorResult = object.internalGetOwnProperty(key, context, loc);
+        if (descriptorResult.type === "throw") {
+            return descriptorResult;
+        }
+        const descriptor = descriptorResult.value;
         if (descriptor !== undefined && descriptor.enumerable) {
             current.keys.push(key);
         }
@@ -130,10 +141,7 @@ export function reviveJSON(
             }
         }
         if (current.value.kind === "object" && current.index < current.length) {
-            const key =
-                current.value.object instanceof GuestArray
-                    ? numberToString(current.index)
-                    : current.keys[current.index];
+            const key = current.array ? numberToString(current.index) : current.keys[current.index];
             current.index++;
             const childRecord =
                 current.record === null ? null : (current.record.children.get(key) ?? null);
@@ -156,7 +164,7 @@ export function reviveJSON(
         // False deletion/definition results are intentionally ignored by InternalizeJSONProperty.
         const updated =
             revived.value.kind === "undefined"
-                ? current.holder.internalDelete(current.key)
+                ? current.holder.internalDelete(current.key, context, loc)
                 : current.holder.defineOwnProperty(
                       current.key,
                       {

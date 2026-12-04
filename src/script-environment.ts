@@ -189,12 +189,13 @@ export function resolveScriptBinding(
     name: string,
     loc: Location,
     strict = true,
+    context?: OperationContext,
 ): ScriptReferenceCompletion {
     let current: ScriptEnvironment | null = environment;
     while (current !== null) {
         const present =
             current.kind === "global"
-                ? current.record.hasBinding(name, loc)
+                ? current.record.hasBinding(name, loc, context)
                 : current.hasBinding(name, loc);
         if (present.type === "throw") {
             return present;

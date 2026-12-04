@@ -82,6 +82,7 @@ export function functionSourceString(callable: Callable): string {
         }
         case "builtin":
             return nativeFunctionString(callable.initialName);
+        case "proxy":
         case "bound":
             return nativeFunctionString(null);
         case "eval":
@@ -137,7 +138,11 @@ export function ordinaryHasInstance(
         if (budget.type === "throw") {
             return budget;
         }
-        const parent = object.getPrototypeOf();
+        const parentResult = object.internalGetPrototypeOf(context, loc);
+        if (parentResult.type === "throw") {
+            return parentResult;
+        }
+        const parent = parentResult.value;
         if (parent === null) {
             return normal({ kind: "boolean", value: false });
         }

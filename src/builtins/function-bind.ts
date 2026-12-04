@@ -35,7 +35,11 @@ export function registerFunctionBind(realm: Realm): void {
             }
             boundArgs.push(args[i]);
         }
-        const prototype = target.getPrototypeOf();
+        const prototypeResult = target.internalGetPrototypeOf(context, loc);
+        if (prototypeResult.type === "throw") {
+            return prototypeResult;
+        }
+        const prototype = prototypeResult.value;
         const allocation = context.tick(loc);
         if (allocation.type === "throw") {
             return allocation;
@@ -54,7 +58,11 @@ export function registerFunctionBind(realm: Realm): void {
             target.constructorSlot === null ? null : bound,
         );
         let length = 0;
-        if (target.getOwnProperty("length") !== undefined) {
+        const ownLength = target.internalGetOwnProperty("length", context, loc);
+        if (ownLength.type === "throw") {
+            return ownLength;
+        }
+        if (ownLength.value !== undefined) {
             const value = target.internalGet("length", receiver, context, loc);
             if (value.type === "throw") {
                 return value;

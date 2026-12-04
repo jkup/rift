@@ -1,3 +1,13 @@
+import type { ProxyCallable } from "./proxy-state.js";
+import {
+    copyDescriptor,
+    validatePropertyDescriptorUpdate,
+    validatePropertyDescriptor,
+} from "./property-descriptor.js";
+export {
+    validatePropertyDescriptorUpdate,
+    validatePropertyDescriptor,
+} from "./property-descriptor.js";
 import type { Guard, RuntimeCapability, ThrowOrigin } from "./outcomes.js";
 import type { ErrorName } from "./error-names.js";
 export type { ErrorName } from "./error-names.js";
@@ -49,6 +59,10 @@ export type ThrowCompletion = {
 export type ValueCompletion = { type: "normal"; value: Value } | ThrowCompletion;
 export type PropertyKeysCompletion = { type: "normal"; value: PropertyKey[] } | ThrowCompletion;
 export type InternalBooleanCompletion = BooleanCompletion | ThrowCompletion;
+export type DescriptorCompletion =
+    | { type: "normal"; value: PropertyDescriptor | undefined }
+    | ThrowCompletion;
+export type PrototypeCompletion = { type: "normal"; value: GuestObject | null } | ThrowCompletion;
 export type DataDescriptor = {
     kind: "data";
     value: Value;
@@ -69,157 +83,6 @@ export type DescriptorValidation =
     | { valid: false }
     | { valid: true; descriptor: PropertyDescriptor };
 
-// Trusted internal records are checked before any exotic coercion or storage.
-export function validatePropertyDescriptorUpdate(desc: PropertyDescriptorUpdate): void {
-    const data = desc.value !== undefined || desc.writable !== undefined;
-    const accessor = desc.get !== undefined || desc.set !== undefined;
-    if (data && accessor) {
-        throw new Error("mixed property descriptor");
-    }
-    if (!accessor) {
-        return;
-    }
-    validateAccessorEndpoint(desc.get);
-    validateAccessorEndpoint(desc.set);
-}
-function validateAccessorEndpoint(endpoint: Value | undefined): void {
-    if (
-        endpoint !== undefined &&
-        endpoint.kind !== "undefined" &&
-        (endpoint.kind !== "object" || endpoint.object.callable === null)
-    ) {
-        throw new Error("invalid accessor endpoint");
-    }
-}
-function copyDescriptor(desc: PropertyDescriptor): PropertyDescriptor {
-    if (desc.kind === "data") {
-        return {
-            kind: "data",
-            value: desc.value,
-            writable: desc.writable,
-            enumerable: desc.enumerable,
-            configurable: desc.configurable,
-        };
-    }
-    return {
-        kind: "accessor",
-        get: desc.get,
-        set: desc.set,
-        enumerable: desc.enumerable,
-        configurable: desc.configurable,
-    };
-}
-// Pure ValidateAndApplyPropertyDescriptor construction. The caller commits once.
-export function validatePropertyDescriptor(
-    current: PropertyDescriptor | undefined,
-    extensible: boolean,
-    desc: PropertyDescriptorUpdate,
-): DescriptorValidation {
-    const data = desc.value !== undefined || desc.writable !== undefined;
-    const accessor = desc.get !== undefined || desc.set !== undefined;
-    if (current === undefined && !extensible) {
-        return { valid: false };
-    }
-    if (current !== undefined && !current.configurable) {
-        if (
-            desc.configurable === true ||
-            (desc.enumerable !== undefined && desc.enumerable !== current.enumerable)
-        ) {
-            return { valid: false };
-        }
-        if ((current.kind === "data" && accessor) || (current.kind === "accessor" && data)) {
-            return { valid: false };
-        }
-        if (current.kind === "accessor") {
-            if (desc.get !== undefined && !sameValue(desc.get, current.get)) {
-                return { valid: false };
-            }
-            if (desc.set !== undefined && !sameValue(desc.set, current.set)) {
-                return { valid: false };
-            }
-        } else if (!current.writable) {
-            if (
-                desc.writable === true ||
-                (desc.value !== undefined && !sameValue(desc.value, current.value))
-            ) {
-                return { valid: false };
-            }
-            // A SameValue request on frozen data is a successful no-op, including
-            // the stored Value wrapper identity (2025 10.1.6.3 step 5.e.iii).
-            if (desc.value !== undefined) {
-                return { valid: true, descriptor: copyDescriptor(current) };
-            }
-        }
-    }
-    let enumerable: boolean;
-    if (desc.enumerable === undefined) {
-        if (current === undefined) {
-            enumerable = false;
-        } else {
-            enumerable = current.enumerable;
-        }
-    } else {
-        enumerable = desc.enumerable;
-    }
-    let configurable: boolean;
-    if (desc.configurable === undefined) {
-        if (current === undefined) {
-            configurable = false;
-        } else {
-            configurable = current.configurable;
-        }
-    } else {
-        configurable = desc.configurable;
-    }
-    if (accessor || (!data && current !== undefined && current.kind === "accessor")) {
-        const previous = current !== undefined && current.kind === "accessor" ? current : undefined;
-        let get: Value;
-        if (desc.get !== undefined) {
-            get = desc.get;
-        } else {
-            get = previous === undefined ? UNDEFINED : previous.get;
-        }
-        let set: Value;
-        if (desc.set !== undefined) {
-            set = desc.set;
-        } else {
-            set = previous === undefined ? UNDEFINED : previous.set;
-        }
-        return {
-            valid: true,
-            descriptor: {
-                kind: "accessor",
-                get,
-                set,
-                enumerable,
-                configurable,
-            },
-        };
-    }
-    const previous = current !== undefined && current.kind === "data" ? current : undefined;
-    let value: Value;
-    if (desc.value !== undefined) {
-        value = desc.value;
-    } else {
-        value = previous === undefined ? UNDEFINED : previous.value;
-    }
-    let writable: boolean;
-    if (desc.writable !== undefined) {
-        writable = desc.writable;
-    } else {
-        writable = previous === undefined ? false : previous.writable;
-    }
-    return {
-        valid: true,
-        descriptor: {
-            kind: "data",
-            value,
-            writable,
-            enumerable,
-            configurable,
-        },
-    };
-}
 export type Completion =
     | { type: "normal" | "return"; value: Value }
     | ThrowCompletion
@@ -287,6 +150,8 @@ export type ScriptJob = {
     readonly run: (context: OperationContext) => ValueCompletion;
 };
 export type OperationContext = {
+    enterObjectOperation?: (loc: Location) => ValueCompletion;
+    leaveObjectOperation?: () => void;
     readonly realm: Realm;
     call: (callee: Value, receiver: Value, args: Value[], loc: Location) => ValueCompletion;
     tick: (loc: Location) => ValueCompletion;
@@ -320,6 +185,7 @@ export type BoundCallable = {
     readonly args: Value[];
 };
 export type Callable =
+    | ProxyCallable
     | ScriptGuestCallable
     | EvalCallable
     | GeneratorResumeCallable
@@ -354,6 +220,7 @@ export class GuestObject {
             | ScriptGuestCallable
             | BuiltinConstructor
             | BoundCallable
+            | ProxyCallable
             | null = null,
     ) {
         this.prototypeSlot = proto;
@@ -370,6 +237,16 @@ export class GuestObject {
     getOwnProperty(key: PropertyKey): PropertyDescriptor | undefined {
         const d = this.propertyStorage.get(key);
         return d === undefined ? undefined : copyDescriptor(d);
+    }
+    internalGetOwnProperty(
+        key: PropertyKey,
+        _context: OperationContext,
+        _loc: Location,
+    ): DescriptorCompletion {
+        return { type: "normal", value: this.getOwnProperty(key) };
+    }
+    protected ordinaryPrototypeLookup(): boolean {
+        return true;
     }
     protected stopsPrototypeLookup(_key: PropertyKey): boolean {
         return false;
@@ -391,7 +268,11 @@ export class GuestObject {
         this.privateElements.set(name, stored);
         return true;
     }
-    internalDelete(key: PropertyKey): InternalBooleanCompletion {
+    internalDelete(
+        key: PropertyKey,
+        _context?: OperationContext,
+        _loc?: Location,
+    ): InternalBooleanCompletion {
         const current = this.propertyStorage.get(key);
         if (current === undefined) {
             return { type: "normal", value: true };
@@ -405,6 +286,15 @@ export class GuestObject {
     // Trusted inspection; semantic enumeration uses the budgeted internal method.
     ownPropertyKeys(): PropertyKey[] {
         return ordinaryPropertyKeys(this.propertyStorage);
+    }
+    internalIsExtensible(_context: OperationContext, _loc: Location): InternalBooleanCompletion {
+        return { type: "normal", value: this.isExtensible() };
+    }
+    internalPreventExtensions(
+        _context: OperationContext,
+        _loc: Location,
+    ): InternalBooleanCompletion {
+        return this.preventExtensions();
     }
     isExtensible(): boolean {
         return this.extensible;
@@ -451,6 +341,9 @@ export class GuestObject {
         this.propertyStorage.set(key, result.descriptor);
         return { type: "normal", value: true };
     }
+    internalGetPrototypeOf(_context: OperationContext, _loc: Location): PrototypeCompletion {
+        return { type: "normal", value: this.getPrototypeOf() };
+    }
     getPrototypeOf(): GuestObject | null {
         return this.prototypeSlot;
     }
@@ -493,6 +386,9 @@ export class GuestObject {
             if (candidate === this) {
                 return { type: "normal", value: false };
             }
+            if (!candidate.ordinaryPrototypeLookup()) {
+                break;
+            }
             candidate = candidate.prototypeSlot;
         }
         this.prototypeSlot = prototype;
@@ -500,9 +396,16 @@ export class GuestObject {
     }
     // Presence through descriptor dispatch, including inherited
     // undefined and virtual String indices. Never invoke semantic Get here.
-    internalHasProperty(key: PropertyKey, _loc: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        loc: Location,
+        context?: OperationContext,
+    ): InternalBooleanCompletion {
         let object: GuestObject | null = this;
         while (object !== null) {
+            if (object !== this && !object.ordinaryPrototypeLookup()) {
+                return object.internalHasProperty(key, loc, context);
+            }
             if (object.getOwnProperty(key) !== undefined) {
                 return { type: "normal", value: true };
             }
@@ -521,6 +424,9 @@ export class GuestObject {
     ): ValueCompletion {
         let object: GuestObject | null = this;
         while (object !== null) {
+            if (object !== this && !object.ordinaryPrototypeLookup()) {
+                return object.internalGet(key, receiver, context, loc);
+            }
             const descriptor = object.getOwnProperty(key);
             if (descriptor !== undefined) {
                 if (descriptor.kind === "data") {
@@ -549,7 +455,10 @@ export class GuestObject {
         // virtual data properties on prototypes.
         let object: GuestObject | null = this;
         while (object !== null) {
-            if (object !== this && object.stopsPrototypeLookup(key)) {
+            if (
+                object !== this &&
+                (!object.ordinaryPrototypeLookup() || object.stopsPrototypeLookup(key))
+            ) {
                 return object.internalSet(key, value, receiver, context, loc);
             }
             const descriptor = object.getOwnProperty(key);
@@ -578,7 +487,11 @@ export class GuestObject {
             return { type: "normal", value: false };
         }
         const target = receiver.object;
-        const existing = target.getOwnProperty(key);
+        const own = target.internalGetOwnProperty(key, context, loc);
+        if (own.type === "throw") {
+            return own;
+        }
+        const existing = own.value;
         if (existing !== undefined) {
             if (existing.kind === "accessor" || !existing.writable) {
                 return { type: "normal", value: false };

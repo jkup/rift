@@ -102,7 +102,7 @@ export function registerArraySort(realm: Realm): void {
                     return step;
                 }
                 const key = numberToString(index);
-                const present = object.internalHasProperty(key, loc);
+                const present = object.internalHasProperty(key, loc, context);
                 if (present.type === "throw") {
                     return present;
                 }
@@ -140,7 +140,7 @@ export function registerArraySort(realm: Realm): void {
                     return step;
                 }
                 const key = numberToString(index);
-                const deleted = object.internalDelete(key);
+                const deleted = object.internalDelete(key, context, loc);
                 if (deleted.type === "throw") {
                     return deleted;
                 }

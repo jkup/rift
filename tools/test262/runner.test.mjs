@@ -846,3 +846,77 @@ test("declaration conflict certification preserves scope boundaries and sloppy A
         }
     }
 });
+
+test("Proxy integrates with prototype lookup, receivers, array brands, JSON and realms", async () => {
+    const source = `
+        var events = [], target = {x: 1};
+        var proxy = new Proxy(target, {
+            get: function(t,k,r) { events.push('get:'+k); return Reflect.get(t,k,r); },
+            has: function(t,k) { events.push('has:'+k); return Reflect.has(t,k); },
+            set: function(t,k,v,r) { events.push('set:'+k); return Reflect.set(t,k,v,r); }
+        });
+        var child = Object.create(proxy);
+        assert.sameValue(child.x, 1); assert.sameValue('x' in child, true);
+        child.x = 2; assert.sameValue(target.x, 1); assert.sameValue(child.x, 2);
+        assert.sameValue(events.join(','), 'get:x,has:x,set:x');
+        var receiverEvents = [];
+        var receiver = new Proxy({}, {
+            getOwnPropertyDescriptor: function(t,k) { receiverEvents.push('own'); return Reflect.getOwnPropertyDescriptor(t,k); },
+            defineProperty: function(t,k,d) { receiverEvents.push('define'); return Reflect.defineProperty(t,k,d); }
+        });
+        assert.sameValue(Reflect.set(proxy, 'x', 3, receiver), true);
+        assert.sameValue(receiverEvents.join(','), 'own,define');
+        assert.sameValue(receiver.x, 3);
+        var array = new Proxy([1,2], {});
+        assert.sameValue(Array.isArray(array), true);
+        assert.sameValue(Object.prototype.toString.call(array), '[object Array]');
+        assert.sameValue(JSON.stringify(array), '[1,2]');
+        assert.sameValue([array].flat().join(','), '1,2');
+        assert.sameValue([0].concat(array).join(','), '0,1,2');
+        assert.sameValue(JSON.stringify({a:1,b:2}, new Proxy(['b'], {})), '{"b":2}');
+        var revoked = Proxy.revocable([], {}); revoked.revoke(); revoked.revoke();
+        assert.throws(TypeError, function(){ Array.isArray(revoked.proxy); });
+        assert.throws(TypeError, function(){ Object.prototype.toString.call(revoked.proxy); });
+        var speciesCalls = 0, dead = Proxy.revocable(function(){}, {}); dead.revoke();
+        var speciesConstructor = new Proxy(dead.proxy, {get: function(t,k){ speciesCalls++; return Array; }});
+        var speciesArray = []; speciesArray.constructor = speciesConstructor;
+        assert.throws(TypeError, function(){speciesArray.map(function(x){return x;});});
+        assert.sameValue(speciesCalls, 0);
+        var frozen = new Proxy({a: 1}, {}); Object.freeze(frozen);
+        assert.sameValue(Object.isFrozen(frozen), true);
+        var other = $262.createRealm();
+        var foreignConstructor = other.evalScript("(function Foreign(){})");
+        var ctor = new Proxy(foreignConstructor, { get: function(t,k,r){ return k === 'prototype' ? 0 : Reflect.get(t,k,r); } });
+        var instance = Reflect.construct(Object, [], ctor);
+        assert.sameValue(Object.getPrototypeOf(instance), other.global.Object.prototype);
+        var callable = new Proxy(function(x){return this.a+x;}, {});
+        assert.sameValue(callable.bind({a:2}, 3)(), 5);
+        var rev = Proxy.revocable(function(){}, {}); rev.revoke();
+        assert.sameValue(typeof rev.proxy, 'function');
+        assert.sameValue(typeof Function.prototype.toString.call(rev.proxy), 'string');
+        assert.throws(TypeError, function(){ rev.proxy(); });
+        assert.throws(TypeError, function(){ new rev.proxy(); });
+        var during;
+        during = Proxy.revocable({x:7}, {get get(){during.revoke();return undefined;}});
+        assert.sameValue(during.proxy.x, 7);
+        assert.throws(TypeError, function(){during.proxy.x;});
+    `;
+    for (const row of await prepare("proxy-integration", "", source)) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass", JSON.stringify(result));
+    }
+});
+
+test("Proxy forwarding and cyclic handlers stay within the shared evaluation budget", async () => {
+    for (const [index, source] of [
+        "var p={};for(var i=0;i<300;i++)p=new Proxy(p,{});p.x;",
+        "var h={};var p=new Proxy({},h);Object.setPrototypeOf(h,p);p.x;",
+        "var p=function(){};for(var i=0;i<300;i++)p=new Proxy(p,{});new p();",
+    ].entries()) {
+        for (const row of await prepare("proxy-depth-" + index, "", source)) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "resource-limit", JSON.stringify(result));
+            assert.equal(result.observation.result.guardCode, "evaluation-depth");
+        }
+    }
+});

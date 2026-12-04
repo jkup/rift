@@ -1,6 +1,6 @@
+import { isGuestArray } from "../object-brand.js";
 import { toPrimitive } from "../primitive-conversion.js";
 import { createArrayWithLength } from "../array-create.js";
-import { GuestArray } from "../array-object.js";
 import { wellKnownIsConcatSpreadable } from "../symbols.js";
 import type { Location } from "../syntax.js";
 import type { Realm } from "../realm.js";
@@ -68,7 +68,7 @@ export function registerArraySlice(realm: Realm): void {
                     return step;
                 }
                 const key = numberToString(start.value + index);
-                const present = object.internalHasProperty(key, loc);
+                const present = object.internalHasProperty(key, loc, context);
                 if (present.type === "throw") {
                     return present;
                 }
@@ -115,13 +115,9 @@ function isConcatSpreadable(
     if (spreadable.type === "throw") {
         return spreadable;
     }
-    return {
-        type: "normal",
-        value:
-            spreadable.value.kind === "undefined"
-                ? value.object instanceof GuestArray
-                : truthy(spreadable.value),
-    };
+    return spreadable.value.kind === "undefined"
+        ? isGuestArray(value, context, loc)
+        : { type: "normal", value: truthy(spreadable.value) };
 }
 
 function defineElement(
@@ -214,7 +210,7 @@ export function registerArrayConcat(realm: Realm): void {
                         return iteration;
                     }
                     const key = numberToString(sourceIndex);
-                    const present = item.object.internalHasProperty(key, loc);
+                    const present = item.object.internalHasProperty(key, loc, context);
                     if (present.type === "throw") {
                         return present;
                     }

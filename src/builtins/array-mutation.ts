@@ -21,7 +21,7 @@ function deleteProperty(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    const deleted = object.internalDelete(key);
+    const deleted = object.internalDelete(key, context, loc);
     if (deleted.type === "throw") {
         return deleted;
     }
@@ -43,7 +43,7 @@ function moveProperty(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    const present = object.internalHasProperty(from, loc);
+    const present = object.internalHasProperty(from, loc, context);
     if (present.type === "throw") {
         return present;
     }
@@ -367,7 +367,7 @@ export function registerArrayMutators(realm: Realm): void {
             }
             const lowerKey = numberToString(lower);
             const upperKey = numberToString(length.value - lower - 1);
-            const lowerExists = object.internalHasProperty(lowerKey, loc);
+            const lowerExists = object.internalHasProperty(lowerKey, loc, context);
             if (lowerExists.type === "throw") {
                 return lowerExists;
             }
@@ -379,7 +379,7 @@ export function registerArrayMutators(realm: Realm): void {
                 }
                 lowerValue = read.value;
             }
-            const upperExists = object.internalHasProperty(upperKey, loc);
+            const upperExists = object.internalHasProperty(upperKey, loc, context);
             if (upperExists.type === "throw") {
                 return upperExists;
             }
@@ -486,7 +486,7 @@ export function registerArraySplice(realm: Realm): void {
                     return step;
                 }
                 const key = numberToString(start + index);
-                const present = object.internalHasProperty(key, loc);
+                const present = object.internalHasProperty(key, loc, context);
                 if (present.type === "throw") {
                     return present;
                 }

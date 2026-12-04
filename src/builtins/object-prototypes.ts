@@ -34,7 +34,11 @@ export function registerObjectPrototypes(realm: Realm, constructor: GuestObject)
             if (object.type === "throw") {
                 return object;
             }
-            const prototype = object.value.getPrototypeOf();
+            const prototypeResult = object.value.internalGetPrototypeOf(context, loc);
+            if (prototypeResult.type === "throw") {
+                return prototypeResult;
+            }
+            const prototype = prototypeResult.value;
             return normal(
                 prototype === null ? { kind: "null" } : { kind: "object", object: prototype },
             );
@@ -110,7 +114,11 @@ function registerIsPrototypeOf(realm: Realm): void {
                 if (tick.type === "throw") {
                     return tick;
                 }
-                candidate = candidate.getPrototypeOf();
+                const parent = candidate.internalGetPrototypeOf(context, loc);
+                if (parent.type === "throw") {
+                    return parent;
+                }
+                candidate = parent.value;
                 if (candidate === object.value) {
                     return normal({ kind: "boolean", value: true });
                 }

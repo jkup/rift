@@ -41,7 +41,11 @@ export class ForInEnumerator {
                 if (typeof key !== "string" || this.#visited.has(key)) {
                     continue;
                 }
-                const descriptor = this.#object.getOwnProperty(key);
+                const descriptorResult = this.#object.internalGetOwnProperty(key, context, loc);
+                if (descriptorResult.type === "throw") {
+                    return descriptorResult;
+                }
+                const descriptor = descriptorResult.value;
                 if (descriptor === undefined) {
                     continue;
                 }
@@ -50,7 +54,11 @@ export class ForInEnumerator {
                     return { type: "normal", done: false, value: { kind: "string", value: key } };
                 }
             }
-            this.#object = this.#object.getPrototypeOf();
+            const parent = this.#object.internalGetPrototypeOf(context, loc);
+            if (parent.type === "throw") {
+                return parent;
+            }
+            this.#object = parent.value;
             this.#keys = null;
         }
         return { type: "normal", done: true, value: UNDEFINED };

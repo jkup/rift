@@ -1,6 +1,6 @@
+import { isGuestArray } from "./object-brand.js";
 import { toObject } from "./object-conversion.js";
 import { GuestRawJSON } from "./raw-json.js";
-import { GuestArray } from "./array-object.js";
 import { lengthOfArrayLike } from "./array-like.js";
 import { GuestBoolean, GuestNumber, GuestBigInt, GuestStringObject } from "./primitive-objects.js";
 import { numberToString, toNumber, toString, toIntegerOrInfinity } from "./conversion.js";
@@ -101,10 +101,17 @@ export class JSONSerializer {
     }
 
     private configure(replacer: Value, space: Value): ValueCompletion {
+        const arrayReplacer =
+            replacer.kind === "object" && replacer.object.callable === null
+                ? isGuestArray(replacer, this.context, this.loc)
+                : { type: "normal" as const, value: false };
+        if (arrayReplacer.type === "throw") {
+            return arrayReplacer;
+        }
         if (replacer.kind === "object") {
             if (replacer.object.callable !== null) {
                 this.replacer = replacer;
-            } else if (replacer.object instanceof GuestArray) {
+            } else if (arrayReplacer.value) {
                 this.propertyList = [];
                 const seen = new Set<string>();
                 const length = lengthOfArrayLike(replacer.object, this.context, this.loc);
@@ -297,7 +304,11 @@ export class JSONSerializer {
         if (this.active.has(object)) {
             return languageFailure(this.context.realm, "TypeError", "cyclic JSON value", this.loc);
         }
-        const array = object instanceof GuestArray;
+        const arrayResult = isGuestArray(value, this.context, this.loc);
+        if (arrayResult.type === "throw") {
+            return arrayResult;
+        }
+        const array = arrayResult.value;
         let keys: string[] = [],
             length = 0;
         if (array) {
@@ -322,7 +333,11 @@ export class JSONSerializer {
                 if (typeof key !== "string") {
                     continue;
                 }
-                const descriptor = object.getOwnProperty(key);
+                const descriptorResult = object.internalGetOwnProperty(key, this.context, this.loc);
+                if (descriptorResult.type === "throw") {
+                    return descriptorResult;
+                }
+                const descriptor = descriptorResult.value;
                 if (descriptor !== undefined && descriptor.enumerable) {
                     keys.push(key);
                 }

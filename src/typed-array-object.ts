@@ -155,10 +155,14 @@ export class GuestTypedArray extends GuestBufferView {
         return super.internalSet(key, value, receiver, context, loc);
     }
 
-    internalDelete(key: PropertyKey): InternalBooleanCompletion {
+    internalDelete(
+        key: PropertyKey,
+        context?: OperationContext,
+        loc?: Location,
+    ): InternalBooleanCompletion {
         const index = canonicalNumericIndex(key);
         return index === undefined
-            ? super.internalDelete(key)
+            ? super.internalDelete(key, context, loc)
             : { type: "normal", value: !this.validIndex(index) };
     }
 

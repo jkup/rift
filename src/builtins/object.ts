@@ -1,3 +1,4 @@
+import { isGuestArray } from "../object-brand.js";
 import { GuestDate } from "../date-object.js";
 import { getPrototypeFromConstructor } from "../constructor-prototype.js";
 import type { Realm } from "../realm.js";
@@ -12,7 +13,6 @@ import { registerObjectIntegrity } from "./object-integrity.js";
 import { registerObjectPrototypes } from "./object-prototypes.js";
 import { registerObjectFromEntries } from "./object-from-entries.js";
 import { registerGroupBy } from "./group-by.js";
-import { GuestArray } from "../array-object.js";
 import { GuestRegExp } from "../regexp/regexp-object.js";
 import { GuestBoolean, GuestNumber, GuestStringObject } from "../primitive-objects.js";
 import { wellKnownToStringTag } from "../symbols.js";
@@ -64,20 +64,7 @@ export function registerObject(realm: Realm): void {
         enumerable: false,
         configurable: false,
     });
-    realm.registerBuiltin(constructor, "hasOwn", 2, (_receiver, args, context, loc) => {
-        const object = toObject(args.length === 0 ? UNDEFINED : args[0], context, loc);
-        if (object.type === "throw") {
-            return object;
-        }
-        const key = toPropertyKey(args.length < 2 ? UNDEFINED : args[1], context, loc);
-        if (key.type === "throw") {
-            return key;
-        }
-        return normal({
-            kind: "boolean",
-            value: object.value.getOwnProperty(key.value) !== undefined,
-        });
-    });
+    registerObjectHasOwn(realm, constructor);
     realm.objectPrototype.bootstrapDefine("constructor", {
         value: { kind: "object", object: constructor },
         writable: true,
@@ -100,10 +87,10 @@ export function registerObject(realm: Realm): void {
             if (object.type === "throw") {
                 return object;
             }
-            return normal({
-                kind: "boolean",
-                value: object.value.getOwnProperty(key.value) !== undefined,
-            });
+            const own = object.value.internalGetOwnProperty(key.value, context, loc);
+            return own.type === "throw"
+                ? own
+                : normal({ kind: "boolean", value: own.value !== undefined });
         },
     );
     realm.registerBuiltin(
@@ -119,7 +106,11 @@ export function registerObject(realm: Realm): void {
             if (object.type === "throw") {
                 return object;
             }
-            const descriptor = object.value.getOwnProperty(key.value);
+            const descriptorResult = object.value.internalGetOwnProperty(key.value, context, loc);
+            if (descriptorResult.type === "throw") {
+                return descriptorResult;
+            }
+            const descriptor = descriptorResult.value;
             return normal({
                 kind: "boolean",
                 value: descriptor !== undefined && descriptor.enumerable,
@@ -173,7 +164,11 @@ export function registerObjectToString(realm: Realm): Value {
             // Classification precedes observable Get. Symbol has no builtin tag:
             // its prototype's real symbol property supplies the public tag instead.
             let tag = "Object";
-            if (object instanceof GuestArray) {
+            const array = isGuestArray({ kind: "object", object }, context, loc);
+            if (array.type === "throw") {
+                return array;
+            }
+            if (array.value) {
                 tag = "Array";
             } else if (object instanceof GuestArguments) {
                 tag = "Arguments";
@@ -211,4 +206,21 @@ export function registerObjectToString(realm: Realm): Value {
             return normal({ kind: "string", value: "[object " + tag + "]" });
         },
     );
+}
+
+function registerObjectHasOwn(realm: Realm, constructor: GuestObject): void {
+    realm.registerBuiltin(constructor, "hasOwn", 2, (_receiver, args, context, loc) => {
+        const object = toObject(args.length === 0 ? UNDEFINED : args[0], context, loc);
+        if (object.type === "throw") {
+            return object;
+        }
+        const key = toPropertyKey(args.length < 2 ? UNDEFINED : args[1], context, loc);
+        if (key.type === "throw") {
+            return key;
+        }
+        const own = object.value.internalGetOwnProperty(key.value, context, loc);
+        return own.type === "throw"
+            ? own
+            : normal({ kind: "boolean", value: own.value !== undefined });
+    });
 }

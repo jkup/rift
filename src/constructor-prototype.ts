@@ -1,3 +1,5 @@
+import type { Realm } from "./realm.js";
+import { getFunctionRealm } from "./object-brand.js";
 import type { GuestObject, OperationContext, ErrorName } from "./runtime.js";
 import type { ObjectCompletion } from "./object-conversion.js";
 import type { Location } from "./syntax.js";
@@ -62,8 +64,13 @@ export function getPrototypeFromConstructor(
     if (prototype.value.kind === "object") {
         return { type: "normal", value: prototype.value.object };
     }
-    // Bound callable metadata retains its target's Realm; proxies are unsupported.
-    const realm = callable.realm;
+    const functionRealm = getFunctionRealm(constructor, context, loc);
+    if (functionRealm.type === "throw") {
+        return functionRealm;
+    }
+    return intrinsicPrototype(functionRealm.value, intrinsic);
+}
+function intrinsicPrototype(realm: Realm, intrinsic: ConstructorPrototype): ObjectCompletion {
     if (typeof intrinsic !== "string") {
         const proto = realm.binary.typedArrayPrototypes.get(intrinsic.typedArray);
         if (proto === undefined) {

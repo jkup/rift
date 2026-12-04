@@ -110,11 +110,15 @@ export class GuestStringObject extends GuestObject {
         return { type: "normal", value: compatible.valid };
     }
 
-    internalDelete(key: PropertyKey): InternalBooleanCompletion {
+    internalDelete(
+        key: PropertyKey,
+        context?: OperationContext,
+        loc?: Location,
+    ): InternalBooleanCompletion {
         if (stringIndex(key, stringLength(this.stringData)) !== undefined) {
             return { type: "normal", value: false };
         }
-        return super.internalDelete(key);
+        return super.internalDelete(key, context, loc);
     }
 
     ownPropertyKeys(): PropertyKey[] {

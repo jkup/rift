@@ -39,7 +39,7 @@ export function mapObject(
             return tick;
         }
         const key = String(k);
-        const present = object.internalHasProperty(key, loc);
+        const present = object.internalHasProperty(key, loc, context);
         if (present.type === "throw") {
             return present;
         }

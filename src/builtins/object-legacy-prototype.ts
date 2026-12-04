@@ -47,7 +47,11 @@ export function registerLegacyPrototype(realm: Realm): void {
         if (object.type === "throw") {
             return object;
         }
-        const prototype = object.value.getPrototypeOf();
+        const prototypeResult = object.value.internalGetPrototypeOf(context, loc);
+        if (prototypeResult.type === "throw") {
+            return prototypeResult;
+        }
+        const prototype = prototypeResult.value;
         return normal(
             prototype === null ? { kind: "null" } : { kind: "object", object: prototype },
         );

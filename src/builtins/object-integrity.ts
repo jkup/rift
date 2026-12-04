@@ -29,7 +29,11 @@ function registerIntegrityChanges(realm: Realm, constructor: GuestObject): void 
                     return tick;
                 }
                 const object = input.object;
-                if (!object.preventExtensions().value) {
+                const prevented = object.internalPreventExtensions(context, loc);
+                if (prevented.type === "throw") {
+                    return prevented;
+                }
+                if (!prevented.value) {
                     return languageFailure(
                         context.realm,
                         "TypeError",
@@ -51,7 +55,11 @@ function registerIntegrityChanges(realm: Realm, constructor: GuestObject): void 
                     }
                     const descriptor: PropertyDescriptorUpdate = { configurable: false };
                     if (name === "freeze") {
-                        const current = object.getOwnProperty(key);
+                        const currentResult = object.internalGetOwnProperty(key, context, loc);
+                        if (currentResult.type === "throw") {
+                            return currentResult;
+                        }
+                        const current = currentResult.value;
                         if (current === undefined) {
                             continue;
                         }
@@ -89,7 +97,11 @@ function registerIntegrityChecks(realm: Realm, constructor: GuestObject): void {
                 if (input.kind !== "object") {
                     return normal({ kind: "boolean", value: name !== "isExtensible" });
                 }
-                const extensible = input.object.isExtensible();
+                const extensibleResult = input.object.internalIsExtensible(context, loc);
+                if (extensibleResult.type === "throw") {
+                    return extensibleResult;
+                }
+                const extensible = extensibleResult.value;
                 if (name === "isExtensible") {
                     return normal({ kind: "boolean", value: extensible });
                 }
@@ -105,7 +117,11 @@ function registerIntegrityChecks(realm: Realm, constructor: GuestObject): void {
                     if (tick.type === "throw") {
                         return tick;
                     }
-                    const descriptor = input.object.getOwnProperty(key);
+                    const descriptorResult = input.object.internalGetOwnProperty(key, context, loc);
+                    if (descriptorResult.type === "throw") {
+                        return descriptorResult;
+                    }
+                    const descriptor = descriptorResult.value;
                     if (
                         descriptor !== undefined &&
                         (descriptor.configurable ||
