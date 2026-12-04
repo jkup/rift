@@ -6,7 +6,7 @@
         "node": ">=24"
     },
     "devDependencies": {
-        "@types/node": "24.19.2",
+        "@types/node": "24.19.4",
         "oxc-parser": "0.160.0",
         "oxfmt": "0.80.0",
         "oxlint": "1.95.0",
