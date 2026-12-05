@@ -1296,7 +1296,7 @@ test("binding identifier certification respects strictness, context, and complet
     for (const [index, source] of [
         'var enum; import("x");',
         '"use strict"; var eval; @',
-        "async (await) => 0; var broken = ;",
+        "async (await) => 0; import('uncovered-expression');",
         "var enum; let x; let x;",
     ].entries()) {
         for (const row of await prepare(

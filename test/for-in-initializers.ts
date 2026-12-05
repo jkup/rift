@@ -74,7 +74,12 @@ for (const context of [
         "public plan",
     );
 }
-for (const other of ["import('x');", "import('veto');", "var q=;", "let q;let q;"]) {
+for (const other of [
+    "import('x');",
+    "import('veto');",
+    "import('uncovered-expression');",
+    "let q;let q;",
+]) {
     for (const text of [
         "'use strict';for(var x=1 in{}){}" + other,
         "'use strict';" + other + "for(var x=1 in{}){}",

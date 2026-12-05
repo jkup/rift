@@ -1,3 +1,4 @@
+import { parseReservedAssignment } from "./parser-expression-boundaries.js";
 import type { Parser } from "./parser.js";
 import type { Stmt, BlockStmt } from "./syntax.js";
 import { parseCatchClause, parseFinallyClause } from "./parser-try-statement.js";
@@ -9,6 +10,10 @@ export function parseStatementBoundary(
 ): Stmt | null {
     const token = parser.current();
     const loc = token.loc;
+    const assignment = bounded ? parseReservedAssignment(parser) : null;
+    if (assignment !== null) {
+        return assignment;
+    }
     if (parser.eat(";")) {
         return { kind: "empty", loc };
     }
@@ -34,4 +39,28 @@ export function parseStatementBoundary(
             : parseFinallyClause(parser, loc, block);
     }
     return null;
+}
+
+export function parseStatement(parser: Parser): Stmt {
+    const loc = parser.current().loc;
+    if (++parser.depth > 128) {
+        parser.fail(
+            { kind: "resource-limit", guardCode: "parse-depth", count: parser.depth, limit: 128 },
+            "syntax nesting limit exceeded",
+            loc,
+        );
+        parser.depth--;
+        return { kind: "empty", loc };
+    }
+    const start = parser.index;
+    const result = parser.statementInner();
+    if (parser.index === start) {
+        parser.fail(
+            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+            "unsupported or unexpected syntax: " + parser.current().text,
+            loc,
+        );
+    }
+    parser.depth--;
+    return result;
 }

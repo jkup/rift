@@ -114,7 +114,7 @@ for (const name of names) {
 for (const text of [
     '"use strict";var public=1;import x from "x";',
     '"use strict";var public=1;import("veto");',
-    '"use strict";var public=1;var x=;',
+    '"use strict";var public=1;import("uncovered-expression");',
     '"use strict";var public=1;' + "(".repeat(300) + "0" + ")".repeat(300),
 ]) {
     const result = prepareBoundedScript(

@@ -1,4 +1,5 @@
-import { parseStatementBoundary } from "./parser-statement-boundaries.js";
+import { missingPrimary, rejectedPrimary, auditTarget } from "./parser-expression-boundaries.js";
+import { parseStatementBoundary, parseStatement } from "./parser-statement-boundaries.js";
 import { parseTryStatement } from "./parser-try-statement.js";
 import { finishLoopHeader } from "./parser-loop-grammar.js";
 import {
@@ -361,19 +362,7 @@ export class Parser {
         return body;
     }
     statement(): Stmt {
-        const loc = this.current().loc;
-        if (++this.depth > 128) {
-            this.fail(
-                { kind: "resource-limit", guardCode: "parse-depth", count: this.depth, limit: 128 },
-                "syntax nesting limit exceeded",
-                loc,
-            );
-            this.depth--;
-            return { kind: "empty", loc };
-        }
-        const result = this.statementInner();
-        this.depth--;
-        return result;
+        return parseStatement(this);
     }
     private asyncFunctionAhead(): boolean {
         return (
@@ -541,14 +530,6 @@ export class Parser {
         if (this.structuralPlan() && this.labelAhead(this.index)) {
             return this.labelledStatement(loc);
         }
-        if (this.structuralPlan() && this.at("class")) {
-            this.take();
-            return {
-                kind: "class-declaration",
-                loc,
-                value: this.classDefinition(loc, start, true),
-            };
-        }
         const boundary = parseStatementBoundary(
             this,
             this.boundedPlan(),
@@ -556,6 +537,14 @@ export class Parser {
         );
         if (boundary !== null) {
             return boundary;
+        }
+        if (this.structuralPlan() && this.at("class")) {
+            this.take();
+            return {
+                kind: "class-declaration",
+                loc,
+                value: this.classDefinition(loc, start, true),
+            };
         }
         if (this.structuralPlan() && this.eat("switch")) {
             return parseSwitchStatement(this, loc);
@@ -1516,8 +1505,7 @@ export class Parser {
         }
         // Pattern defaults are parsed as assignments before cover conversion.
         // Retain invalid inner targets so the pattern audit can inspect the RHS.
-        if (["bounded-assignment-audit", "bounded-pattern-audit"].includes(this.purpose)) {
-            this.earlyErrorCandidates.push(target.loc);
+        if (auditTarget(this.purpose, target, this.earlyErrorCandidates)) {
             return true;
         }
         return (
@@ -2766,6 +2754,10 @@ export class Parser {
         };
     }
     primary(allowIn: boolean, allowArrow = false): Expr {
+        const missing = missingPrimary(this);
+        if (missing !== null) {
+            return missing;
+        }
         const t = this.take();
         const loc = t.loc;
         if (t.text === "...") {
@@ -3120,12 +3112,7 @@ export class Parser {
             this.recordAwaitIdentifier(t.text, loc);
             return { kind: "identifier", loc, name: t.text };
         }
-        this.fail(
-            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-            "unsupported or unexpected syntax: " + t.text,
-            loc,
-        );
-        return { kind: "literal", loc, value: null };
+        return rejectedPrimary(this, t);
     }
 }
 

@@ -84,7 +84,7 @@ for (const invalid of ["var \\u0000;", "class C{# x;}"]) {
     for (const other of [
         "import('x');",
         "import('veto');",
-        "var q=;",
+        "import('uncovered-expression');",
         "let x;let x;",
         "class D{m(){return this.#missing}}",
         "(".repeat(300) + "0" + ")".repeat(300),

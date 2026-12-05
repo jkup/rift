@@ -1,0 +1,162 @@
+import type { Parser } from "./parser.js";
+import type { Expr, Stmt, Location } from "./syntax.js";
+import type { Token } from "./lexer.js";
+import { auditsGrammar, type ParserPurpose } from "./parser-structural-types.js";
+
+export function missingPrimary(parser: Parser): Expr | null {
+    const token = parser.current();
+    const missing =
+        token.kind === "eof" ||
+        (token.kind === "punct" &&
+            [
+                ")",
+                "]",
+                "}",
+                ";",
+                ",",
+                ":",
+                ".",
+                "*",
+                "**",
+                "%",
+                "=",
+                "+=",
+                "-=",
+                "*=",
+                "%=",
+                "**=",
+                "&=",
+                "|=",
+                "^=",
+                "<<=",
+                ">>=",
+                ">>>=",
+                "&&=",
+                "||=",
+                "??=",
+                "?",
+                "??",
+                "&&",
+                "||",
+                "==",
+                "===",
+                "!=",
+                "!==",
+                "<",
+                ">",
+                "<=",
+                ">=",
+                "<<",
+                ">>",
+                ">>>",
+                "&",
+                "|",
+                "^",
+            ].includes(token.text));
+    if (!missing) {
+        return null;
+    }
+    parser.grammarFailure(
+        "unsupported or unexpected syntax: " + token.text,
+        token.loc,
+        "parse.unexpected",
+    );
+    // Keep the delimiter/operator for its owning production. Statement parsing
+    // separately rejects a continuation that cannot consume any input.
+    return { kind: "literal", loc: token.loc, value: null };
+}
+
+export function rejectedPrimary(parser: Parser, token: Token): Expr {
+    const loc = token.loc;
+    if (token.kind === "word" && token.text !== "import" && token.text !== "export") {
+        parser.grammarFailure(
+            "unsupported or unexpected syntax: " + token.text,
+            loc,
+            "parse.unexpected",
+        );
+        return { kind: "identifier", loc, name: token.text };
+    }
+    parser.fail(
+        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+        "unsupported or unexpected syntax: " + token.text,
+        loc,
+    );
+    return { kind: "literal", loc, value: null };
+}
+
+export function auditTarget(purpose: ParserPurpose, target: Expr, candidates: Location[]): boolean {
+    if (
+        purpose === "bounded-assignment-audit" ||
+        purpose === "bounded-pattern-audit" ||
+        (auditsGrammar(purpose) && isMissingTarget(target, candidates))
+    ) {
+        candidates.push(target.loc);
+        return true;
+    }
+    return false;
+}
+
+function isMissingTarget(target: Expr, candidates: readonly Location[]): boolean {
+    if (target.kind !== "literal" || target.value !== null) {
+        return false;
+    }
+    for (const candidate of candidates) {
+        if (candidate.line === target.loc.line && candidate.column === target.loc.column) {
+            return true;
+        }
+    }
+    return false;
+}
+
+export function parseReservedAssignment(parser: Parser): Stmt | null {
+    const token = parser.current();
+    if (
+        token.kind !== "word" ||
+        ![
+            "break",
+            "case",
+            "catch",
+            "continue",
+            "debugger",
+            "default",
+            "delete",
+            "do",
+            "else",
+            "finally",
+            "for",
+            "function",
+            "if",
+            "in",
+            "instanceof",
+            "new",
+            "return",
+            "super",
+            "switch",
+            "throw",
+            "try",
+            "typeof",
+            "var",
+            "void",
+            "while",
+            "with",
+            "const",
+            "class",
+            "extends",
+        ].includes(token.text) ||
+        parser.token(parser.index + 1).text !== "="
+    ) {
+        return null;
+    }
+    parser.grammarFailure(
+        "reserved assignment target: " + token.text,
+        token.loc,
+        "parse.unexpected",
+    );
+    parser.take();
+    parser.take();
+    // The rejected keyword has no nested syntax. Retain the entire RHS, whose
+    // functions and expressions must still satisfy the whole-source audit.
+    const expression = parser.expression(0);
+    parser.statementTerminator();
+    return { kind: "expression", loc: token.loc, expression };
+}

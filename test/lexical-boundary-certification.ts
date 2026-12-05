@@ -93,7 +93,7 @@ for (const grammar of ["const x;", "({a:1 b:2});", "({#x(){}});", "for(let x=1 i
         "async function f(){await import('resource');}",
         "import('x');",
         "import('veto');",
-        "var q=;",
+        "import('uncovered-expression');",
         "let q;let q;",
     ]) {
         for (const text of [grammar + "'\\x';" + other, other + grammar + "'\\x';"]) {
@@ -109,7 +109,12 @@ for (const grammar of ["const x;", "({a:1 b:2});", "({#x(){}});", "for(let x=1 i
     }
 }
 negative("function f(){/*");
-for (const other of ["import('x');", "import('veto');", "var q=;", "let q;let q;"]) {
+for (const other of [
+    "import('x');",
+    "import('veto');",
+    "import('uncovered-expression');",
+    "let q;let q;",
+]) {
     for (const text of [
         other + "var x='a\nb';",
         "var x='a\nb';" + other,
@@ -136,7 +141,7 @@ for (const text of [
     "/a\n/;import('x');",
     "import('veto'); /a\n/;",
     "/a\n/;let x;let x;",
-    "/a\n/;var x=;",
+    "/a\n/;import('uncovered-operand');",
     "`x${import('x')}",
     "/*" + "x".repeat(100001),
 ]) {

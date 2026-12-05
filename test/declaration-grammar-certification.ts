@@ -112,7 +112,7 @@ for (const invalid of [
     for (const other of [
         "import('x');",
         "import('veto');",
-        "var q=;",
+        "import('uncovered-expression');",
         "let q;let q;",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
