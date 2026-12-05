@@ -16,6 +16,8 @@ Trace ISO assumptions in `src/temporal/temporal-calendar.ts` and `src/temporal/t
 
 The current run classified 5,002 parse-negative variants as unsupported. That includes grammar Rift cannot yet distinguish from an early error; it is not a count of immediately recoverable passes. Assignment-target certification now passes 575 of 634 variants in the focused selection including Annex B. Restricted binding identifiers and lexical declaration conflicts now receive certified errors where the full grammar is understood. In `src/parser.ts`, continue with identifier references and class bodies. Remaining call targets need strict-mode early errors and separate sloppy-mode compatibility semantics.
 
+Escaped reserved identifier references and forbidden object shorthand now receive certified errors after complete-source parsing. A focused native run of `language/reserved-words` improved from 28/53 to 40/53 variants, with 12 unsupported label cases and one skip remaining, using the same selection and limits. Unescaped contextual `await`/`yield` references and class-body rules still need work.
+
 Pick one grammar rule. Pair a test that must throw a parse-phase `SyntaxError` with a nearby valid script, including strict and sloppy cases where the rule differs. Trace the rejection through `src/script-record.ts`, `src/host/script-observation.ts`, and the runner verdict. Preserve the unsupported result for grammar Rift cannot yet distinguish. Verify that a parse-negative test body never executes.
 
 ## ES modules and dynamic import · difficulty 5/5

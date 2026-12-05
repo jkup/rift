@@ -27,6 +27,7 @@ const entries = [
     ["test/yield-identifiers.ts", "yield-identifiers"],
     ["test/let-identifiers.ts", "let-identifiers"],
     ["test/strict-reserved-identifiers.ts", "strict-reserved-identifiers"],
+    ["test/identifier-reference-certification.ts", "identifier-reference-certification"],
     ["test/async-statement-certification.ts", "async-statement-certification"],
     ["test/script-return-certification.ts", "script-return-certification"],
     ["test/number-constructor.ts", "number-constructor"],

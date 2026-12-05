@@ -494,6 +494,7 @@ export const guestDriverExpectations = {
         stdout: "async statement certification passed\n",
     },
     "strict-reserved-identifiers": { stdout: "strict reserved identifiers passed\n" },
+    "identifier-reference-certification": { stdout: "identifier reference certification passed\n" },
     "await-identifiers": { stdout: "await identifiers passed\n" },
     "yield-identifiers": { stdout: "yield identifiers passed\n" },
     "ordinary-identifiers": { stdout: "ordinary identifiers passed\n" },

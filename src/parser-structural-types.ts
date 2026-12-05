@@ -18,6 +18,7 @@ export type StructuralAudit =
     | "return"
     | "async-statement"
     | "assignment"
+    | "reference"
     | "binding";
 export type ParserPurpose =
     | "legacy"
@@ -31,10 +32,13 @@ export type ParserPurpose =
     | "bounded-return-audit"
     | "bounded-async-statement-audit"
     | "bounded-assignment-audit"
+    | "bounded-reference-audit"
     | "bounded-binding-audit";
 
 export function structuralParserPurpose(audit: StructuralAudit, bounded: boolean): ParserPurpose {
     switch (audit) {
+        case "reference":
+            return "bounded-reference-audit";
         case "binding":
             return "bounded-binding-audit";
         case "assignment":

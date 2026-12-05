@@ -4,7 +4,7 @@ import {
     type StructuralSource,
     type ParserPurpose,
 } from "./parser-structural-types.js";
-import { recordNumericAssignment, certifyAssignmentTarget } from "./parser-assignment-audit.js";
+import { recordNumericAssignment } from "./parser-assignment-audit.js";
 import type { CatchBindingPattern, DeclarationStmt, ForStmt } from "./syntax.js";
 import { isStrictReservedIdentifier } from "./identifier-names.js";
 import { PrivateSyntaxScope, type PrivateSyntaxIssue } from "./private-syntax.js";
@@ -202,47 +202,8 @@ export function parseBoundedScriptDeclarationPlan(
 ): DeclarationPlanResult {
     return parseStructuralPlan(unit, nodes, true);
 }
-// Preparation alone may certify bounded rules after full-source parsing.
-export function parseBoundedScriptPreparation(
-    unit: ScriptSourceUnit,
-    nodes: DeclarationNodes,
-    inheritedStrict = false,
-    newTargetAllowed = false,
-    superContext: SuperContext = "none",
-    privateNames: readonly string[] = [],
-): DeclarationPlanResult {
-    const original = prepareBeforeAssignmentAudit(
-        unit,
-        nodes,
-        inheritedStrict,
-        newTargetAllowed,
-        superContext,
-        privateNames,
-    );
-    if (
-        original.kind !== "blocked" ||
-        original.rejection.kind !== "unsupported-syntax" ||
-        (original.rejection.capabilityCode !== "parse.assignment-target" &&
-            original.rejection.capabilityCode !== "parse.binding-identifier")
-    ) {
-        return original;
-    }
-    const binding = original.rejection.capabilityCode === "parse.binding-identifier";
-    const audit = parseStructuralSource(
-        unit,
-        null,
-        true,
-        binding ? "binding" : "assignment",
-        newTargetAllowed,
-        superContext,
-        privateNames,
-    );
-    if (audit.kind === "blocked" || audit.earlyErrorCandidates.length === 0) {
-        return original;
-    }
-    return certifyAssignmentTarget(original, audit, inheritedStrict, binding);
-}
-function prepareBeforeAssignmentAudit(
+export { parseBoundedScriptPreparation } from "./parser-preparation.js";
+export function prepareBeforeAssignmentAudit(
     unit: ScriptSourceUnit,
     nodes: DeclarationNodes,
     inheritedStrict = false,
@@ -689,7 +650,7 @@ export function auditBoundedScriptLexicalStatements(
 }
 
 // One lexical/parser path for both public plans and non-emitting audit evidence.
-function parseStructuralSource(
+export function parseStructuralSource(
     source: ScriptSourceUnit,
     nodes: DeclarationNodes | null,
     bounded: boolean,
@@ -986,6 +947,17 @@ class Parser {
         if (name === "await" && this.awaitCoverIdentifiers !== null) {
             this.awaitCoverIdentifiers.push(loc);
         }
+    }
+    private referenceFailure(
+        token: Token,
+        capabilityCode: SyntaxCapability,
+        message: string,
+    ): void {
+        if (this.purpose === "bounded-reference-audit" && token.kind === "word") {
+            this.earlyErrorCandidates.push(token.loc);
+            return;
+        }
+        this.fail({ kind: "unsupported-syntax", capabilityCode }, message, token.loc);
     }
     program(): ParseResult {
         const body = this.list(false, []);
@@ -3562,10 +3534,10 @@ class Parser {
                         }
                     } else {
                         if (!shorthand) {
-                            this.fail(
-                                { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
+                            this.referenceFailure(
+                                first,
+                                "parse.object-key",
                                 "expected property value",
-                                first.loc,
                             );
                         }
                         this.recordAwaitIdentifier(name, first.loc);
@@ -3998,13 +3970,12 @@ class Parser {
     primary(allowIn: boolean, allowArrow = false): Expr {
         const t = this.take();
         const loc = t.loc;
-        if (t.escaped === true && !this.labelIdentifier(t)) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                "reserved identifier: " + t.text,
-                loc,
-            );
-            return { kind: "literal", loc, value: null };
+        if (
+            (t.escaped === true && !this.labelIdentifier(t)) ||
+            (this.boundedPlan() && t.kind === "word" && t.text === "enum")
+        ) {
+            this.referenceFailure(t, "parse.unexpected", "reserved identifier: " + t.text);
+            return { kind: "identifier", loc, name: t.text };
         }
         if (
             this.structuralPlan() &&
