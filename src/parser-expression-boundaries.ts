@@ -2,6 +2,22 @@ import type { Parser } from "./parser.js";
 import type { Expr, Stmt, Location } from "./syntax.js";
 import type { Token } from "./lexer.js";
 import { auditsGrammar, type ParserPurpose } from "./parser-structural-types.js";
+import { operatorPrecedence } from "./parser-operators.js";
+
+export function continueArrowExpression(parser: Parser, min: number, allowIn: boolean): boolean {
+    if (!allowIn && parser.at("in")) {
+        return false;
+    }
+    if (min === 0 && parser.at(",")) {
+        return true;
+    }
+    const token = parser.current();
+    if (token.escaped === true || operatorPrecedence(token.text, true) === 0 || parser.at(",")) {
+        return false;
+    }
+    parser.grammarFailure("unparenthesized arrow before operator", token.loc, "parse.unexpected");
+    return parser.error === null;
+}
 
 export function missingPrimary(parser: Parser): Expr | null {
     const token = parser.current();
@@ -102,9 +118,13 @@ export function privateInAhead(parser: Parser, min: number, allowIn: boolean): b
 }
 
 export function singleArrowAhead(parser: Parser, min: number): boolean {
-    return (
-        min <= 1 && parser.current().kind === "word" && parser.token(parser.index + 1).text === "=>"
-    );
+    if (parser.current().kind !== "word" || parser.token(parser.index + 1).text !== "=>") {
+        return false;
+    }
+    if (min > 1) {
+        parser.grammarFailure("arrow requires an assignment expression", parser.current().loc);
+    }
+    return true;
 }
 
 export function auditTarget(purpose: ParserPurpose, target: Expr, candidates: Location[]): boolean {

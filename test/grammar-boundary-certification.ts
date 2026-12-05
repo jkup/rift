@@ -36,6 +36,16 @@ function negative(
 }
 for (const text of [
     "x y;",
+    "class C extends ()=>{}{}",
+    "class C extends x=>x{}",
+    "class C extends async ()=>{}{}",
+    "class C extends async x=>x{}",
+    "class C{#x;m(){return #x in ()=>{};}}",
+    "async\n(x)=>x;",
+    "\\u0061sync(x)=>x;",
+    "var f=()=>{}==1;",
+    "class C{x=()=>{}==arguments;}",
+    "class C{x=()=>{}==super();}",
     "function f,g(){}",
     "function f,g,h(a){return a;}",
     "function obj.f(){}",
@@ -297,6 +307,11 @@ for (const invalid of [
 }
 // Extra header operands must remain visible to the rejection audit.
 for (const text of [
+    "class C extends ()=>import('veto'){}",
+    "async\n(x)=>import('veto');",
+    "var f=()=>{}==import('veto');",
+    "class C{x=()=>{}==import('veto');}",
+    "class C extends (x)=>{let q;let q;}{}",
     "function f,g(a=import('veto')){}",
     "function obj.f(){import('veto');}",
     "function f,g(){let q;let q;}",
@@ -416,6 +431,14 @@ for (const text of [
     "function F(){this.ok=new.target===F}new F().ok",
     "class C{#x=2;m(){const {x}= {x:this.#x};return x}}new C().m()===2",
     "var x={'}':1};x['}']===1",
+    "function async(){this.x=2}new async().x===2",
+    "var async=x=>x+1;async\n(1)===2",
+    "var async=x=>x+1;\\u0061sync(1)===2",
+    "function async(){return Object}class C extends async(){}new C() instanceof Object",
+    "var name;for(var f=()=>0 in(name=f.name,{})){}name==='f'",
+    "var f=()=>{};typeof f==='function'",
+    "var f=()=>{},g=()=>1;g()===1",
+    "var async=0;async\nx=>x;async===0",
     "function f(a,b){return a+b}f(1,2)===3",
     "var f=function named(a){return a};f(2)===2",
     "var C=class extends Object{};new C() instanceof Object",

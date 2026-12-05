@@ -1,9 +1,11 @@
+import { coverCall, coverSequence, type CoverExpression } from "./parser-cover-expressions.js";
 import {
     missingPrimary,
     rejectedPrimary,
     auditTarget,
     privateInAhead,
     singleArrowAhead,
+    continueArrowExpression,
 } from "./parser-expression-boundaries.js";
 import { parseStatementBoundary, parseStatement } from "./parser-statement-boundaries.js";
 import { parseTryStatement } from "./parser-try-statement.js";
@@ -1555,7 +1557,7 @@ export class Parser {
             (lastPrimaryToken.kind === "punct" &&
                 (lastPrimaryToken.text === "++" || lastPrimaryToken.text === "--"));
         while (this.error === null) {
-            if (arrow && !(min === 0 && this.at(","))) {
+            if (arrow && !continueArrowExpression(this, min, allowIn)) {
                 break;
             }
             if (this.current().kind === "template" || this.current().kind === "template-head") {
@@ -2450,7 +2452,7 @@ export class Parser {
         if (asyncPrefix !== null) {
             this.awaitCoverIdentifiers = asyncAwaitCover;
         }
-        const values: { value: Expr; token: Token; spread: boolean }[] = [];
+        const values: CoverExpression[] = [];
         let rest = false,
             trailingComma = false;
         while (this.error === null && !this.at(")")) {
@@ -2464,7 +2466,17 @@ export class Parser {
         }
         this.expect(")");
         this.awaitCoverIdentifiers = outerAwaitCover;
-        if (allowArrow && this.at("=>")) {
+        if (this.at("=>")) {
+            if (!allowArrow) {
+                this.grammarFailure("arrow requires an assignment expression", first.loc);
+            }
+            if (
+                asyncPrefix !== null &&
+                (asyncPrefix.escaped === true ||
+                    lineTerminatorBetween(this.source.text, asyncPrefix, first))
+            ) {
+                this.grammarFailure("invalid async arrow prefix", this.current().loc);
+            }
             if (asyncPrefix !== null && asyncAwaitCover.length !== 0) {
                 this.bindingFailure("await is reserved in async parameters", asyncAwaitCover[0]);
             }
@@ -2543,34 +2555,12 @@ export class Parser {
                     outerAwaitCover.push(loc);
                 }
             }
-            const args: Argument[] = values.map((entry) =>
-                entry.spread
-                    ? { kind: "spread", loc: entry.token.loc, expression: entry.value }
-                    : entry.value,
-            );
-            return {
-                kind: "call",
-                loc: asyncPrefix.loc,
-                callee: { kind: "identifier", loc: asyncPrefix.loc, name: "async" },
-                args,
-            };
+            return coverCall(asyncPrefix, values);
         }
         if (values.length === 0 || rest || trailingComma) {
             this.expressionFailure("invalid parenthesized expression", first.loc);
         }
-        let value: Expr =
-            values.length === 0
-                ? { kind: "literal", loc: first.loc, value: null }
-                : values[0].value;
-        for (let i = 1; i < values.length; i++) {
-            value = {
-                kind: "binary",
-                loc: value.loc,
-                op: ",",
-                left: value,
-                right: values[i].value,
-            };
-        }
+        const value = coverSequence(first, values);
         this.parenthesized.set(value, true);
         return value;
     }
@@ -2743,7 +2733,7 @@ export class Parser {
             source: name === undefined ? source : { ...source, name },
         };
     }
-    primary(allowIn: boolean, allowArrow = false): Expr {
+    primary(allowIn: boolean, allowArrow = false, allowCall = true): Expr {
         const missing = missingPrimary(this);
         if (missing !== null) {
             return missing;
@@ -2758,14 +2748,12 @@ export class Parser {
             this.referenceFailure(t, "parse.unexpected", "reserved identifier: " + t.text);
             return { kind: "identifier", loc, name: t.text };
         }
-        if (
-            this.structuralPlan() &&
-            allowArrow &&
-            t.escaped !== true &&
-            t.text === "async" &&
-            t.loc.line === this.current().loc.line
-        ) {
-            if (this.current().kind === "word" && this.token(this.index + 1).text === "=>") {
+        if (this.structuralPlan() && allowCall && t.text === "async") {
+            if (
+                t.escaped !== true &&
+                t.loc.line === this.current().loc.line &&
+                singleArrowAhead(this, allowArrow ? 1 : 2)
+            ) {
                 const parameter = this.current(),
                     name = this.name();
                 if (name === "await") {
@@ -2793,7 +2781,7 @@ export class Parser {
             }
             if (this.at("(")) {
                 const first = this.take();
-                return this.parenthesizedExpression(first, allowIn, true, t);
+                return this.parenthesizedExpression(first, allowIn, allowArrow, t);
             }
         }
         if (this.asyncContext && t.text === "await") {
@@ -2837,7 +2825,7 @@ export class Parser {
                 );
                 return { kind: "literal", loc, value: null };
             }
-            let callee = this.primary(allowIn);
+            let callee = this.primary(allowIn, false, false);
             if (callee.kind === "super-call" && !this.isParenthesized(callee)) {
                 this.expressionFailure("super call is not a constructor operand", first.loc);
             }
