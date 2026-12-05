@@ -42,6 +42,7 @@ export type SuperPropertyOperation =
     | { kind: "delete"; expression: UnaryExpr }
     | { kind: "chain"; expression: ChainExpr; consumer: ChainConsumer };
 export type GeneratorExpressionFrame =
+    | { kind: "invalid-call-target"; expression: CallExpr }
     | { kind: "left"; expression: BinaryExpr }
     | {
           kind: "class-scope";

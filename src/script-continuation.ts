@@ -168,6 +168,7 @@ export type GeneratorPatternObject = PatternFrameBase & {
     index: number;
 };
 export type PatternTargetSource =
+    | { kind: "value"; value: Value }
     | { kind: "property"; object: GuestObject; input: Value; key: PropertyKey }
     | { kind: "iterator"; iterator: IteratorRecord; rest: boolean }
     | { kind: "object-rest"; object: GuestObject; excluded: Set<PropertyKey> };

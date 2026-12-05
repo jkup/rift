@@ -1,3 +1,5 @@
+import { parseStructuralPlan } from "./parser-plan.js";
+export { parseStructuralPlan } from "./parser-plan.js";
 import {
     structuralParserPurpose,
     type StructuralAudit,
@@ -30,8 +32,6 @@ import {
     collectNumericAssignmentAudit,
     type NumericAssignmentAudit,
     type NumericAssignmentCandidate,
-    collectDeclarationPlan,
-    collectBoundedScriptPreparation,
     collectBlockFunctionAudit,
     collectStrictParameterAudit,
     type StrictParameterAudit,
@@ -202,52 +202,6 @@ export function parseBoundedScriptDeclarationPlan(
     return parseStructuralPlan(unit, nodes, true);
 }
 export { parseBoundedScriptPreparation } from "./parser-preparation.js";
-export function parseStructuralPlan(
-    unit: ScriptSourceUnit,
-    nodes: DeclarationNodes | null,
-    bounded: boolean,
-    certifyBlockFunctions = false,
-    inheritedStrict = false,
-    newTargetAllowed = false,
-    superContext: SuperContext = "none",
-    privateNames: readonly string[] = [],
-): DeclarationPlanResult {
-    const source = { id: unit.id, text: unit.text };
-    const parsed = parseStructuralSource(
-        source,
-        nodes,
-        bounded,
-        "none",
-        newTargetAllowed,
-        superContext,
-        privateNames,
-    );
-    if (parsed.kind === "blocked") {
-        return parsed;
-    }
-    if (certifyBlockFunctions) {
-        if (nodes === null) {
-            throw new Error("preparation requires retained nodes");
-        }
-        return collectBoundedScriptPreparation(
-            source,
-            parsed.body,
-            parsed.tokens,
-            parsed.bindings,
-            nodes,
-            inheritedStrict,
-        );
-    }
-    return collectDeclarationPlan(
-        source,
-        parsed.body,
-        parsed.tokens,
-        parsed.bindings,
-        nodes,
-        bounded,
-        inheritedStrict,
-    );
-}
 export function auditBoundedScriptBlockFunctions(source: string): BlockFunctionAudit {
     const unit = { id: "", text: source };
     const parsed = parseStructuralSource(unit, null, true);
@@ -1970,6 +1924,7 @@ class Parser {
                         ),
                     )
                 ) {
+                    // ScriptC requires a single union variant for this property write.
                     if (node.kind === "call") {
                         node.suspends = true;
                     } else {
@@ -2001,6 +1956,13 @@ class Parser {
             ) {
                 node.suspends = true;
             }
+        }
+    }
+    private admitLoopHead(head: ForEachStmt["head"], supported: Set<Stmt | Expr>): void {
+        if (head.kind === "pattern" || head.kind === "assignment-pattern") {
+            this.admitPattern(head.pattern, supported);
+        } else if (head.kind === "call") {
+            this.admitGeneratorExpression(head, supported);
         }
     }
     private admitPattern(pattern: DestructuringPattern, supported: Set<Stmt | Expr>): void {
@@ -2089,12 +2051,7 @@ class Parser {
                     pending.push(statement.body);
                 } else if (statement.kind === "for-of" || statement.kind === "for-in") {
                     this.admitGeneratorExpression(statement.iterable, supported);
-                    if (
-                        statement.head.kind === "pattern" ||
-                        statement.head.kind === "assignment-pattern"
-                    ) {
-                        this.admitPattern(statement.head.pattern, supported);
-                    }
+                    this.admitLoopHead(statement.head, supported);
                     pending.push(statement.body);
                 } else if (statement.kind === "try-finally") {
                     pending.push(statement.body, statement.finalizer);
@@ -2444,12 +2401,18 @@ class Parser {
         if (this.error !== null) {
             return false;
         }
+        // Annex B ordinary call targets are admitted only for bounded Scripts.
+        // The complete declaration plan rejects strict enclosing scopes.
+        if (
+            this.boundedPlan() &&
+            target.kind === "call" &&
+            target.tagged !== true &&
+            !["&&=", "||=", "??="].includes(operator.text)
+        ) {
+            this.callTargetCandidates.push(target.loc);
+            return true;
+        }
         if (this.purpose === "bounded-assignment-audit") {
-            // Annex B allows plain sloppy call targets for ordinary assignment
-            // and updates, but never logical assignments or SuperCall targets.
-            if (target.kind === "call" && !["&&=", "||=", "??="].includes(operator.text)) {
-                this.callTargetCandidates.push(target.loc);
-            }
             this.earlyErrorCandidates.push(target.loc);
             return true;
         }

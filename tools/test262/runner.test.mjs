@@ -132,9 +132,20 @@ test("assignment-target certification parses the whole source before accepting a
         "f() = 1;",
     )) {
         const result = await executeTest(row, execution);
-        assert.equal(result.status, row.variant === "strict" ? "pass" : "unsupported");
+        assert.equal(result.status, row.variant === "strict" ? "pass" : "fail");
         assert.equal(result.observation.testBodyEvaluated, false);
     }
+});
+
+test("sloppy call targets produce runtime errors after evaluating only the target", async () => {
+    const rows = await prepare(
+        "call-target-runtime",
+        "flags: [noStrict]",
+        "var trace='';function f(){trace+='f';return 0}assert.throws(ReferenceError,function(){f()=(trace+='rhs')});assert.sameValue(trace,'f');",
+    );
+    const result = await executeTest(rows[0], execution);
+    assert.equal(result.status, "pass");
+    assert.equal(result.observation.testBodyEvaluated, true);
 });
 
 test("Test262 services preserve globals, realm identity, errors and buffer detachment", async () => {

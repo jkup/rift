@@ -1,3 +1,4 @@
+import { copyDeclarationPlan } from "./script-plan-snapshot.js";
 import type { PreparedFunctionBody, FunctionPreparation } from "./script-internal-types.js";
 import type { Callable } from "./runtime.js";
 import type {
@@ -75,7 +76,7 @@ import { getAsyncIterator } from "./async-iterator.js";
 import { isSuspendingPattern, isSuspendingGeneratorExpression } from "./generator-expression.js";
 import { hasParameterExpressions, hasParameterPatterns } from "./formal-parameters.js";
 import type { GeneratorYieldReceiver } from "./generator-yield-receiver.js";
-import type { GeneratorYieldStmt } from "./syntax.js";
+import type { GeneratorYieldStmt, UpdateExpr } from "./syntax.js";
 import { resumeGeneratorDelegate, type GeneratorResumeMode } from "./generator-delegate.js";
 import { iteratorResult } from "./iterator-result.js";
 import {
@@ -120,7 +121,7 @@ import type {
     ScriptDeclarationPlan,
     DeclarationSite,
 } from "./script-declarations.js";
-import type { ScriptSourceUnit, StrictnessMetadata } from "./script-metadata.js";
+import type { ScriptSourceUnit } from "./script-metadata.js";
 import type {
     Expr,
     ChainExpr,
@@ -2329,57 +2330,7 @@ class ExecutableScript {
         return result;
     }
     inspect(): ScriptDeclarationPlan {
-        const plan = this.#readState().plan;
-        const result: ScriptDeclarationPlan = {
-            kind: "complete",
-            goal: "Script",
-            unit: { id: plan.unit.id, text: plan.unit.text },
-            consumedUnits: plan.consumedUnits,
-            strictness: copyStrictness(plan.strictness),
-            scopes: plan.scopes.map((scope) => ({
-                id: scope.id,
-                kind: scope.kind,
-                parent: scope.parent,
-                catchParameter:
-                    scope.catchParameter === null ? null : copySite(scope.catchParameter),
-                ...(scope.catchBindings === undefined
-                    ? {}
-                    : { catchBindings: scope.catchBindings.map(copySite) }),
-                start: scope.start,
-                end: scope.end,
-                strict: scope.strict,
-                formals: scope.formals.map(copySite),
-                lexicalDeclarations: scope.lexicalDeclarations.slice(),
-                varDeclarations: scope.varDeclarations.slice(),
-                lexicalNames: scope.lexicalNames.slice(),
-                varNames: scope.varNames.slice(),
-            })),
-            declarations: plan.declarations.map((declaration) => ({
-                id: declaration.id,
-                kind: declaration.kind,
-                site: copySite(declaration.site),
-                scope: declaration.scope,
-                variableScope: declaration.variableScope,
-                functionScope: declaration.functionScope,
-                initializer:
-                    declaration.initializer === null
-                        ? null
-                        : {
-                              start: declaration.initializer.start,
-                              end: declaration.initializer.end,
-                          },
-            })),
-            functions: plan.functions.map((fn) => ({
-                scope: fn.scope,
-                declaration: fn.declaration,
-                start: fn.start,
-                end: fn.end,
-                strictness: copyStrictness(fn.strictness),
-            })),
-        };
-        return plan.legacyBlockFunctions === undefined
-            ? result
-            : { ...result, legacyBlockFunctions: plan.legacyBlockFunctions.slice() };
+        return copyDeclarationPlan(this.#readState().plan);
     }
     inspectNodes(): ScriptNodeInspection {
         const state = this.#readState();
@@ -2419,14 +2370,6 @@ class ExecutableScript {
 }
 export function prepareStrictScript(unit: ScriptSourceUnit, realm: Realm): ScriptPreparation {
     return ExecutableScript.prepare(unit, realm, false);
-}
-function copySite(site: DeclarationSite): DeclarationSite {
-    return {
-        name: site.name,
-        start: site.start,
-        end: site.end,
-        loc: { line: site.loc.line, column: site.loc.column },
-    };
 }
 export function prepareBoundedScript(unit: ScriptSourceUnit, realm: Realm): ScriptPreparation {
     return ExecutableScript.prepare(unit, realm, true);
@@ -2608,22 +2551,6 @@ export function createDynamicFunction(
         prototype.value,
     );
 }
-function copyStrictness(strictness: StrictnessMetadata): StrictnessMetadata {
-    return {
-        ownStrict: strictness.ownStrict,
-        inheritedStrict: strictness.inheritedStrict,
-        strict: strictness.strict,
-        directives: strictness.directives.map((d) => ({
-            start: d.start,
-            end: d.end,
-            statementEnd: d.statementEnd,
-            loc: { line: d.loc.line, column: d.loc.column },
-            raw: d.raw,
-            useStrict: d.useStrict,
-        })),
-    };
-}
-
 class ExecutionKey {}
 const executionKey = new ExecutionKey();
 export type { GeneratorResumeCallable };
@@ -4688,9 +4615,24 @@ class ExecutionEngine {
                   reference: { kind: "script-private", receiver, name: name.value },
               };
     }
+    #invalidCallTarget(loc: Location): ThrowCompletion {
+        return languageFailure(
+            this.context.realm,
+            "ReferenceError",
+            "call result is not an assignment reference",
+            loc,
+        );
+    }
     #reference(expr: Expr, env: Environment | null, receiver: Value): EvaluationReferenceResult {
         if (env !== null) {
             return this.reference(expr, env, receiver);
+        }
+        if (expr.kind === "call") {
+            const result = this.#eval(expr, null, receiver);
+            return {
+                type: "abrupt",
+                completion: result.type === "normal" ? this.#invalidCallTarget(expr.loc) : result,
+            };
         }
         if (expr.kind === "identifier") {
             const result = this.#resolveBinding(expr.name, expr.loc);
@@ -5529,6 +5471,16 @@ class ExecutionEngine {
         loop: GeneratorForOf | GeneratorForIn,
         value: Value,
     ): ValueCompletion {
+        if (loop.target?.kind === "call" && isSuspendingGeneratorExpression(loop.target)) {
+            this.#schedulePatternTarget(
+                continuation,
+                { frame: loop.frame, depth: loop.depth, environment: null },
+                { kind: "target", loc: loop.target.loc, target: loop.target, inferredName: null },
+                null,
+                { kind: "value", value },
+            );
+            return normal();
+        }
         const head = loop.statement.head;
         if (
             (head.kind === "pattern" || head.kind === "assignment-pattern") &&
@@ -8070,6 +8022,19 @@ class ExecutionEngine {
         }
         return { type: "yield", value: value.value, loc: expression.loc, receiver };
     }
+    #updateProperty(expression: UpdateExpr, base: Value, key: Value): ValueCompletion {
+        const reference: EvaluationReference = {
+            kind: "script-property",
+            strict: this.#active().strict,
+            reference: {
+                kind: "property",
+                base: base,
+                key,
+                loc: expression.target.loc,
+            },
+        };
+        return this.#updateReference(reference, expression.op, expression.prefix, expression.loc);
+    }
     #evaluateSuspendingExpression(
         continuation: ExecutionContinuation,
         expression: Expr | null,
@@ -8159,6 +8124,16 @@ class ExecutionEngine {
                             receiver: superContext.receiver,
                         });
                         expression = expression.key;
+                        continue;
+                    }
+                    if (
+                        (expression.kind === "update" ||
+                            expression.kind === "assign" ||
+                            expression.kind === "compound") &&
+                        expression.target.kind === "call"
+                    ) {
+                        frames.push({ kind: "invalid-call-target", expression: expression.target });
+                        expression = expression.target;
                         continue;
                     }
                     if (expression.kind === "update") {
@@ -9189,23 +9164,11 @@ class ExecutionEngine {
                 expression = frame.expression.target.key;
                 continue;
             }
+            if (frame.kind === "invalid-call-target") {
+                return this.#invalidCallTarget(frame.expression.loc);
+            }
             if (frame.kind === "update-key") {
-                const reference: EvaluationReference = {
-                    kind: "script-property",
-                    strict: this.#active().strict,
-                    reference: {
-                        kind: "property",
-                        base: frame.base,
-                        key: value,
-                        loc: frame.expression.target.loc,
-                    },
-                };
-                const result = this.#updateReference(
-                    reference,
-                    frame.expression.op,
-                    frame.expression.prefix,
-                    frame.expression.loc,
-                );
+                const result = this.#updateProperty(frame.expression, frame.base, value);
                 if (result.type === "throw") {
                     return result;
                 }
@@ -9739,6 +9702,106 @@ class ExecutionEngine {
         });
         return true;
     }
+    #receivePatternTarget(
+        continuation: ExecutionContinuation,
+        receiver: Extract<
+            GeneratorYieldReceiver,
+            { kind: "pattern-target-base" | "pattern-target-key" | "pattern-target-super-key" }
+        >,
+        frame: GeneratorFrame,
+        value: Value,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        if (frame.kind !== "pattern-target" || frame.pattern.kind !== "target") {
+            throw new Error("target receiver without pattern target");
+        }
+        const target = frame.pattern.target;
+        if (receiver.kind === "pattern-target-super-key") {
+            frame.reference = this.#superReference(
+                receiver.homeObject,
+                receiver.receiver,
+                value,
+                target.loc,
+            );
+            return null;
+        }
+        if (target.kind !== "member") {
+            throw new Error("member target receiver without member");
+        }
+        if (receiver.kind === "pattern-target-key") {
+            const reference: Reference = {
+                kind: "property",
+                base: receiver.base,
+                key: value,
+                loc: target.loc,
+            };
+            frame.reference = { kind: "script-property", reference, strict: receiver.strict };
+            return null;
+        }
+        if (target.key.kind === "private-name") {
+            const reference = this.#privateReference(value, target.key.name, target.key.loc);
+            if (reference.type === "abrupt") {
+                if (reference.completion.type !== "throw") {
+                    throw new Error("invalid private pattern reference");
+                }
+                this.#capture(reference.completion);
+                return this.#unwindContinuation(continuation, reference.completion, callerDepth);
+            }
+            frame.reference = reference.reference;
+            return null;
+        }
+        return this.#startSuspendingExpression(
+            continuation,
+            target.key,
+            { kind: "pattern-target-key", base: value, strict: receiver.strict },
+            callerDepth,
+        );
+    }
+    #startPatternReference(
+        continuation: ExecutionContinuation,
+        frame: GeneratorPatternTarget,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        if (frame.pattern.kind !== "target") {
+            throw new Error("pattern reference without target");
+        }
+        const target = frame.pattern.target;
+
+        if (target.kind === "call") {
+            return this.#startSuspendingExpression(
+                continuation,
+                target,
+                { kind: "invalid-call-target", loc: target.loc },
+                callerDepth,
+            );
+        }
+        if (target.kind === "member") {
+            return this.#startSuspendingExpression(
+                continuation,
+                target.base,
+                { kind: "pattern-target-base", strict: this.#active().strict },
+                callerDepth,
+            );
+        }
+        if (target.kind !== "super-member") {
+            throw new Error("suspended pattern target without member");
+        }
+        const context = this.#superContext(target.loc);
+        if (context.type === "throw") {
+            this.#capture(context);
+            return this.#unwindContinuation(continuation, context, callerDepth);
+        }
+        return this.#startSuspendingExpression(
+            continuation,
+            target.key,
+            {
+                kind: "pattern-target-super-key",
+                homeObject: context.homeObject,
+                receiver: context.receiver,
+            },
+            callerDepth,
+        );
+    }
     #advancePatternTarget(
         continuation: ExecutionContinuation,
         frame: GeneratorPatternTarget,
@@ -9751,41 +9814,18 @@ class ExecutionEngine {
         if (frame.pattern.kind !== "target") {
             throw new Error("pattern reference without target");
         }
-        const target = frame.pattern.target;
         if (frame.phase === "reference") {
             frame.phase = "read";
-            if (target.kind === "member") {
-                return this.#startSuspendingExpression(
-                    continuation,
-                    target.base,
-                    { kind: "pattern-target-base", strict: this.#active().strict },
-                    callerDepth,
-                );
-            }
-            if (target.kind !== "super-member") {
-                throw new Error("suspended pattern target without member");
-            }
-            const context = this.#superContext(target.loc);
-            if (context.type === "throw") {
-                return fail(context);
-            }
-            return this.#startSuspendingExpression(
-                continuation,
-                target.key,
-                {
-                    kind: "pattern-target-super-key",
-                    homeObject: context.homeObject,
-                    receiver: context.receiver,
-                },
-                callerDepth,
-            );
+            return this.#startPatternReference(continuation, frame, callerDepth);
         }
         if (frame.reference === null) {
             throw new Error("pattern target reference missing");
         }
         const source = frame.source;
         let value: Value = UNDEFINED;
-        if (source.kind === "property") {
+        if (source.kind === "value") {
+            value = source.value;
+        } else if (source.kind === "property") {
             const read = source.object.internalGet(
                 source.key,
                 source.input,
@@ -10219,59 +10259,17 @@ class ExecutionEngine {
             this.#capture(failure);
             return failure;
         }
+        if (receiver.kind === "invalid-call-target") {
+            const failure = this.#invalidCallTarget(receiver.loc);
+            this.#capture(failure);
+            return this.#unwindContinuation(continuation, failure, callerDepth);
+        }
         if (
             receiver.kind === "pattern-target-base" ||
             receiver.kind === "pattern-target-key" ||
             receiver.kind === "pattern-target-super-key"
         ) {
-            if (frame.kind !== "pattern-target" || frame.pattern.kind !== "target") {
-                throw new Error("target receiver without pattern target");
-            }
-            const target = frame.pattern.target;
-            if (receiver.kind === "pattern-target-super-key") {
-                frame.reference = this.#superReference(
-                    receiver.homeObject,
-                    receiver.receiver,
-                    value,
-                    target.loc,
-                );
-                return null;
-            }
-            if (target.kind !== "member") {
-                throw new Error("member target receiver without member");
-            }
-            if (receiver.kind === "pattern-target-key") {
-                const reference: Reference = {
-                    kind: "property",
-                    base: receiver.base,
-                    key: value,
-                    loc: target.loc,
-                };
-                frame.reference = { kind: "script-property", reference, strict: receiver.strict };
-                return null;
-            }
-            if (target.key.kind === "private-name") {
-                const reference = this.#privateReference(value, target.key.name, target.key.loc);
-                if (reference.type === "abrupt") {
-                    if (reference.completion.type !== "throw") {
-                        throw new Error("invalid private pattern reference");
-                    }
-                    this.#capture(reference.completion);
-                    return this.#unwindContinuation(
-                        continuation,
-                        reference.completion,
-                        callerDepth,
-                    );
-                }
-                frame.reference = reference.reference;
-                return null;
-            }
-            return this.#startSuspendingExpression(
-                continuation,
-                target.key,
-                { kind: "pattern-target-key", base: value, strict: receiver.strict },
-                callerDepth,
-            );
+            return this.#receivePatternTarget(continuation, receiver, frame, value, callerDepth);
         }
         if (receiver.kind === "pattern-default") {
             if (frame.kind !== "pattern-value") {

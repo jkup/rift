@@ -1,48 +1,44 @@
-import { collectBoundedScriptPreparation } from "./script-declarations.js";
+import type { DeclarationPlanResult } from "./script-declarations.js";
 import type { StructuralSource } from "./parser-structural-types.js";
-import type { ScriptSourceUnit } from "./script-metadata.js";
 
-export function callTargetsAreStrict(
-    unit: ScriptSourceUnit,
-    audit: Extract<StructuralSource, { kind: "parsed" }>,
-    inheritedStrict: boolean,
-): boolean {
-    if (audit.callTargetCandidates.length === 0) {
-        return true;
-    }
-    const plan = collectBoundedScriptPreparation(
-        unit,
-        audit.body,
-        audit.tokens,
-        audit.bindings,
-        null,
-        inheritedStrict,
-    );
-    if (plan.kind !== "complete") {
-        return false;
+export function checkCallTargetPlan(
+    parsed: Extract<StructuralSource, { kind: "parsed" }>,
+    plan: DeclarationPlanResult,
+    certify: boolean,
+): DeclarationPlanResult {
+    if (plan.kind !== "complete" || parsed.callTargetCandidates.length === 0) {
+        return plan;
     }
     const offsets = new Map<string, number>();
-    for (const token of audit.tokens) {
+    for (const token of parsed.tokens) {
         offsets.set(token.loc.line + ":" + token.loc.column, token.start);
     }
-    for (const candidate of audit.callTargetCandidates) {
-        const offset = offsets.get(candidate.line + ":" + candidate.column);
+    for (const loc of parsed.callTargetCandidates) {
+        const offset = offsets.get(loc.line + ":" + loc.column);
         if (offset === undefined) {
             throw new Error("missing call target token");
         }
-        // Strictness is inherited: any strict enclosing scope suffices. Scope
-        // spans come from the same complete-source declaration analysis, including
-        // function directives, parameter initializers and class strictness.
-        let strict = false;
-        for (const scope of plan.scopes) {
-            if (scope.strict && scope.start <= offset && offset < scope.end) {
-                strict = true;
-                break;
-            }
-        }
-        if (!strict) {
-            return false;
+        // Scope spans include parameter initializers and inherited strictness.
+        // Computed object method names stay in their outer scope.
+        const strict = plan.scopes.some(
+            (scope, _index, _array) => scope.strict && scope.start <= offset && offset < scope.end,
+        );
+        if (strict) {
+            return {
+                kind: "blocked",
+                goal: "Script",
+                unit: plan.unit,
+                rejection: certify
+                    ? { kind: "syntax-error", ruleCode: "assignment-target" }
+                    : { kind: "unsupported-syntax", capabilityCode: "parse.assignment-target" },
+                diagnostic: {
+                    phase: "parse",
+                    name: "SyntaxError",
+                    message: "call target is invalid in strict code",
+                    loc,
+                },
+            };
         }
     }
-    return true;
+    return plan;
 }

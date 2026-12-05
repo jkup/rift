@@ -8,7 +8,6 @@ import {
 import { collectBoundedScriptParameterRejection } from "./script-declarations.js";
 import { certifyAssignmentTarget } from "./parser-assignment-audit.js";
 import { certifyClassDefinition } from "./parser-class-audit.js";
-import { callTargetsAreStrict } from "./parser-call-target-audit.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
 import type { SuperContext } from "./syntax.js";
 import type { DeclarationNodes, DeclarationPlanResult } from "./script-declarations.js";
@@ -91,9 +90,6 @@ export function parseBoundedScriptPreparation(
         privateNames,
     );
     if (audit.kind === "blocked" || audit.earlyErrorCandidates.length === 0) {
-        return original;
-    }
-    if (!callTargetsAreStrict(unit, audit, inheritedStrict)) {
         return original;
     }
     return certifyAssignmentTarget(original, audit, inheritedStrict, binding);

@@ -335,7 +335,7 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 4198
+            "value": 4160
         },
         {
             "filename": "src/parser.ts",
@@ -371,7 +371,7 @@
             "filename": "src/parser.ts",
             "name": "Parser.admitSuspendingBody.callback",
             "rule": "functionLines",
-            "value": 116
+            "value": 111
         },
         {
             "filename": "src/parser.ts",
@@ -533,7 +533,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11490
+            "value": 11488
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -629,19 +629,13 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.evaluateSuspendingExpression.callback",
             "rule": "functionLines",
-            "value": 1596
+            "value": 1594
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.evaluateSuspendingExpression.callback",
             "rule": "depth",
             "value": 6
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.advancePatternTarget.callback",
-            "rule": "functionLines",
-            "value": 115
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -653,7 +647,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.receiveSuspension.callback",
             "rule": "functionLines",
-            "value": 328
+            "value": 286
         },
         {
             "filename": "src/script-execution-internal.ts",

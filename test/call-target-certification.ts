@@ -34,6 +34,15 @@ function expect(text: string, certified: boolean): void {
         "public audit",
     );
 }
+function ready(text: string): void {
+    const plan = parseBoundedScriptDeclarationPlan({ id: "sloppy", text });
+    const result = prepareBoundedScript(
+        { id: "sloppy", text },
+        new Realm((_line: string) => {}, "script"),
+    );
+    check(plan.kind === "complete" && result.kind === "ready", "sloppy call target: " + text);
+}
+expect("function strict(){'use strict';f()=1;} with({}){}", false);
 const targets = [
     "f()=1;",
     "f()+=1;",
@@ -56,12 +65,16 @@ for (const target of targets) {
     expect("class C {m(){" + target + "}}", true);
     expect("class C {static{" + target + "}}", true);
     expect("function strict(){'use strict';function nested(){" + target + "}}", true);
-    expect(target, false);
-    expect("function strict(){'use strict';}" + target, false);
-    expect("function strict(){'use strict';f()=1;}" + target, false);
+    ready(target);
+    ready("function strict(){'use strict';}" + target);
+    expect("function strict(){'use strict';f()=1;}" + target, true);
     expect("function strict(){'use strict';" + target + '} import("x");', false);
 }
 for (const text of [
+    "f`x`=1;",
+    "f`x`++;",
+    "for(f`x` of []){}",
+    "f?.()=1;",
     "f()&&=1;",
     "f()||=1;",
     "f()??=1;",
@@ -73,9 +86,8 @@ for (const text of [
     "({[f()=1](){'use strict';}});",
     "({[f()=1](x=0){}});",
     "function f(x=g()=1){}",
-    "function strict(){'use strict';f()=1;} with({}){}",
 ]) {
-    expect(text, false);
+    ready(text);
 }
 const nodes: DeclarationNodes = {
     assignmentNameEligible: new Map(),
