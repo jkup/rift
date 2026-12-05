@@ -58,6 +58,42 @@ for (const comment of ["/*", "/* *", "/* text\n", "/* // still a block", "/* 'no
         negative(prefix + comment);
     }
 }
+for (const source of [
+    "'''",
+    '"""',
+    "'a' 'unfinished",
+    "0x 1;",
+    "const x;0x;",
+    "0x;const x;",
+    "({a:0x b:2});",
+    "({#x(){}});'\\x';",
+    "'\\x';({#x(){}});",
+    "for(let x=1 in{}){}'\\x';",
+    "var [x];'\\x';",
+]) {
+    negative(source);
+}
+for (const grammar of ["const x;", "({a:1 b:2});", "({#x(){}});", "for(let x=1 in{}){}"]) {
+    for (const other of [
+        "using r=null;",
+        "async function f(){await using r=null;}",
+        "import('x');",
+        "with({}){}",
+        "var q=;",
+        "let q;let q;",
+    ]) {
+        for (const text of [grammar + "'\\x';" + other, other + grammar + "'\\x';"]) {
+            const prepared = prepareBoundedScript(
+                { id: "mixed-lexical-veto", text },
+                new Realm((_line: string) => {}, "script"),
+            );
+            check(
+                prepared.kind === "blocked" && prepared.rejection.kind !== "syntax-error",
+                "mixed grammar veto: " + text,
+            );
+        }
+    }
+}
 for (const other of ["import('x');", "with({}){}", "var q=;", "let q;let q;"]) {
     for (const text of [
         other + "var x='a\nb';",

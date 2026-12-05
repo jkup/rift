@@ -73,6 +73,8 @@ for (const text of [
     "({get x(){return 2}}).x===2",
     "var o={set x(v){this.y=v}};o.x=2;o.y===2",
     "({*x(){yield 2}}).x().next().value===2",
+    "({async x(){return 2}}).x() instanceof Promise",
+    "({async *x(){yield 2}}).x().next() instanceof Promise",
     "var x='x';({[x](){return 2}}).x()===2",
     "class C{#x=2;m(){return {get x(){return 3},read:(o)=>o.#x}}}var c=new C(),o=c.m();o.x===3&&o.read(c)===2",
     "var x=2;const {[x]:y}={2:3};y===3",

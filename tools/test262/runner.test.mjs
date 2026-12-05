@@ -590,6 +590,29 @@ test("sloppy eval parameter conflicts occur during function initialization", asy
     }
 });
 
+test("token auditing also traverses covered grammar errors", async () => {
+    for (const source of ["'''", "const x;0x;", "({a:0x b:2});", "({#x(){}});'\\x';"]) {
+        for (const row of await prepare(
+            "mixed-token-grammar",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "mixed-token-grammar-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "const x;'\\x';import('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",

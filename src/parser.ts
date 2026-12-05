@@ -1,5 +1,5 @@
 import { literalPropertyName } from "./parser-token-values.js";
-import { objectLiteralName } from "./parser-object-properties.js";
+import { objectLiteralName, objectMethodValue } from "./parser-object-properties.js";
 import {
     parseDeclarationList,
     declarationLoopAudit,
@@ -15,8 +15,8 @@ export {
 } from "./parser-audits.js";
 export { parseStructuralPlan } from "./parser-plan.js";
 import {
+    auditsGrammar,
     type ObjectCover,
-    type PrivateClassSyntaxResult,
     type ReturnCandidate,
     type ParserPurpose,
 } from "./parser-structural-types.js";
@@ -57,7 +57,7 @@ export type {
 } from "./script-declarations.js";
 import { scriptPrologue, lineTerminatorBetween } from "./script-prologue.js";
 import type { SyntaxCapability, Rejection } from "./outcomes.js";
-import { createLexer, type Lexer, type Token } from "./lexer.js";
+import type { Lexer, Token } from "./lexer.js";
 import { hasParameterPatterns } from "./formal-parameters.js";
 import type {
     Diagnostic,
@@ -221,7 +221,9 @@ export class Parser {
         loc: Location,
         capabilityCode: SyntaxCapability = "parse.expected-token",
     ): void {
-        if (this.purpose === "bounded-grammar-audit") {
+        // Token recovery can expose another covered grammar error. Both modes
+        // produce rejection evidence only and retain the complete-source veto.
+        if (auditsGrammar(this.purpose)) {
             this.earlyErrorCandidates.push(loc);
             return;
         }
@@ -500,7 +502,7 @@ export class Parser {
     statementInner(): Stmt {
         const start = this.current().start;
         const loc = this.current().loc;
-        if (this.purpose === "bounded-grammar-audit" && this.resourceDeclarationAhead()) {
+        if (auditsGrammar(this.purpose) && this.resourceDeclarationAhead()) {
             this.fail(
                 { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
                 "resource declarations are unsupported",
@@ -2393,17 +2395,7 @@ export class Parser {
                     if (new Set(fn.params).size !== fn.params.length) {
                         this.formalFailure("duplicate method parameter", first.loc);
                     }
-                    const methodSource: FunctionSource = asynchronous
-                        ? { ...fn.source, async: true }
-                        : fn.source;
-                    const value: Expr = {
-                        kind: "function",
-                        loc: first.loc,
-                        params: fn.params,
-                        parameters: fn.parameters,
-                        body: fn.body,
-                        source: { ...methodSource, method: true },
-                    };
+                    const value = objectMethodValue(first, fn, asynchronous);
                     properties.push({ kind, key: computed || legacyLiteral ? key : name, value });
                     cover.entries.push({ kind: "method", key, value });
                 } else {
@@ -2485,7 +2477,7 @@ export class Parser {
             return true;
         }
         if (
-            this.purpose === "bounded-grammar-audit" &&
+            auditsGrammar(this.purpose) &&
             !this.at("}") &&
             this.current().kind !== "eof" &&
             this.error === null
@@ -3421,39 +3413,4 @@ export class Parser {
 
 export type { PrivateClassSyntaxResult } from "./parser-structural-types.js";
 
-// This structural audit does not retain executable nodes or admit private execution.
-export function auditPrivateClassSyntax(source: string): PrivateClassSyntaxResult {
-    const lexer = createLexer(source, true);
-    const parser = new Parser(
-        lexer.result().tokens,
-        { text: source },
-        "bounded-plan",
-        false,
-        "none",
-        lexer,
-    );
-    parser.privateSyntaxEnabled = true;
-    const parsed = parser.program();
-    while (lexer.next().kind !== "eof") {}
-    const lexical = lexer.result();
-    if (lexical.error !== null && lexical.rejection !== null) {
-        return { kind: "blocked", diagnostic: lexical.error, rejection: lexical.rejection };
-    }
-    if (parsed.error !== null && parsed.rejection !== null) {
-        return { kind: "blocked", diagnostic: parsed.error, rejection: parsed.rejection };
-    }
-    if (parser.regexpError !== null) {
-        return {
-            kind: "blocked",
-            diagnostic: parser.regexpError,
-            rejection: { kind: "syntax-error", ruleCode: "regexp-literal" },
-        };
-    }
-    if (parser.current().kind !== "eof" || parser.current().end !== source.length) {
-        throw new Error("private syntax audit did not reach EOF");
-    }
-    if (parser.privateIssue !== null) {
-        return { kind: "invalid", issue: parser.privateIssue };
-    }
-    return { kind: "valid" };
-}
+export { auditPrivateClassSyntax } from "./parser-source.js";

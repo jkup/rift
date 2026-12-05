@@ -8,6 +8,7 @@ import {
     structuralParserPurpose,
     type StructuralAudit,
     type StructuralSource,
+    type PrivateClassSyntaxResult,
 } from "./parser-structural-types.js";
 import type { DeclarationNodes } from "./script-declarations.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
@@ -157,4 +158,41 @@ export function auditScriptReturns(source: string): ReturnCoverage {
         consumedUnits: end.end,
         candidates: parser.returnCandidates,
     };
+}
+
+// This structural audit does not retain executable nodes or admit private execution.
+export function auditPrivateClassSyntax(source: string): PrivateClassSyntaxResult {
+    const lexer = createLexer(source, true);
+    const parser = new Parser(
+        lexer.result().tokens,
+        { text: source },
+        "bounded-plan",
+        false,
+        "none",
+        lexer,
+    );
+    parser.privateSyntaxEnabled = true;
+    const parsed = parser.program();
+    while (lexer.next().kind !== "eof") {}
+    const lexical = lexer.result();
+    if (lexical.error !== null && lexical.rejection !== null) {
+        return { kind: "blocked", diagnostic: lexical.error, rejection: lexical.rejection };
+    }
+    if (parsed.error !== null && parsed.rejection !== null) {
+        return { kind: "blocked", diagnostic: parsed.error, rejection: parsed.rejection };
+    }
+    if (parser.regexpError !== null) {
+        return {
+            kind: "blocked",
+            diagnostic: parser.regexpError,
+            rejection: { kind: "syntax-error", ruleCode: "regexp-literal" },
+        };
+    }
+    if (parser.current().kind !== "eof" || parser.current().end !== source.length) {
+        throw new Error("private syntax audit did not reach EOF");
+    }
+    if (parser.privateIssue !== null) {
+        return { kind: "invalid", issue: parser.privateIssue };
+    }
+    return { kind: "valid" };
 }
