@@ -41,6 +41,11 @@ for (const name of [
     "\\u{110000}",
     "\\uD800",
     "\\u00xz",
+    "\\u{00_76}",
+    "\\u{_76}",
+    "\\u{76_}",
+    "\u2e2f",
+    "\u180e",
 ]) {
     for (const context of [
         "E;",
@@ -80,7 +85,11 @@ for (const gap of [" ", "\t", "\n", "\r\n", "\u2028", "\u2029", "\uFEFF"]) {
         negative(text, true);
     }
 }
-for (const invalid of ["var \\u0000;", "class C{# x;}"]) {
+for (const text of ["#;", "#!1;", "#\\u0021", "class C{#;}", "class C{#=1;}"]) {
+    negative(text, false);
+    negative(text, true);
+}
+for (const invalid of ["var \\u0000;", "class C{# x;}", ";#!1;", "var \\u{00_76};"]) {
     for (const other of [
         "import('x');",
         "import('veto');",
@@ -103,6 +112,7 @@ for (const invalid of ["var \\u0000;", "class C{# x;}"]) {
 }
 for (const text of [
     "var \\u0061=1; a===1",
+    "#!/usr/bin/env rift\ntrue",
     "var a\\u200C=2; a‌===2",
     "var \\u{10400}=3; 𐐀===3",
     "var é=1,é=2;é!==é",
@@ -111,6 +121,7 @@ for (const text of [
     "class C{#𐐀=3;read(){return this.#\\u{10400}}}new C().read()===3",
     "class C{#if=4;read(){return this.#if}}new C().read()===4",
     "class C{#a‌=5;read(){return this.#a\\u200C}}new C().read()===5",
+    "class C{#x;has(o){return #x in o}}new C().has(new C())",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "identifier-token-valid", text },

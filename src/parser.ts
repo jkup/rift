@@ -1,4 +1,10 @@
-import { missingPrimary, rejectedPrimary, auditTarget } from "./parser-expression-boundaries.js";
+import {
+    missingPrimary,
+    rejectedPrimary,
+    auditTarget,
+    privateInAhead,
+    singleArrowAhead,
+} from "./parser-expression-boundaries.js";
 import { parseStatementBoundary, parseStatement } from "./parser-statement-boundaries.js";
 import { parseTryStatement } from "./parser-try-statement.js";
 import { finishLoopHeader } from "./parser-loop-grammar.js";
@@ -1526,16 +1532,8 @@ export class Parser {
             this.depth--;
             return { kind: "literal", loc, value: null };
         }
-        const singleArrow =
-            this.structuralPlan() &&
-            min <= 1 &&
-            this.current().kind === "word" &&
-            this.token(this.index + 1)?.text === "=>";
-        const privateIn =
-            this.privateSyntaxEnabled &&
-            this.current().kind === "private-identifier" &&
-            allowIn &&
-            min <= 9;
+        const singleArrow = this.structuralPlan() && singleArrowAhead(this, min);
+        const privateIn = privateInAhead(this, min, allowIn);
         let left: Expr;
         if (privateIn) {
             const name = this.privateName(this.take(), true);

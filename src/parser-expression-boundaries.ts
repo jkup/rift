@@ -68,6 +68,10 @@ export function missingPrimary(parser: Parser): Expr | null {
 
 export function rejectedPrimary(parser: Parser, token: Token): Expr {
     const loc = token.loc;
+    if (token.kind === "private-identifier") {
+        parser.grammarFailure("unexpected private identifier", loc, "parse.unexpected");
+        return { kind: "literal", loc, value: null };
+    }
     if (token.kind === "word" && token.text !== "import" && token.text !== "export") {
         parser.grammarFailure(
             "unsupported or unexpected syntax: " + token.text,
@@ -82,6 +86,25 @@ export function rejectedPrimary(parser: Parser, token: Token): Expr {
         loc,
     );
     return { kind: "literal", loc, value: null };
+}
+
+export function privateInAhead(parser: Parser, min: number, allowIn: boolean): boolean {
+    if (
+        !parser.privateSyntaxEnabled ||
+        parser.current().kind !== "private-identifier" ||
+        !allowIn ||
+        min > 9
+    ) {
+        return false;
+    }
+    const next = parser.token(parser.index + 1);
+    return next.kind === "word" && next.text === "in" && next.escaped !== true;
+}
+
+export function singleArrowAhead(parser: Parser, min: number): boolean {
+    return (
+        min <= 1 && parser.current().kind === "word" && parser.token(parser.index + 1).text === "=>"
+    );
 }
 
 export function auditTarget(purpose: ParserPurpose, target: Expr, candidates: Location[]): boolean {

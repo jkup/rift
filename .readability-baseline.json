@@ -305,13 +305,13 @@
             "filename": "src/lexer.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 708
+            "value": 701
         },
         {
             "filename": "src/lexer.ts",
             "name": "createLexer",
             "rule": "functionLines",
-            "value": 652
+            "value": 646
         },
         {
             "filename": "src/lexer.ts",
@@ -323,13 +323,13 @@
             "filename": "src/lexer.ts",
             "name": "createLexer.next",
             "rule": "functionLines",
-            "value": 267
+            "value": 261
         },
         {
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 3082
+            "value": 3080
         },
         {
             "filename": "src/parser.ts",
@@ -341,7 +341,7 @@
             "filename": "src/parser.ts",
             "name": "Parser.expression.callback",
             "rule": "functionLines",
-            "value": 302
+            "value": 294
         },
         {
             "filename": "src/parser.ts",

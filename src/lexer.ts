@@ -4,12 +4,11 @@ import {
     identifierFollowsNumber,
 } from "./lexer-number-boundary.js";
 import { recoverableTokenError } from "./lexer-token-audit.js";
-import { scanIdentifierToken } from "./lexer-identifier.js";
+import { identifierTokenStart, scanIdentifierToken } from "./lexer-identifier.js";
 import { scanHexEscape, scanOctalEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
 import { scanRegExpLiteral } from "./regexp/regexp-literal.js";
 import { commentEnd, lineTerminator } from "./lexer-comments.js";
 import { isStringWhitespace } from "./strings.js";
-import { identifierStart } from "./identifier-scan.js";
 import type { Rejection } from "./outcomes.js";
 import type { Diagnostic, Location } from "./syntax.js";
 export type Token = {
@@ -437,13 +436,7 @@ export function createLexer(
                 }
                 continue;
             }
-            if (
-                script &&
-                (c === "#" ||
-                    letter(c) ||
-                    c === "\\" ||
-                    identifierStart(source.codePointAt(i) ?? -1))
-            ) {
+            if (script && identifierTokenStart(source, i, lexicalAudit)) {
                 identifierToken(start, loc, c === "#");
                 continue;
             }

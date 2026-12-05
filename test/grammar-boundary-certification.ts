@@ -36,6 +36,9 @@ function negative(
 }
 for (const text of [
     "x y;",
+    "#field;",
+    "class C{#field;m(){#field;}}",
+    "var x=#field;",
     "var x=1 var y=2;",
     "let x=1 let y=2;",
     "'a' 'b';",

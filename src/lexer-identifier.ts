@@ -1,11 +1,21 @@
-import { identifierContinue, scanIdentifier } from "./identifier-scan.js";
+import { identifierContinue, identifierStart, scanIdentifier } from "./identifier-scan.js";
 import { scanPrivateIdentifier } from "./private-identifier.js";
-import { scanHexEscape } from "./lexer-escape.js";
+import { hexDigitValue, scanHexEscape } from "./lexer-escape.js";
 import { isStringWhitespace } from "./strings.js";
 
 type IdentifierTokenScan =
     | { kind: "invalid" }
     | { kind: "ready"; text: string; end: number; escaped: boolean; invalid: boolean };
+
+export function identifierTokenStart(source: string, start: number, audit: boolean): boolean {
+    const unit = source.charAt(start);
+    return (
+        unit === "#" ||
+        unit === "\\" ||
+        identifierStart(source.codePointAt(start) ?? -1) ||
+        (audit && unit.charCodeAt(0) > 127)
+    );
+}
 
 // Only the token audit can replace malformed names. A unique, impossible guest
 // name prevents a repaired binding from colliding with a valid declaration.
@@ -47,7 +57,9 @@ export function scanIdentifierToken(
     }
     const end = invalidIdentifierEnd(source, nameStart);
     if (end === nameStart) {
-        return { kind: "invalid" };
+        return privateName
+            ? { kind: "ready", text: "#\0" + start, end: start + 1, escaped: true, invalid: true }
+            : { kind: "invalid" };
     }
     return {
         kind: "ready",
@@ -67,9 +79,7 @@ function invalidIdentifierEnd(source: string, start: number): number {
                 const braced = source.charAt(end + 2) === "{";
                 const escape = scanHexEscape(source, end + 2, "u");
                 end = escape.end;
-                if (escape.text === null && braced && source.charAt(end) === "}") {
-                    end++;
-                }
+                end = escape.text === null && braced ? invalidBracedEscapeEnd(source, end) : end;
             } else {
                 end++;
             }
@@ -83,4 +93,12 @@ function invalidIdentifierEnd(source: string, start: number): number {
         }
     }
     return end;
+}
+
+function invalidBracedEscapeEnd(source: string, start: number): number {
+    let end = start;
+    while (hexDigitValue(source.charAt(end)) >= 0 || source.charAt(end) === "_") {
+        end++;
+    }
+    return source.charAt(end) === "}" ? end + 1 : end;
 }
