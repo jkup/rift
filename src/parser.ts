@@ -1,4 +1,3 @@
-import { blockedReturnCoverage } from "./parser-audits.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import { operatorPrecedence } from "./parser-operators.js";
 export {
@@ -13,7 +12,6 @@ import {
     type ObjectCover,
     type PrivateClassSyntaxResult,
     type ReturnCandidate,
-    type ReturnCoverage,
     type ParserPurpose,
 } from "./parser-structural-types.js";
 import { recordNumericAssignment } from "./parser-assignment-audit.js";
@@ -53,7 +51,7 @@ export type {
 } from "./script-declarations.js";
 import { scriptPrologue, lineTerminatorBetween } from "./script-prologue.js";
 import type { SyntaxCapability, Rejection } from "./outcomes.js";
-import { lex, createLexer, type Lexer, type Token } from "./lexer.js";
+import { createLexer, type Lexer, type Token } from "./lexer.js";
 import { hasParameterPatterns } from "./formal-parameters.js";
 import type {
     Diagnostic,
@@ -77,49 +75,8 @@ import type {
 const RESERVED =
     " let function if else while return throw break continue this true false null const var for do new class extends super async await yield import export switch case default try catch finally delete typeof void in instanceof with debugger enum implements interface package private protected public static null eval arguments ";
 export type ParseResult = { body: Stmt[]; error: Diagnostic | null; rejection: Rejection | null };
-export function parse(source: string): ParseResult {
-    const result = lex(source);
-    if (result.error !== null) {
-        return { body: [], error: result.error, rejection: result.rejection };
-    }
-    const parsed = new Parser(result.tokens, { text: source }).program();
-    // Preserve the ordinary parser's first error and partial body. Only this
-    // rejection can request a fresh, source-only audit of the entire input.
-    if (
-        parsed.rejection?.kind === "unsupported-syntax" &&
-        parsed.rejection.capabilityCode === "parse.return-context"
-    ) {
-        const coverage = auditScriptReturns(source);
-        if (coverage.kind === "complete" && coverage.candidates.length > 0) {
-            parsed.rejection = { kind: "syntax-error", ruleCode: "return-outside-function" };
-        }
-    }
-    return parsed;
-}
+export { parse, auditScriptReturns } from "./parser-source.js";
 export type { ReturnCandidate, ReturnCoverage } from "./parser-structural-types.js";
-export function auditScriptReturns(source: string): ReturnCoverage {
-    const result = lex(source);
-    if (result.error !== null) {
-        return blockedReturnCoverage(result.rejection, result.error);
-    }
-    const parser = new Parser(result.tokens, { text: source }, "return-audit");
-    parser.program();
-    if (parser.error !== null) {
-        return blockedReturnCoverage(parser.rejection, parser.error);
-    }
-    const end = parser.current();
-    // EOF comes from the lexer after trailing trivia, not the last statement span.
-    if (end.kind !== "eof" || end.start !== source.length || end.end !== source.length) {
-        throw new Error("return audit did not reach source EOF");
-    }
-    return {
-        kind: "complete",
-        goal: "Script",
-        sourceUnits: source.length,
-        consumedUnits: end.end,
-        candidates: parser.returnCandidates,
-    };
-}
 export { parseDeclarationPlan, parseBoundedScriptDeclarationPlan } from "./parser-plan.js";
 export { parseBoundedScriptPreparation } from "./parser-preparation.js";
 export { parseStructuralSource } from "./parser-source.js";
@@ -2074,6 +2031,10 @@ export class Parser {
             throw new Error("template token lacks cooked text");
         }
         if (token.cooked === null) {
+            if (this.purpose === "bounded-token-audit") {
+                this.earlyErrorCandidates.push(token.loc);
+                return "";
+            }
             this.fail(
                 { kind: "unsupported-syntax", capabilityCode: "lex.string-escape" },
                 "invalid template escape",
@@ -3361,6 +3322,24 @@ export class Parser {
         this.expect(")");
         return { kind: "super-call", loc, args };
     }
+    private numericLiteral(token: Token): Expr {
+        const literal: Expr =
+            token.kind === "bigint"
+                ? {
+                      kind: "bigint",
+                      loc: token.loc,
+                      value: token.text.slice(0, -1).replaceAll("_", ""),
+                  }
+                : {
+                      kind: "literal",
+                      loc: token.loc,
+                      value: Number(token.text.replaceAll("_", "")),
+                  };
+        if (this.purpose === "bounded-numeric-assignment-audit") {
+            this.numericTokens.set(literal, token);
+        }
+        return literal;
+    }
     primary(allowIn: boolean, allowArrow = false): Expr {
         const t = this.take();
         const loc = t.loc;
@@ -3504,30 +3483,15 @@ export class Parser {
             }
             return { kind: "new", loc, callee, args };
         }
-        if (t.kind === "invalid-number" && this.purpose === "bounded-numeric-separator-audit") {
+        if (
+            t.kind === "invalid-number" &&
+            (this.purpose === "bounded-numeric-separator-audit" ||
+                this.purpose === "bounded-token-audit")
+        ) {
             return { kind: "literal", loc, value: 0 };
         }
-        if (t.kind === "bigint") {
-            const literal: Expr = {
-                kind: "bigint",
-                loc,
-                value: t.text.slice(0, -1).replaceAll("_", ""),
-            };
-            if (this.purpose === "bounded-numeric-assignment-audit") {
-                this.numericTokens.set(literal, t);
-            }
-            return literal;
-        }
-        if (t.kind === "number") {
-            const literal: Expr = {
-                kind: "literal",
-                loc,
-                value: Number(t.text.replaceAll("_", "")),
-            };
-            if (this.purpose === "bounded-numeric-assignment-audit") {
-                this.numericTokens.set(literal, t);
-            }
-            return literal;
+        if (t.kind === "bigint" || t.kind === "number") {
+            return this.numericLiteral(t);
         }
         if (t.kind === "string") {
             return { kind: "literal", loc, value: t.text };

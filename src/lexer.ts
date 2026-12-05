@@ -1,3 +1,5 @@
+import { invalidNumberEnd } from "./lexer-number-boundary.js";
+import { scanHexEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
 import { scanRegExpLiteral } from "./regexp/regexp-literal.js";
 import { commentEnd, lineTerminator } from "./lexer-comments.js";
 import { isStringWhitespace } from "./strings.js";
@@ -18,7 +20,12 @@ export type Token = {
     readonly raw?: string;
     readonly regexp?: { pattern: string; flags: string };
 };
-export type LexResult = { tokens: Token[]; error: Diagnostic | null; rejection: Rejection | null };
+export type LexResult = {
+    tokens: Token[];
+    error: Diagnostic | null;
+    rejection: Rejection | null;
+    errorCandidates: readonly Location[];
+};
 function numberTokenKind(invalid: boolean, bigint: boolean): string {
     if (invalid) {
         return "invalid-number";
@@ -27,18 +34,6 @@ function numberTokenKind(invalid: boolean, bigint: boolean): string {
 }
 function digit(c: string): boolean {
     return c >= "0" && c <= "9";
-}
-function digitValue(c: string): number {
-    const code = c.charCodeAt(0);
-    if (code >= 48 && code <= 57) {
-        return code - 48;
-    } else if (code >= 65 && code <= 70) {
-        return code - 55;
-    } else if (code >= 97 && code <= 102) {
-        return code - 87;
-    } else {
-        return -1;
-    }
 }
 function letter(c: string): boolean {
     return (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") || c === "_" || c === "$";
@@ -62,7 +57,12 @@ export type Lexer = {
     result: () => LexResult;
 };
 
-export function createLexer(source: string, script = false, separatorAudit = false): Lexer {
+export function createLexer(
+    source: string,
+    script = false,
+    separatorAudit = false,
+    lexicalAudit = false,
+): Lexer {
     const tokens: Token[] = [];
     let i = 0;
     let line = 1;
@@ -72,6 +72,8 @@ export function createLexer(source: string, script = false, separatorAudit = fal
     let rejection: Rejection | null = null;
     const templates: number[] = [];
     let invalidSeparator = false;
+    let invalidNumber = false;
+    const errorCandidates: Location[] = [];
     function advance(): string {
         const c = source.charAt(i++);
         if (lineTerminator(c)) {
@@ -87,8 +89,28 @@ export function createLexer(source: string, script = false, separatorAudit = fal
         return c;
     }
     function fail(reason: Rejection, message: string, loc: Location): void {
+        if (
+            lexicalAudit &&
+            script &&
+            reason.kind === "unsupported-syntax" &&
+            (reason.capabilityCode === "lex.numeric-literal" ||
+                reason.capabilityCode === "lex.string-escape")
+        ) {
+            errorCandidates.push(loc);
+            invalidNumber = reason.capabilityCode === "lex.numeric-literal" || invalidNumber;
+            return;
+        }
         rejection = reason;
         error = { phase: "parse", name: "SyntaxError", message, loc };
+    }
+    function numberEnd(): number {
+        if (invalidNumber) {
+            const end = invalidNumberEnd(source, i);
+            while (i < end) {
+                advance();
+            }
+        }
+        return i;
     }
     function identifierFollows(): boolean {
         return (
@@ -130,66 +152,20 @@ export function createLexer(source: string, script = false, separatorAudit = fal
         }
         return source.slice(start, i);
     }
-    function hexDigits(
-        count: number,
-        braced: boolean,
-        loc: Location,
-        message: string,
-        allowInvalid = false,
-    ): number {
-        let value = 0,
-            digits = 0;
-        while (i < source.length && (braced ? source.charAt(i) !== "}" : digits < count)) {
-            const digit = digitValue(source.charAt(i));
-            if (digit < 0) {
-                break;
-            }
-            advance();
-            digits++;
-            value = value * 16 + digit;
-            if (value > 0x10ffff) {
-                break;
-            }
-        }
-        if (
-            digits === 0 ||
-            value > 0x10ffff ||
-            (braced ? source.charAt(i) !== "}" : digits !== count)
-        ) {
-            if (!allowInvalid) {
-                fail(
-                    { kind: "unsupported-syntax", capabilityCode: "lex.string-escape" },
-                    message,
-                    loc,
-                );
-            }
-            return -1;
-        }
-        if (braced) {
-            advance();
-        }
-        return value;
-    }
     function hexEscape(
         unit: string,
         loc: Location,
         message: string,
         allowInvalid = false,
     ): string | null {
-        const braced = unit === "u" && source.charAt(i) === "{";
-        if (braced) {
+        const result = scanHexEscape(source, i, unit);
+        while (i < result.end) {
             advance();
         }
-        const value = hexDigits(unit === "x" ? 2 : 4, braced, loc, message, allowInvalid);
-        if (value < 0) {
-            return null;
+        if (result.text === null && !allowInvalid) {
+            fail({ kind: "unsupported-syntax", capabilityCode: "lex.string-escape" }, message, loc);
         }
-        return value <= 0xffff
-            ? String.fromCharCode(value)
-            : String.fromCharCode(
-                  0xd800 + Math.floor((value - 0x10000) / 1024),
-                  0xdc00 + ((value - 0x10000) % 1024),
-              );
+        return result.text;
     }
     function templatePart(initial: boolean, start: number, loc: Location): void {
         advance();
@@ -313,6 +289,90 @@ export function createLexer(source: string, script = false, separatorAudit = fal
             { line, column },
         );
     }
+    function octalEscape(unit: string): string {
+        if (unit >= "8") {
+            return unit;
+        }
+        let value = unit.charCodeAt(0) - 48;
+        const limit = value < 4 ? 3 : 2;
+        for (
+            let count = 1;
+            count < limit && digit(source.charAt(i)) && source.charAt(i) < "8";
+            count++
+        ) {
+            value = value * 8 + advance().charCodeAt(0) - 48;
+        }
+        return String.fromCharCode(value);
+    }
+    function stringToken(start: number, loc: Location): void {
+        const quote = advance();
+        let text = "";
+        let legacyEscape = false;
+        while (i < source.length && source.charAt(i) !== quote && error === null) {
+            let unit = advance();
+            // Unlike CR/LF, raw U+2028/U+2029 are allowed in modern JS strings.
+            if (unit === "\n" || unit === "\r") {
+                fail(
+                    {
+                        kind: "unsupported-syntax",
+                        capabilityCode: "lex.indeterminate-string-newline",
+                    },
+                    "newline in string",
+                    loc,
+                );
+                break;
+            }
+            if (unit === "\\") {
+                unit = advance();
+                if (script && lineTerminator(unit)) {
+                    if (unit === "\r" && source.charAt(i) === "\n") {
+                        advance();
+                    }
+                    continue;
+                }
+                if (unit === "n") {
+                    unit = "\n";
+                } else if (unit === "r") {
+                    unit = "\r";
+                } else if (unit === "t") {
+                    unit = "\t";
+                } else if (script && unit === "b") {
+                    unit = "\b";
+                } else if (script && unit === "f") {
+                    unit = "\f";
+                } else if (script && unit === "v") {
+                    unit = "\v";
+                } else if (script && unit === "0" && !digit(source.charAt(i))) {
+                    unit = "\0";
+                } else if (script && digit(unit)) {
+                    legacyEscape = true;
+                    unit = octalEscape(unit);
+                } else if (script && (unit === "x" || unit === "u")) {
+                    unit = hexEscape(unit, loc, "invalid string escape") ?? "";
+                } else if (!script && unit !== "\\" && unit !== "'" && unit !== '"') {
+                    fail(
+                        { kind: "unsupported-syntax", capabilityCode: "lex.string-escape" },
+                        "unsupported string escape",
+                        loc,
+                    );
+                }
+            }
+            text += unit;
+        }
+        if (i >= source.length) {
+            fail(
+                {
+                    kind: "unsupported-syntax",
+                    capabilityCode: "lex.indeterminate-string-end",
+                },
+                "unterminated string",
+                loc,
+            );
+        } else {
+            advance();
+        }
+        tokens.push({ kind: "string", text, legacyEscape, loc, start, end: i });
+    }
     let eof: Token | null = null;
     function next(): Token {
         if (eof !== null) {
@@ -412,6 +472,7 @@ export function createLexer(source: string, script = false, separatorAudit = fal
             }
             if (digit(c) || (script && c === "." && digit(source.charAt(i + 1)))) {
                 invalidSeparator = false;
+                invalidNumber = false;
                 let text = advance();
                 const prefix = source.charAt(i);
                 let radix = 0;
@@ -445,11 +506,14 @@ export function createLexer(source: string, script = false, separatorAudit = fal
                         );
                     }
                     tokens.push({
-                        kind: numberTokenKind(invalidSeparator || error !== null, bigint),
+                        kind: numberTokenKind(
+                            invalidSeparator || invalidNumber || error !== null,
+                            bigint,
+                        ),
                         text,
                         loc,
                         start,
-                        end: i,
+                        end: numberEnd(),
                     });
                     continue;
                 }
@@ -477,12 +541,12 @@ export function createLexer(source: string, script = false, separatorAudit = fal
                         );
                     }
                     tokens.push({
-                        kind: error === null ? "number" : "invalid-number",
+                        kind: error === null && !invalidNumber ? "number" : "invalid-number",
                         text: "0o" + text,
                         legacyNumeric: true,
                         loc,
                         start,
-                        end: i,
+                        end: numberEnd(),
                     });
                     continue;
                 }
@@ -528,96 +592,20 @@ export function createLexer(source: string, script = false, separatorAudit = fal
                     );
                 }
                 tokens.push({
-                    kind: numberTokenKind(invalidSeparator || error !== null, bigint),
+                    kind: numberTokenKind(
+                        invalidSeparator || invalidNumber || error !== null,
+                        bigint,
+                    ),
                     text,
                     legacyNumeric,
                     loc,
                     start,
-                    end: i,
+                    end: numberEnd(),
                 });
                 continue;
             }
             if (c === "'" || c === '"') {
-                const quote = advance();
-                let text = "";
-                let legacyEscape = false;
-                while (i < source.length && source.charAt(i) !== quote && error === null) {
-                    let unit = advance();
-                    // Unlike CR/LF, raw U+2028/U+2029 are allowed in modern JS strings.
-                    if (unit === "\n" || unit === "\r") {
-                        fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "lex.indeterminate-string-newline",
-                            },
-                            "newline in string",
-                            loc,
-                        );
-                        break;
-                    }
-                    if (unit === "\\") {
-                        unit = advance();
-                        if (script && lineTerminator(unit)) {
-                            if (unit === "\r" && source.charAt(i) === "\n") {
-                                advance();
-                            }
-                            continue;
-                        }
-                        if (unit === "n") {
-                            unit = "\n";
-                        } else if (unit === "r") {
-                            unit = "\r";
-                        } else if (unit === "t") {
-                            unit = "\t";
-                        } else if (script && unit === "b") {
-                            unit = "\b";
-                        } else if (script && unit === "f") {
-                            unit = "\f";
-                        } else if (script && unit === "v") {
-                            unit = "\v";
-                        } else if (script && unit === "0" && !digit(source.charAt(i))) {
-                            unit = "\0";
-                        } else if (script && digit(unit)) {
-                            legacyEscape = true;
-                            if (unit < "8") {
-                                let value = unit.charCodeAt(0) - 48;
-                                const limit = value < 4 ? 3 : 2;
-                                for (
-                                    let count = 1;
-                                    count < limit &&
-                                    digit(source.charAt(i)) &&
-                                    source.charAt(i) < "8";
-                                    count++
-                                ) {
-                                    value = value * 8 + advance().charCodeAt(0) - 48;
-                                }
-                                unit = String.fromCharCode(value);
-                            }
-                        } else if (script && (unit === "x" || unit === "u")) {
-                            unit = hexEscape(unit, loc, "invalid string escape") ?? "";
-                        } else if (!script && unit !== "\\" && unit !== "'" && unit !== '"') {
-                            fail(
-                                { kind: "unsupported-syntax", capabilityCode: "lex.string-escape" },
-                                "unsupported string escape",
-                                loc,
-                            );
-                        }
-                    }
-                    text += unit;
-                }
-                if (i >= source.length) {
-                    fail(
-                        {
-                            kind: "unsupported-syntax",
-                            capabilityCode: "lex.indeterminate-string-end",
-                        },
-                        "unterminated string",
-                        loc,
-                    );
-                } else {
-                    advance();
-                }
-                tokens.push({ kind: "string", text, legacyEscape, loc, start, end: i });
+                stringToken(start, loc);
                 continue;
             }
             const four = source.slice(i, i + 4);
@@ -742,6 +730,6 @@ export function createLexer(source: string, script = false, separatorAudit = fal
     return {
         next: () => next(),
         rescanRegExp: (token) => rescanRegExp(token),
-        result: () => ({ tokens, error, rejection }),
+        result: () => ({ tokens, error, rejection, errorCandidates }),
     };
 }

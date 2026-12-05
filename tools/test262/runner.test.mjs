@@ -294,6 +294,43 @@ test("super and new.target context errors preserve whole-source certification", 
     }
 });
 
+test("malformed numeric and escape tokens require complete-source grammar coverage", async () => {
+    for (const [index, source] of [
+        "1e+;",
+        "0b2;",
+        "1abc;",
+        "'\\x';",
+        "`\\u`;",
+        "`a${1}\\8`;",
+    ].entries()) {
+        for (const row of await prepare(
+            "token-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "token-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "'\\x'; import('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+    for (const row of await prepare(
+        "tagged-invalid-escape",
+        "",
+        "function tag(s){assert.sameValue(s[0],undefined)}tag`\\u`;",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",

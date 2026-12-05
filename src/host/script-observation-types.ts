@@ -82,6 +82,7 @@ export type ScriptResult =
               | "declaration-statement"
               | "expression-syntax"
               | "pattern-syntax"
+              | "token-syntax"
               | "control-flow"
               | "formal-parameters"
               | "class-definition"

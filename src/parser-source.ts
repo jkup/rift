@@ -1,3 +1,7 @@
+import { blockedReturnCoverage } from "./parser-audits.js";
+import { lex } from "./lexer.js";
+import type { ParseResult } from "./parser.js";
+import type { ReturnCoverage } from "./parser-structural-types.js";
 import { Parser } from "./parser.js";
 import { createLexer } from "./lexer.js";
 import {
@@ -23,7 +27,7 @@ export function parseStructuralSource(
         throw new Error("invalid structural audit purpose");
     }
     const separatorAudit = audit === "separator";
-    const lexer = createLexer(source.text, true, separatorAudit);
+    const lexer = createLexer(source.text, true, separatorAudit, audit === "token");
     const parserSource: SourceText = { text: source.text };
     const parser = new Parser(
         lexer.result().tokens,
@@ -107,7 +111,50 @@ export function parseStructuralSource(
         numericCandidates: parser.numericCandidates,
         lexicalCandidates: parser.lexicalCandidates,
         returnCandidates: parser.returnCandidates,
-        earlyErrorCandidates: parser.earlyErrorCandidates,
+        earlyErrorCandidates: [...lexical.errorCandidates, ...parser.earlyErrorCandidates],
         callTargetCandidates: parser.callTargetCandidates,
+    };
+}
+
+export function parse(source: string): ParseResult {
+    const result = lex(source);
+    if (result.error !== null) {
+        return { body: [], error: result.error, rejection: result.rejection };
+    }
+    const parsed = new Parser(result.tokens, { text: source }).program();
+    // Preserve the ordinary parser's first error and partial body. Only this
+    // rejection can request a fresh, source-only audit of the entire input.
+    if (
+        parsed.rejection?.kind === "unsupported-syntax" &&
+        parsed.rejection.capabilityCode === "parse.return-context"
+    ) {
+        const coverage = auditScriptReturns(source);
+        if (coverage.kind === "complete" && coverage.candidates.length > 0) {
+            parsed.rejection = { kind: "syntax-error", ruleCode: "return-outside-function" };
+        }
+    }
+    return parsed;
+}
+export function auditScriptReturns(source: string): ReturnCoverage {
+    const result = lex(source);
+    if (result.error !== null) {
+        return blockedReturnCoverage(result.rejection, result.error);
+    }
+    const parser = new Parser(result.tokens, { text: source }, "return-audit");
+    parser.program();
+    if (parser.error !== null) {
+        return blockedReturnCoverage(parser.rejection, parser.error);
+    }
+    const end = parser.current();
+    // EOF comes from the lexer after trailing trivia, not the last statement span.
+    if (end.kind !== "eof" || end.start !== source.length || end.end !== source.length) {
+        throw new Error("return audit did not reach source EOF");
+    }
+    return {
+        kind: "complete",
+        goal: "Script",
+        sourceUnits: source.length,
+        consumedUnits: end.end,
+        candidates: parser.returnCandidates,
     };
 }

@@ -49,6 +49,7 @@ export type SyntaxRule =
     | "declaration-statement"
     | "expression-syntax"
     | "pattern-syntax"
+    | "token-syntax"
     | "control-flow"
     | "formal-parameters"
     | "class-definition"
