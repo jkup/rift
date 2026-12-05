@@ -1,6 +1,18 @@
 import { identifierStart, scanIdentifier } from "./identifier-scan.js";
 import { scanHexEscape } from "./lexer-escape.js";
 
+export function numberTokenKind(invalid: boolean, bigint: boolean): string {
+    if (invalid) {
+        return "invalid-number";
+    }
+    return bigint ? "bigint" : "number";
+}
+
+export function identifierFollowsNumber(source: string, index: number, script: boolean): boolean {
+    const code = source.codePointAt(index) ?? -1;
+    return (script && code === 92) || ((script || code < 128) && identifierStart(code));
+}
+
 // Rejection-only continuation of an invalid number followed by an identifier.
 // Keep relational keywords as separate tokens so their operands remain audited.
 export function invalidNumberEnd(source: string, start: number): number {

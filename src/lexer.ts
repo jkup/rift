@@ -1,4 +1,9 @@
-import { invalidNumberEnd } from "./lexer-number-boundary.js";
+import {
+    invalidNumberEnd,
+    numberTokenKind,
+    identifierFollowsNumber,
+} from "./lexer-number-boundary.js";
+import { recoverableTokenError } from "./lexer-token-audit.js";
 import { scanIdentifierToken } from "./lexer-identifier.js";
 import { scanHexEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
 import { scanRegExpLiteral } from "./regexp/regexp-literal.js";
@@ -27,12 +32,6 @@ export type LexResult = {
     rejection: Rejection | null;
     errorCandidates: readonly Location[];
 };
-function numberTokenKind(invalid: boolean, bigint: boolean): string {
-    if (invalid) {
-        return "invalid-number";
-    }
-    return bigint ? "bigint" : "number";
-}
 function digit(c: string): boolean {
     return c >= "0" && c <= "9";
 }
@@ -89,13 +88,13 @@ export function createLexer(
         }
         return c;
     }
-    function fail(reason: Rejection, message: string, loc: Location): void {
+    function fail(reason: Rejection, message: string, loc: Location, resume = true): void {
         if (
             lexicalAudit &&
             script &&
+            resume &&
             reason.kind === "unsupported-syntax" &&
-            (reason.capabilityCode === "lex.numeric-literal" ||
-                reason.capabilityCode === "lex.string-escape")
+            recoverableTokenError(reason.capabilityCode)
         ) {
             errorCandidates.push(loc);
             invalidNumber = reason.capabilityCode === "lex.numeric-literal" || invalidNumber;
@@ -112,12 +111,6 @@ export function createLexer(
             }
         }
         return i;
-    }
-    function identifierFollows(): boolean {
-        return (
-            letter(source.charAt(i)) ||
-            (script && (source.charAt(i) === "\\" || identifierStart(source.codePointAt(i) ?? -1)))
-        );
     }
     function numericDigits(radix: number, hasDigit: boolean, separators: boolean): string {
         const start = i;
@@ -167,6 +160,15 @@ export function createLexer(
             fail({ kind: "unsupported-syntax", capabilityCode: "lex.string-escape" }, message, loc);
         }
         return result.text;
+    }
+    function unterminatedTemplate(message: string, loc: Location): void {
+        // Incomplete substitutions do not have a recoverable token boundary.
+        fail(
+            { kind: "unsupported-syntax", capabilityCode: "lex.indeterminate-string-end" },
+            message,
+            loc,
+            false,
+        );
     }
     function templatePart(initial: boolean, start: number, loc: Location): void {
         advance();
@@ -271,11 +273,7 @@ export function createLexer(
             cooked += unit;
         }
         if (error === null) {
-            fail(
-                { kind: "unsupported-syntax", capabilityCode: "lex.indeterminate-string-end" },
-                "unterminated template",
-                loc,
-            );
+            unterminatedTemplate("unterminated template", loc);
         }
     }
     if (source.length > 100000) {
@@ -321,9 +319,15 @@ export function createLexer(
                     "newline in string",
                     loc,
                 );
-                break;
+                if (error !== null) {
+                    break;
+                }
+                continue;
             }
             if (unit === "\\") {
+                if (i === source.length) {
+                    break;
+                }
                 unit = advance();
                 if (script && lineTerminator(unit)) {
                     if (unit === "\r" && source.charAt(i) === "\n") {
@@ -486,7 +490,7 @@ export function createLexer(
                         i === digitsStart ||
                         (bigint && i === digitsStart + 1) ||
                         digit(source.charAt(i)) ||
-                        identifierFollows()
+                        identifierFollowsNumber(source, i, script)
                     ) {
                         fail(
                             { kind: "unsupported-syntax", capabilityCode: "lex.numeric-literal" },
@@ -522,7 +526,7 @@ export function createLexer(
                     !text.includes("8") &&
                     !text.includes("9")
                 ) {
-                    if (identifierFollows()) {
+                    if (identifierFollowsNumber(source, i, script)) {
                         fail(
                             { kind: "unsupported-syntax", capabilityCode: "lex.numeric-literal" },
                             "invalid legacy octal literal",
@@ -573,7 +577,10 @@ export function createLexer(
                         loc,
                     );
                 }
-                if (identifierFollows() || (bigint && digit(source.charAt(i)))) {
+                if (
+                    identifierFollowsNumber(source, i, script) ||
+                    (bigint && digit(source.charAt(i)))
+                ) {
                     fail(
                         { kind: "unsupported-syntax", capabilityCode: "lex.numeric-literal" },
                         "unsupported numeric literal",
@@ -636,17 +643,7 @@ export function createLexer(
                     loc,
                 );
             } else if (
-                two === "==" ||
-                two === "!=" ||
-                two === "<=" ||
-                two === ">=" ||
-                two === "&&" ||
-                two === "||" ||
-                two === "+=" ||
-                two === "-=" ||
-                two === "*=" ||
-                two === "/=" ||
-                two === "%="
+                ["==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "%="].includes(two)
             ) {
                 advance();
                 advance();
@@ -669,11 +666,7 @@ export function createLexer(
             return tokens[count];
         }
         if (error === null && templates.length > 0) {
-            fail(
-                { kind: "unsupported-syntax", capabilityCode: "lex.indeterminate-string-end" },
-                "unterminated template substitution",
-                { line, column },
-            );
+            unterminatedTemplate("unterminated template substitution", { line, column });
         }
         eof = { kind: "eof", text: "<eof>", loc: { line, column }, start: i, end: i };
         tokens.push(eof);

@@ -4,6 +4,7 @@ import {
     type DeclarationPlanResult,
 } from "./script-declarations.js";
 import type { SuperContext } from "./syntax.js";
+import { recoverableTokenError } from "./lexer-token-audit.js";
 
 export function certifyTokenSyntax(
     original: DeclarationPlanResult,
@@ -15,9 +16,8 @@ export function certifyTokenSyntax(
     if (
         original.kind !== "blocked" ||
         original.rejection.kind !== "unsupported-syntax" ||
-        !["lex.numeric-literal", "lex.string-escape", "lex.character"].includes(
-            original.rejection.capabilityCode,
-        )
+        (!recoverableTokenError(original.rejection.capabilityCode) &&
+            original.rejection.capabilityCode !== "lex.character")
     ) {
         return original;
     }

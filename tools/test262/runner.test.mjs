@@ -498,6 +498,41 @@ test("declaration grammar errors retain all loop-head expressions for auditing",
     }
 });
 
+test("string and comment boundaries are certified without executing malformed tokens", async () => {
+    for (const source of [
+        "'unfinished",
+        "var x='a\nb';",
+        'var x="a\rb";',
+        "'dangling\\",
+        "/*unfinished",
+    ]) {
+        for (const row of await prepare(
+            "lexical-boundary-error",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const source of [
+        "import('x');'unfinished",
+        "'a\nb';import('x');",
+        "function f(){/*unfinished",
+    ]) {
+        for (const row of await prepare(
+            "lexical-boundary-veto",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            assert.equal((await executeTest(row, execution)).status, "unsupported");
+        }
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",
