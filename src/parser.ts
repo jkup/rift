@@ -1699,7 +1699,9 @@ export class Parser {
             this.callTargetCandidates.push(target.loc);
             return true;
         }
-        if (this.purpose === "bounded-assignment-audit") {
+        // Pattern defaults are parsed as assignments before cover conversion.
+        // Retain invalid inner targets so the pattern audit can inspect the RHS.
+        if (["bounded-assignment-audit", "bounded-pattern-audit"].includes(this.purpose)) {
             this.earlyErrorCandidates.push(target.loc);
             return true;
         }
