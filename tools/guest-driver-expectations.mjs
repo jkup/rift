@@ -511,6 +511,7 @@ export const guestDriverExpectations = {
     "declaration-grammar-certification": { stdout: "Declaration grammar certification passed\n" },
     "lexical-boundary-certification": { stdout: "Lexical boundary certification passed\n" },
     "object-grammar-certification": { stdout: "Object grammar certification passed\n" },
+    "eval-parameter-scope": { stdout: "Eval parameter scope passed\n" },
     "contextual-expression-certification": {
         stdout: "contextual expression certification passed\n",
     },

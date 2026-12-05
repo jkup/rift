@@ -6984,10 +6984,11 @@ class ExecutionEngine {
                           {
                               callee,
                               enter: (environment: ScriptEnvironment): void => {
+                                  // Parameter-expression scopes change only LexicalEnvironment.
+                                  // Sloppy eval vars belong outside the parameter bindings (FDI 20).
                                   this.#frame = {
                                       ...this.#active(),
                                       lexical: environment,
-                                      variable: environment,
                                   };
                               },
                               evaluate: (initializer: Expr, name: string | null): ValueCompletion =>

@@ -564,6 +564,32 @@ test("object property grammar rejects private names and malformed methods before
     }
 });
 
+test("sloppy eval parameter conflicts occur during function initialization", async () => {
+    for (const source of [
+        "function f(a=eval('var a=42')){}f();",
+        "var f=(a=eval('var a=42'))=>0;f();",
+        "function* f(a=eval('var a=42')){}f();",
+        "async function* f(a=eval('var a=42')){}f();",
+    ]) {
+        for (const row of await prepare(
+            "eval-parameter-conflict",
+            "flags: [noStrict]\nnegative:\n  phase: runtime\n  type: SyntaxError",
+            source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.testBodyEvaluated, true);
+        }
+    }
+    for (const row of await prepare(
+        "eval-parameter-shadowing",
+        "flags: [noStrict]",
+        "function f(a=eval('var q=1'),read=()=>q){var q=2;assert.sameValue(read(),1);assert.sameValue(q,2)}f();",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",
