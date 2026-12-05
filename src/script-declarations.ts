@@ -16,7 +16,6 @@ import type {
     Location,
     Expr,
     Stmt,
-    SourceText,
     FunctionSource,
     DeclarationSite,
     TryCatchStmt,
@@ -26,101 +25,28 @@ import type { Token } from "./lexer.js";
 import type { Rejection } from "./outcomes.js";
 
 export type { DeclarationSite } from "./syntax.js";
-export type Declaration = {
-    readonly id: number; // unit-local preorder, starting at 0
-    readonly kind: "let" | "const" | "var" | "function" | "class";
-    readonly site: DeclarationSite;
-    readonly scope: number; // immediate syntactic scope
-    readonly variableScope: number; // closest Script/function
-    readonly functionScope: number | null; // declaration functions only
-    readonly initializer: { readonly start: number; readonly end: number } | null;
-};
-export type DeclarationScope = {
-    readonly id: number;
-    readonly kind:
-        | "script"
-        | "function"
-        | "block"
-        | "catch"
-        | "switch"
-        | "for-of"
-        | "for-in"
-        | "for-lexical"
-        | "class"
-        | "field-initializer"
-        | "static-block";
-    readonly catchParameter: DeclarationSite | null;
-    readonly catchBindings?: readonly DeclarationSite[];
-    readonly parent: number | null;
-    readonly start: number;
-    readonly end: number;
-    readonly strict: boolean;
-    readonly formals: readonly DeclarationSite[]; // function only
-    readonly lexicalDeclarations: readonly number[];
-    readonly varDeclarations: readonly number[];
-    readonly lexicalNames: readonly string[];
-    readonly varNames: readonly string[]; // occurrence list, NOT deduplicated
-};
-export type PlannedFunction = {
-    readonly scope: number;
-    readonly declaration: number | null;
-    readonly start: number;
-    readonly end: number; // full function source
-    readonly strictness: StrictnessMetadata;
-};
-export type DeclarationConflict = {
-    readonly kind: "duplicate-lexical" | "lexical-var" | "formal-lexical";
-    readonly scope: number;
-    readonly first: DeclarationSite;
-    readonly second: DeclarationSite;
-};
-export type ScriptDeclarationPlan = {
-    readonly legacyBlockFunctions?: readonly number[];
-    readonly kind: "complete";
-    readonly goal: "Script";
-    readonly unit: ScriptSourceUnit;
-    readonly consumedUnits: number;
-    readonly strictness: StrictnessMetadata;
-    readonly scopes: readonly DeclarationScope[];
-    readonly declarations: readonly Declaration[];
-    readonly functions: readonly PlannedFunction[];
-};
-export type DeclarationPlanResult =
-    | ScriptDeclarationPlan
-    | {
-          readonly kind: "conflict";
-          readonly goal: "Script";
-          readonly unit: ScriptSourceUnit;
-          readonly consumedUnits: number;
-          readonly conflict: DeclarationConflict;
-          readonly diagnostic: Diagnostic;
-      }
-    | {
-          readonly kind: "blocked";
-          readonly goal: "Script";
-          readonly unit: ScriptSourceUnit;
-          readonly rejection: Rejection;
-          readonly diagnostic: Diagnostic;
-      };
+export type {
+    Declaration,
+    DeclarationScope,
+    PlannedFunction,
+    DeclarationConflict,
+    ScriptDeclarationPlan,
+    DeclarationPlanResult,
+    DeclarationNodes,
+    ParsedBinding,
+} from "./script-declaration-types.js";
+import type {
+    Declaration,
+    PlannedFunction,
+    ScriptDeclarationPlan,
+    DeclarationPlanResult,
+    DeclarationNodes,
+    ParsedBinding,
+} from "./script-declaration-types.js";
 export function planScriptDeclarations(unit: ScriptSourceUnit): DeclarationPlanResult {
     return parseDeclarationPlan(unit);
 }
 
-// Internal parser/collector bridge. Ordinary plan callers receive no nodes.
-export type DeclarationNodes = {
-    argumentsScopes?: Set<number>;
-    freeArguments?: Location[];
-    assignmentNameEligible: Map<Expr, boolean>;
-    source: SourceText;
-    body: Stmt[];
-    scopes: Map<number, { node: Stmt | Expr | ClassInitializer | null; body: Stmt[] }>;
-    declarations: Map<number, { node: Stmt; initializer: Expr | null }>;
-};
-export type ParsedBinding = {
-    site: DeclarationSite;
-    init: Expr | null;
-    initializer: { start: number; end: number } | null;
-};
 type MutableScope = {
     id: number;
     kind:
@@ -599,8 +525,8 @@ export function collectBoundedScriptParameterRejection(
     return analysis.certifyParameterPreparation();
 }
 
-// Only Statement-placement restrictions are suspended. All other scope vetoes remain.
-export function collectStatementPlacementAudit(
+// Suspend only the selected, independently checked restriction during the scope veto.
+export function collectContextualEarlyErrorAudit(
     unit: ScriptSourceUnit,
     body: Stmt[],
     tokens: Token[],
@@ -608,17 +534,14 @@ export function collectStatementPlacementAudit(
     candidates: readonly Location[],
     rejected: Location,
     inheritedStrict: boolean,
+    restriction: "statement" | "expression",
 ): boolean {
     const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, inheritedStrict);
     analysis.collect(body);
-    if (analysis.audit(false, true).kind !== "none") {
+    if (analysis.audit(false, restriction).kind !== "none") {
         return false;
     }
-    for (const site of [
-        ...candidates,
-        ...analysis.strictConditionalFunctions,
-        ...analysis.strictLabelledFunctions,
-    ]) {
+    for (const site of [...candidates, ...analysis.contextualErrorCandidates(restriction)]) {
         if (site.line === rejected.line && site.column === rejected.column) {
             return true;
         }
@@ -627,6 +550,18 @@ export function collectStatementPlacementAudit(
 }
 
 class DeclarationCollector {
+    contextualErrorCandidates(restriction: "statement" | "expression"): Location[] {
+        if (restriction === "statement") {
+            return [...this.strictConditionalFunctions, ...this.strictLabelledFunctions];
+        }
+        const candidates: Location[] = [];
+        for (const site of this.identifierDeletes) {
+            if (this.scopes[site.scope].strict) {
+                candidates.push(site.loc);
+            }
+        }
+        return candidates;
+    }
     private strictLegacyLiteral: { kind: "number" | "escape"; loc: Location } | null = null;
     readonly strictIdentifiers: { name: string; scope: number; loc: Location }[] = [];
     private strictIdentifier(name: string, scope: number, loc: Location): void {
@@ -1574,11 +1509,11 @@ class DeclarationCollector {
     project(
         ignoreStrictParameters = false,
         certifyStrictSyntax = false,
-        ignoreStatementPlacement = false,
+        ignoredRestriction: "none" | "statement" | "expression" = "none",
     ): DeclarationPlanResult {
         const labelled = this.strictLabelledFunctions[0];
         const statement = labelled ?? this.strictConditionalFunctions[0];
-        if (!ignoreStatementPlacement && statement !== undefined) {
+        if (ignoredRestriction !== "statement" && statement !== undefined) {
             return {
                 kind: "blocked",
                 goal: "Script",
@@ -1656,7 +1591,7 @@ class DeclarationCollector {
         // No conflicts are reported until all grammar/resource checks and every
         // function-context restriction have passed for the complete source.
         for (const site of this.identifierDeletes) {
-            if (this.scopes[site.scope].strict) {
+            if (ignoredRestriction !== "expression" && this.scopes[site.scope].strict) {
                 return {
                     kind: "blocked",
                     goal: "Script",
@@ -2040,16 +1975,7 @@ class DeclarationCollector {
             },
         };
     }
-    audit(ignoreStrictParameters = false, ignoreStatementPlacement = false): BlockFunctionAudit {
-        const ordinary = this.project(ignoreStrictParameters, false, ignoreStatementPlacement);
-        if (ordinary.kind === "blocked") {
-            return {
-                kind: "blocked",
-                reason: "scope-restriction",
-                diagnostic: ordinary.diagnostic,
-                rejection: ordinary.rejection,
-            };
-        }
+    private auditCatchRestrictions(): BlockFunctionAudit | null {
         // An earlier ordinary conflict must not hide a later catch restriction.
         for (const scope of this.scopes) {
             if (scope.kind !== "catch") {
@@ -2096,6 +2022,25 @@ class DeclarationCollector {
                     },
                 };
             }
+        }
+        return null;
+    }
+    audit(
+        ignoreStrictParameters = false,
+        ignoredRestriction: "none" | "statement" | "expression" = "none",
+    ): BlockFunctionAudit {
+        const ordinary = this.project(ignoreStrictParameters, false, ignoredRestriction);
+        if (ordinary.kind === "blocked") {
+            return {
+                kind: "blocked",
+                reason: "scope-restriction",
+                diagnostic: ordinary.diagnostic,
+                rejection: ordinary.rejection,
+            };
+        }
+        const catchRestriction = this.auditCatchRestrictions();
+        if (catchRestriction !== null) {
+            return catchRestriction;
         }
         const candidates: BlockFunctionCandidate[] = [];
         for (const scope of this.scopes) {

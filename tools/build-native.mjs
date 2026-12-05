@@ -34,6 +34,7 @@ const entries = [
     ["test/formal-parameter-certification.ts", "formal-parameter-certification"],
     ["test/control-flow-certification.ts", "control-flow-certification"],
     ["test/statement-placement-certification.ts", "statement-placement-certification"],
+    ["test/expression-syntax-certification.ts", "expression-syntax-certification"],
     ["test/async-statement-certification.ts", "async-statement-certification"],
     ["test/script-return-certification.ts", "script-return-certification"],
     ["test/number-constructor.ts", "number-constructor"],

@@ -4,6 +4,7 @@ import type { SyntaxRule } from "../outcomes.js";
 export function checkScriptSyntaxRule(ruleCode: SyntaxRule): void {
     if (
         ruleCode !== "declaration-statement" &&
+        ruleCode !== "expression-syntax" &&
         ruleCode !== "control-flow" &&
         ruleCode !== "formal-parameters" &&
         ruleCode !== "class-definition" &&

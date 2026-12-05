@@ -1,3 +1,5 @@
+import { literalPropertyName } from "./parser-token-values.js";
+import { operatorPrecedence } from "./parser-operators.js";
 export {
     auditBoundedScriptNumericSeparators,
     auditBoundedScriptBlockFunctions,
@@ -328,15 +330,6 @@ class Parser {
         private superContext: SuperContext = "none",
         private readonly lexer: Lexer | null = null,
     ) {}
-    private literalPropertyName(token: Token): string {
-        if (token.kind === "number") {
-            return String(Number(token.text.replaceAll("_", "")));
-        }
-        if (token.kind === "bigint") {
-            return String(BigInt(token.text.slice(0, -1).replaceAll("_", "")));
-        }
-        return token.text;
-    }
     private structuralPlan(): boolean {
         return this.purpose !== "legacy" && this.purpose !== "return-audit";
     }
@@ -473,10 +466,10 @@ class Parser {
         const body = this.list(false, []);
         for (const cover of this.objectCovers.values()) {
             if (cover.unsupported !== null) {
-                this.fail(
-                    cover.unsupported.reason,
+                this.expressionFailure(
                     cover.unsupported.message,
                     cover.unsupported.loc,
+                    cover.unsupported.reason,
                 );
             }
         }
@@ -1088,6 +1081,23 @@ class Parser {
         }
         this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
     }
+    private expressionFailure(
+        message: string,
+        loc: Location,
+        rejection: Rejection = { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+    ): void {
+        if (
+            this.purpose === "bounded-expression-audit" &&
+            rejection.kind === "unsupported-syntax" &&
+            ["parse.unexpected", "parse.expected-token", "parse.prototype-literal"].includes(
+                rejection.capabilityCode,
+            )
+        ) {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail(rejection, message, loc);
+    }
     private labelIdentifier(token: Token): boolean {
         return (
             token.kind === "word" &&
@@ -1425,7 +1435,7 @@ class Parser {
                         token.loc,
                     );
                 }
-                const name = this.literalPropertyName(token);
+                const name = literalPropertyName(token);
                 key = { kind: "literal", loc: token.loc, value: name };
                 if (this.token(this.index + 1)?.text === ":") {
                     this.take();
@@ -2199,61 +2209,6 @@ class Parser {
         }
         return { kind: "chain", loc: base.loc, base, links: [link] };
     }
-    precedence(op: string): number {
-        if (
-            this.structuralPlan() &&
-            ["**=", "&=", "|=", "^=", "<<=", ">>=", ">>>=", "&&=", "||=", "??="].includes(op)
-        ) {
-            return 1;
-        }
-        if (op === "=" || op === "+=" || op === "-=" || op === "*=" || op === "/=" || op === "%=") {
-            return 1;
-        }
-        if (op === "?") {
-            return 2;
-        }
-        if (op === "||" || (this.structuralPlan() && op === "??")) {
-            return 3;
-        }
-        if (op === "&&") {
-            return 4;
-        }
-        if (this.structuralPlan() && op === "|") {
-            return 5;
-        }
-        if (this.structuralPlan() && op === "^") {
-            return 6;
-        }
-        if (this.structuralPlan() && op === "&") {
-            return 7;
-        }
-        if (op === "===" || op === "!==" || op === "==" || op === "!=") {
-            return 8;
-        }
-        if (
-            op === "<" ||
-            op === ">" ||
-            op === "<=" ||
-            op === ">=" ||
-            op === "in" ||
-            op === "instanceof"
-        ) {
-            return 9;
-        }
-        if (this.structuralPlan() && (op === "<<" || op === ">>" || op === ">>>")) {
-            return 10;
-        }
-        if (op === "+" || op === "-") {
-            return 11;
-        }
-        if (op === "*" || op === "/" || op === "%") {
-            return 12;
-        }
-        if (this.structuralPlan() && op === "**") {
-            return 13;
-        }
-        return 0;
-    }
     private checkForEachTarget(target: Expr): void {
         if (
             ["identifier", "member", "super-member"].includes(target.kind) ||
@@ -2507,7 +2462,7 @@ class Parser {
                 this.current().kind === "punct" ||
                 (this.current().kind === "word" &&
                     (op === "in" || (this.structuralPlan() && op === "instanceof")));
-            const precedence = operator ? this.precedence(op) : 0;
+            const precedence = operator ? operatorPrecedence(op, this.structuralPlan()) : 0;
             if (precedence === 0 || precedence < min) {
                 break;
             }
@@ -2526,11 +2481,7 @@ class Parser {
                 (left.kind === "unary" || left.kind === "await") &&
                 !this.parenthesized.has(left)
             ) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "unparenthesized unary exponentiation base",
-                    left.loc,
-                );
+                this.expressionFailure("unparenthesized unary exponentiation base", left.loc);
             }
             const right = this.expression(
                 precedence === 1 || op === "**" ? precedence : precedence + 1,
@@ -2545,8 +2496,7 @@ class Parser {
                         (op === "??" && (operand.op === "&&" || operand.op === "||")) ||
                         (op !== "??" && operand.op === "??")
                     ) {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                        this.expressionFailure(
                             "nullish and logical operators require parentheses",
                             operatorToken.loc,
                         );
@@ -2743,7 +2693,7 @@ class Parser {
                         token.loc,
                     );
                 }
-                literalName = this.literalPropertyName(token);
+                literalName = literalPropertyName(token);
                 key = { kind: "literal", loc: token.loc, value: literalName };
             }
             if (!this.at("(")) {
@@ -2969,7 +2919,7 @@ class Parser {
                             token.loc,
                         );
                     }
-                    name = this.literalPropertyName(token);
+                    name = literalPropertyName(token);
                     key = { kind: "literal", loc: token.loc, value: name };
                     legacyLiteral = token.legacyNumeric === true || token.legacyEscape === true;
                     shorthand = this.labelIdentifier(token);
@@ -3910,7 +3860,7 @@ class Parser {
                             key.loc,
                         );
                     }
-                    const name = this.literalPropertyName(key);
+                    const name = literalPropertyName(key);
                     if (this.structuralPlan() && this.at("(")) {
                         const fn = this.functionTail(first.loc, first.start, "method");
                         if (

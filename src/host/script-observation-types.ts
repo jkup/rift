@@ -80,6 +80,7 @@ export type ScriptResult =
           constructorName: "SyntaxError";
           ruleCode:
               | "declaration-statement"
+              | "expression-syntax"
               | "control-flow"
               | "formal-parameters"
               | "class-definition"

@@ -1,6 +1,6 @@
 import { parseStructuralSource } from "./parser.js";
 import {
-    collectStatementPlacementAudit,
+    collectContextualEarlyErrorAudit,
     type DeclarationPlanResult,
 } from "./script-declarations.js";
 import type { SuperContext } from "./syntax.js";
@@ -31,7 +31,7 @@ export function certifyStatementPlacement(
     );
     if (
         parsed.kind === "blocked" ||
-        !collectStatementPlacementAudit(
+        !collectContextualEarlyErrorAudit(
             original.unit,
             parsed.body,
             parsed.tokens,
@@ -39,6 +39,7 @@ export function certifyStatementPlacement(
             parsed.earlyErrorCandidates,
             original.diagnostic.loc,
             inheritedStrict,
+            "statement",
         )
     ) {
         return original;

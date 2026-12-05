@@ -47,6 +47,7 @@ export type RuntimeCapability =
     | "runtime.eval-source";
 export type SyntaxRule =
     | "declaration-statement"
+    | "expression-syntax"
     | "control-flow"
     | "formal-parameters"
     | "class-definition"

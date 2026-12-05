@@ -234,6 +234,35 @@ test("statement placement errors preserve parse phase and Annex B distinctions",
     }
 });
 
+test("expression grammar errors are certified before executing the body", async () => {
+    for (const [index, source] of [
+        "a??b||c;",
+        "-2**3;",
+        "({__proto__:1,__proto__:2});",
+        "({x=1});",
+        "function f(){'use strict';delete x}",
+    ].entries()) {
+        for (const row of await prepare(
+            "expression-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "expression-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "expression-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "a??b||c; import('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("Test262 services preserve globals, realm identity, errors and buffer detachment", async () => {
     const rows = await prepare(
         "host-services",
