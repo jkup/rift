@@ -93,7 +93,8 @@ export class Parser {
     }
     private privateName(token: Token, use: boolean): PrivateNameSyntax {
         const site = { name: token.text, start: token.start, end: token.end, loc: token.loc };
-        if (use) {
+        // A rejection-only replacement is not evidence of a real private use.
+        if (use && token.invalidIdentifier !== true) {
             this.privateScope.uses.push(site);
         }
         return { kind: "private-name", ...site };

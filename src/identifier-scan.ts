@@ -16,7 +16,7 @@ export function identifierStart(code: number): boolean {
         (code > 127 && unicodeIdentifierStart(code))
     );
 }
-function identifierContinue(code: number): boolean {
+export function identifierContinue(code: number): boolean {
     return (
         identifierStart(code) ||
         (code >= 48 && code <= 57) ||

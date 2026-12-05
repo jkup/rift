@@ -1,10 +1,10 @@
 import { invalidNumberEnd } from "./lexer-number-boundary.js";
+import { scanIdentifierToken } from "./lexer-identifier.js";
 import { scanHexEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
 import { scanRegExpLiteral } from "./regexp/regexp-literal.js";
 import { commentEnd, lineTerminator } from "./lexer-comments.js";
 import { isStringWhitespace } from "./strings.js";
-import { identifierStart, scanIdentifier } from "./identifier-scan.js";
-import { scanPrivateIdentifier } from "./private-identifier.js";
+import { identifierStart } from "./identifier-scan.js";
 import type { Rejection } from "./outcomes.js";
 import type { Diagnostic, Location } from "./syntax.js";
 export type Token = {
@@ -14,6 +14,7 @@ export type Token = {
     readonly start: number;
     readonly end: number;
     readonly escaped?: boolean;
+    readonly invalidIdentifier?: boolean;
     readonly legacyNumeric?: boolean;
     readonly legacyEscape?: boolean;
     readonly cooked?: string | null;
@@ -373,6 +374,32 @@ export function createLexer(
         }
         tokens.push({ kind: "string", text, legacyEscape, loc, start, end: i });
     }
+    function identifierToken(start: number, loc: Location, privateName: boolean): void {
+        const scanned = scanIdentifierToken(source, start, privateName, lexicalAudit);
+        if (scanned.kind === "invalid") {
+            fail(
+                { kind: "unsupported-syntax", capabilityCode: "lex.character" },
+                privateName ? "invalid private identifier" : "invalid identifier",
+                loc,
+            );
+            return;
+        }
+        while (i < scanned.end) {
+            advance();
+        }
+        if (scanned.invalid) {
+            errorCandidates.push(loc);
+        }
+        tokens.push({
+            kind: privateName ? "private-identifier" : "word",
+            text: scanned.text,
+            escaped: scanned.escaped,
+            invalidIdentifier: scanned.invalid,
+            loc,
+            start,
+            end: i,
+        });
+    }
     let eof: Token | null = null;
     function next(): Token {
         if (eof !== null) {
@@ -414,52 +441,14 @@ export function createLexer(
                 }
                 continue;
             }
-            if (script && c === "#") {
-                const scanned = scanPrivateIdentifier(source, start);
-                if (scanned.kind === "invalid") {
-                    fail(
-                        { kind: "unsupported-syntax", capabilityCode: "lex.character" },
-                        "invalid private identifier",
-                        loc,
-                    );
-                } else {
-                    while (i < scanned.end) {
-                        advance();
-                    }
-                    tokens.push({
-                        kind: "private-identifier",
-                        text: scanned.text,
-                        loc,
-                        start,
-                        end: i,
-                    });
-                }
-                continue;
-            }
             if (
                 script &&
-                (letter(c) || c === "\\" || identifierStart(source.codePointAt(i) ?? -1))
+                (c === "#" ||
+                    letter(c) ||
+                    c === "\\" ||
+                    identifierStart(source.codePointAt(i) ?? -1))
             ) {
-                const scanned = scanIdentifier(source, start);
-                if (scanned.kind === "invalid") {
-                    fail(
-                        { kind: "unsupported-syntax", capabilityCode: "lex.character" },
-                        "invalid identifier",
-                        loc,
-                    );
-                } else {
-                    while (i < scanned.end) {
-                        advance();
-                    }
-                    tokens.push({
-                        kind: "word",
-                        text: scanned.text,
-                        escaped: scanned.escaped,
-                        loc,
-                        start,
-                        end: i,
-                    });
-                }
+                identifierToken(start, loc, c === "#");
                 continue;
             }
             if (letter(c)) {

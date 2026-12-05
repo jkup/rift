@@ -331,6 +331,34 @@ test("malformed numeric and escape tokens require complete-source grammar covera
     }
 });
 
+test("malformed identifier tokens cannot execute and retain unrelated scope vetoes", async () => {
+    for (const [index, source] of [
+        "var \\u0000;",
+        "class C{# x;}",
+        "class C{#\\u200D;}",
+        "o.# x;",
+    ].entries()) {
+        for (const row of await prepare(
+            "identifier-token-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "identifier-token-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "class C{# x;} class D{m(){return this.#missing}}",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",

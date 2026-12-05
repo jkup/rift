@@ -15,7 +15,9 @@ export function certifyTokenSyntax(
     if (
         original.kind !== "blocked" ||
         original.rejection.kind !== "unsupported-syntax" ||
-        !["lex.numeric-literal", "lex.string-escape"].includes(original.rejection.capabilityCode)
+        !["lex.numeric-literal", "lex.string-escape", "lex.character"].includes(
+            original.rejection.capabilityCode,
+        )
     ) {
         return original;
     }
