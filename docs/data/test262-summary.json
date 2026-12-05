@@ -1,14 +1,14 @@
 {
-  "date": "2026-12-04",
-  "riftRevision": "f350477e7470036e4ce8aaec0a2260e939466876",
+  "date": "2026-12-05",
+  "riftRevision": "e9534d37580b3ea410c51e2952a4aebb7606b498",
   "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
-  "reportSha256": "d04eb0aa060e50f237a4f1b628d6cebced6a76d61426355b6d830e4388acdb20",
+  "reportSha256": "e993b699013c0df9b8d589bcca48e3d42bc71446d65e5803d9a5b0db026024f3",
   "selectionSha256": "17549b454fa2e7fffacadf901c309e284bf40f293e22a6f925bccaa24bfec0a2",
-  "driverSha256": "ed4ca7f0884a5181163bf3e46a6fd956062041a3ae44f048ce00635238b55745",
+  "driverSha256": "2b8f449cb7f972b5129a9a351c947a7685395aa3111d425b5c6f79fa28143396",
   "environment": {
     "platform": "win32",
     "arch": "x64",
-    "osRelease": "10.0.26200",
+    "osRelease": "10.0.26300",
     "cpu": "13th Gen Intel(R) Core(TM) i7-13700K",
     "logicalCPUs": 24,
     "node": "v26.13.0"
@@ -34,9 +34,9 @@
     }
   },
   "timing": {
-    "totalMs": 616869.5921,
-    "buildMs": 35049.45360000001,
-    "executionMs": 547612.2998
+    "totalMs": 686329.8059,
+    "buildMs": 73435.3475,
+    "executionMs": 577158.301
   },
   "discoveredFiles": 53795,
   "selectedFiles": 53795,
@@ -44,8 +44,8 @@
   "unknownVariantFiles": 0,
   "counts": {
     "skip": 9133,
-    "pass": 83484,
-    "unsupported": 7908,
+    "pass": 84214,
+    "unsupported": 7178,
     "resource-limit": 1426,
     "fail": 1401
   },
@@ -77,9 +77,9 @@
       "area": "annexB/language",
       "total": 895,
       "counts": {
-        "pass": 813,
+        "pass": 815,
         "skip": 52,
-        "unsupported": 29,
+        "unsupported": 27,
         "fail": 1
       }
     },
@@ -147,8 +147,8 @@
       "area": "built-ins/AsyncGeneratorFunction",
       "total": 46,
       "counts": {
-        "pass": 42,
-        "unsupported": 4
+        "pass": 44,
+        "unsupported": 2
       }
     },
     {
@@ -280,8 +280,7 @@
       "area": "built-ins/GeneratorFunction",
       "total": 46,
       "counts": {
-        "pass": 44,
-        "unsupported": 2
+        "pass": 46
       }
     },
     {
@@ -827,8 +826,8 @@
       "area": "language/expressions/arrow-function",
       "total": 643,
       "counts": {
-        "pass": 491,
-        "unsupported": 151,
+        "pass": 567,
+        "unsupported": 75,
         "fail": 1
       }
     },
@@ -836,16 +835,16 @@
       "area": "language/expressions/assignment",
       "total": 850,
       "counts": {
-        "pass": 737,
-        "unsupported": 113
+        "pass": 812,
+        "unsupported": 38
       }
     },
     {
       "area": "language/expressions/assignmenttargettype",
       "total": 627,
       "counts": {
-        "pass": 575,
-        "unsupported": 46,
+        "pass": 591,
+        "unsupported": 30,
         "skip": 6
       }
     },
@@ -853,8 +852,8 @@
       "area": "language/expressions/async-arrow-function",
       "total": 110,
       "counts": {
-        "unsupported": 40,
-        "pass": 69,
+        "unsupported": 32,
+        "pass": 77,
         "fail": 1
       }
     },
@@ -862,8 +861,8 @@
       "area": "language/expressions/async-function",
       "total": 161,
       "counts": {
-        "pass": 91,
-        "unsupported": 68,
+        "pass": 107,
+        "unsupported": 52,
         "fail": 2
       }
     },
@@ -871,8 +870,8 @@
       "area": "language/expressions/async-generator",
       "total": 1212,
       "counts": {
-        "unsupported": 142,
-        "pass": 1068,
+        "unsupported": 104,
+        "pass": 1106,
         "fail": 2
       }
     },
@@ -880,8 +879,8 @@
       "area": "language/expressions/await",
       "total": 44,
       "counts": {
-        "pass": 40,
-        "unsupported": 4
+        "pass": 42,
+        "unsupported": 2
       }
     },
     {
@@ -925,8 +924,8 @@
       "area": "language/expressions/class",
       "total": 8127,
       "counts": {
-        "pass": 7181,
-        "unsupported": 935,
+        "pass": 7351,
+        "unsupported": 765,
         "skip": 11
       }
     },
@@ -998,8 +997,9 @@
       "area": "language/expressions/dynamic-import",
       "total": 1900,
       "counts": {
-        "unsupported": 1862,
-        "skip": 38
+        "unsupported": 1860,
+        "skip": 38,
+        "pass": 2
       }
     },
     {
@@ -1030,8 +1030,8 @@
       "area": "language/expressions/generators",
       "total": 546,
       "counts": {
-        "pass": 475,
-        "unsupported": 70,
+        "pass": 493,
+        "unsupported": 52,
         "fail": 1
       }
     },
@@ -1112,8 +1112,7 @@
       "area": "language/expressions/logical-assignment",
       "total": 138,
       "counts": {
-        "pass": 132,
-        "unsupported": 6
+        "pass": 138
       }
     },
     {
@@ -1166,16 +1165,16 @@
       "area": "language/expressions/new.target",
       "total": 28,
       "counts": {
-        "pass": 24,
-        "unsupported": 4
+        "pass": 26,
+        "unsupported": 2
       }
     },
     {
       "area": "language/expressions/object",
       "total": 2252,
       "counts": {
-        "pass": 1968,
-        "unsupported": 279,
+        "pass": 2005,
+        "unsupported": 242,
         "skip": 1,
         "fail": 4
       }
@@ -1363,8 +1362,8 @@
       "area": "language/identifier-resolution",
       "total": 22,
       "counts": {
-        "pass": 15,
-        "unsupported": 7
+        "pass": 17,
+        "unsupported": 5
       }
     },
     {
@@ -1388,7 +1387,8 @@
       "area": "language/keywords",
       "total": 50,
       "counts": {
-        "unsupported": 50
+        "unsupported": 48,
+        "pass": 2
       }
     },
     {
@@ -1403,8 +1403,8 @@
       "area": "language/literals",
       "total": 1041,
       "counts": {
-        "unsupported": 200,
-        "pass": 833,
+        "unsupported": 194,
+        "pass": 839,
         "resource-limit": 8
       }
     },
@@ -1430,8 +1430,7 @@
       "total": 53,
       "counts": {
         "skip": 1,
-        "pass": 28,
-        "unsupported": 24
+        "pass": 52
       }
     },
     {
@@ -1460,8 +1459,8 @@
       "area": "language/statements/async-function",
       "total": 133,
       "counts": {
-        "unsupported": 42,
-        "pass": 89,
+        "unsupported": 32,
+        "pass": 99,
         "fail": 2
       }
     },
@@ -1469,8 +1468,8 @@
       "area": "language/statements/async-generator",
       "total": 590,
       "counts": {
-        "unsupported": 62,
-        "pass": 527,
+        "unsupported": 46,
+        "pass": 543,
         "fail": 1
       }
     },
@@ -1504,8 +1503,8 @@
       "area": "language/statements/class",
       "total": 8766,
       "counts": {
-        "pass": 7769,
-        "unsupported": 985,
+        "pass": 7941,
+        "unsupported": 813,
         "skip": 10,
         "fail": 2
       }
@@ -1579,16 +1578,16 @@
       "area": "language/statements/for-in",
       "total": 206,
       "counts": {
-        "pass": 139,
-        "unsupported": 67
+        "pass": 144,
+        "unsupported": 62
       }
     },
     {
       "area": "language/statements/for-of",
       "total": 1442,
       "counts": {
-        "pass": 1294,
-        "unsupported": 140,
+        "pass": 1299,
+        "unsupported": 135,
         "skip": 2,
         "fail": 2,
         "resource-limit": 4
@@ -1607,8 +1606,8 @@
       "area": "language/statements/generators",
       "total": 510,
       "counts": {
-        "pass": 447,
-        "unsupported": 62,
+        "pass": 457,
+        "unsupported": 52,
         "fail": 1
       }
     },
@@ -1626,8 +1625,8 @@
       "area": "language/statements/labeled",
       "total": 37,
       "counts": {
-        "pass": 16,
-        "unsupported": 18,
+        "pass": 18,
+        "unsupported": 16,
         "resource-limit": 1,
         "skip": 2
       }
@@ -1769,9 +1768,9 @@
       "area": "staging/sm",
       "total": 2631,
       "counts": {
-        "pass": 2234,
+        "pass": 2238,
         "resource-limit": 125,
-        "unsupported": 197,
+        "unsupported": 193,
         "skip": 57,
         "fail": 18
       }
@@ -1812,8 +1811,8 @@
       "total": 1377,
       "counts": {
         "skip": 70,
-        "pass": 1269,
-        "unsupported": 31,
+        "pass": 1271,
+        "unsupported": 29,
         "resource-limit": 6,
         "fail": 1
       }
@@ -1823,10 +1822,10 @@
       "total": 47453,
       "counts": {
         "skip": 1375,
-        "pass": 43258,
+        "pass": 43262,
         "fail": 1143,
         "resource-limit": 1228,
-        "unsupported": 449
+        "unsupported": 445
       }
     },
     {
@@ -1849,9 +1848,9 @@
       "area": "language",
       "total": 44709,
       "counts": {
-        "pass": 36439,
+        "pass": 37159,
         "fail": 215,
-        "unsupported": 7165,
+        "unsupported": 6445,
         "resource-limit": 65,
         "skip": 825
       }
@@ -1860,9 +1859,9 @@
       "area": "staging",
       "total": 2791,
       "counts": {
-        "pass": 2294,
+        "pass": 2298,
         "skip": 67,
-        "unsupported": 263,
+        "unsupported": 259,
         "fail": 42,
         "resource-limit": 125
       }
@@ -1873,6 +1872,6 @@
     "zeroDynamicCoverage": true,
     "verdict": "PASS"
   },
-  "rawReportLocalPath": "build/test262-runs/run-YDgAn1/report.json",
+  "rawReportLocalPath": "build/test262-runs/run-gUjfqU/report.json",
   "rawReportPublication": "Local report; no release asset is linked for this run. The 2026-11-22 evidence release is historical."
 }

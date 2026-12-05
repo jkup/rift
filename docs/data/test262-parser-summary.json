@@ -1,0 +1,55 @@
+{
+  "date": "2026-12-05",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "limits": {
+    "sourceUnits": 100000,
+    "parseDepth": 128,
+    "steps": 100000,
+    "calls": 64,
+    "evaluationDepth": 256,
+    "wallMs": 10000,
+    "outputBytes": 1048576
+  },
+  "policy": {
+    "features": {
+      "SharedArrayBuffer": "shared memory is not implemented",
+      "Atomics": "agent and shared-memory services are not implemented",
+      "WeakRef": "weak-reference host jobs are not implemented",
+      "FinalizationRegistry": "finalization host jobs are not implemented",
+      "IsHTMLDDA": "the host does not provide IsHTMLDDA"
+    }
+  },
+  "before": {
+    "revision": "f350477e7470036e4ce8aaec0a2260e939466876",
+    "counts": {
+      "skip": 9133,
+      "pass": 83484,
+      "unsupported": 7908,
+      "resource-limit": 1426,
+      "fail": 1401
+    },
+    "report": "build/test262-runs/run-YDgAn1/report.json",
+    "reportSha256": "d04eb0aa060e50f237a4f1b628d6cebced6a76d61426355b6d830e4388acdb20"
+  },
+  "after": {
+    "revision": "e9534d37580b3ea410c51e2952a4aebb7606b498",
+    "counts": {
+      "skip": 9133,
+      "pass": 84214,
+      "unsupported": 7178,
+      "resource-limit": 1426,
+      "fail": 1401
+    },
+    "report": "build/test262-runs/run-gUjfqU/report.json",
+    "reportSha256": "e993b699013c0df9b8d589bcca48e3d42bc71446d65e5803d9a5b0db026024f3"
+  },
+  "knownVariants": 103352,
+  "variantIdentitiesAndSourceHashesMatch": true,
+  "newPasses": 730,
+  "netPassGain": 730,
+  "percentagePointGain": 0.7063240188869108,
+  "passRegressions": [],
+  "transitions": {
+    "unsupported -> pass": 730
+  }
+}
