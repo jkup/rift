@@ -3,6 +3,7 @@ import type { SyntaxRule } from "../outcomes.js";
 // Closed Script observation boundary, independent of the legacy parser route.
 export function checkScriptSyntaxRule(ruleCode: SyntaxRule): void {
     if (
+        ruleCode !== "declaration-statement" &&
         ruleCode !== "control-flow" &&
         ruleCode !== "formal-parameters" &&
         ruleCode !== "class-definition" &&

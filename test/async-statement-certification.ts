@@ -103,6 +103,16 @@ for (const text of [
     "while(false)function* f(){}",
     "while(false)async function* f(){}",
     "while(false)class C{}",
+]) {
+    const result = parseBoundedScriptPreparation({ id: "declaration-statement", text }, nodes());
+    check(
+        result.kind === "blocked" &&
+            result.rejection.kind === "syntax-error" &&
+            result.rejection.ruleCode === "declaration-statement",
+        "certified declaration placement: " + text,
+    );
+}
+for (const text of [
     "while(false)async function f(){};import x from 'x'",
     "while(false)async function f(){};with({}){}",
     "while(false)async function f(){};var x=;",

@@ -335,13 +335,13 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 4009
+            "value": 4008
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.statementInner.callback",
             "rule": "functionLines",
-            "value": 373
+            "value": 369
         },
         {
             "filename": "src/parser.ts",
@@ -491,7 +491,7 @@
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2124
+            "value": 2110
         },
         {
             "filename": "src/script-declarations.ts",
@@ -515,7 +515,7 @@
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.project.callback",
             "rule": "functionLines",
-            "value": 250
+            "value": 242
         },
         {
             "filename": "src/script-declarations.ts",

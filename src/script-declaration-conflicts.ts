@@ -82,3 +82,22 @@ export function certifyDeclarationConflicts(
         },
     };
 }
+
+export function otherConflict(
+    kind: string,
+    first: DeclarationSite,
+    second: DeclarationSite,
+): BlockFunctionAudit {
+    const later = first.start > second.start ? first : second;
+    return {
+        kind: "blocked",
+        reason: "other-conflict",
+        rejection: null,
+        diagnostic: {
+            phase: "parse",
+            name: "SyntaxError",
+            message: kind + ": " + second.name,
+            loc: { line: later.loc.line, column: later.loc.column },
+        },
+    };
+}

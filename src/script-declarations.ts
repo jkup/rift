@@ -1,6 +1,8 @@
+export { selectFunctionDeclarations } from "./script-function-selection.js";
 import { copySite } from "./script-plan-snapshot.js";
 import {
     declarationConflict,
+    otherConflict,
     certifyDeclarationConflicts,
 } from "./script-declaration-conflicts.js";
 import { isStrictReservedIdentifier } from "./identifier-names.js";
@@ -595,6 +597,33 @@ export function collectBoundedScriptParameterRejection(
     const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, inheritedStrict);
     analysis.collect(body);
     return analysis.certifyParameterPreparation();
+}
+
+// Only Statement-placement restrictions are suspended. All other scope vetoes remain.
+export function collectStatementPlacementAudit(
+    unit: ScriptSourceUnit,
+    body: Stmt[],
+    tokens: Token[],
+    bindings: Map<number, ParsedBinding[]>,
+    candidates: readonly Location[],
+    rejected: Location,
+    inheritedStrict: boolean,
+): boolean {
+    const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, inheritedStrict);
+    analysis.collect(body);
+    if (analysis.audit(false, true).kind !== "none") {
+        return false;
+    }
+    for (const site of [
+        ...candidates,
+        ...analysis.strictConditionalFunctions,
+        ...analysis.strictLabelledFunctions,
+    ]) {
+        if (site.line === rejected.line && site.column === rejected.column) {
+            return true;
+        }
+    }
+    return false;
 }
 
 class DeclarationCollector {
@@ -1542,8 +1571,14 @@ class DeclarationCollector {
         }
         return null;
     }
-    project(ignoreStrictParameters = false, certifyStrictSyntax = false): DeclarationPlanResult {
-        if (this.strictLabelledFunctions.length !== 0) {
+    project(
+        ignoreStrictParameters = false,
+        certifyStrictSyntax = false,
+        ignoreStatementPlacement = false,
+    ): DeclarationPlanResult {
+        const labelled = this.strictLabelledFunctions[0];
+        const statement = labelled ?? this.strictConditionalFunctions[0];
+        if (!ignoreStatementPlacement && statement !== undefined) {
             return {
                 kind: "blocked",
                 goal: "Script",
@@ -1555,25 +1590,11 @@ class DeclarationCollector {
                 diagnostic: {
                     phase: "parse",
                     name: "SyntaxError",
-                    message: "labelled function declarations are forbidden in strict code",
-                    loc: this.strictLabelledFunctions[0],
-                },
-            };
-        }
-        if (this.strictConditionalFunctions.length !== 0) {
-            return {
-                kind: "blocked",
-                goal: "Script",
-                unit: this.unit,
-                rejection: {
-                    kind: "unsupported-syntax",
-                    capabilityCode: "parse.declaration-statement",
-                },
-                diagnostic: {
-                    phase: "parse",
-                    name: "SyntaxError",
-                    message: "conditional function declarations are forbidden in strict code",
-                    loc: this.strictConditionalFunctions[0],
+                    message:
+                        labelled !== undefined
+                            ? "labelled function declarations are forbidden in strict code"
+                            : "conditional function declarations are forbidden in strict code",
+                    loc: statement,
                 },
             };
         }
@@ -2019,8 +2040,8 @@ class DeclarationCollector {
             },
         };
     }
-    audit(ignoreStrictParameters = false): BlockFunctionAudit {
-        const ordinary = this.project(ignoreStrictParameters);
+    audit(ignoreStrictParameters = false, ignoreStatementPlacement = false): BlockFunctionAudit {
+        const ordinary = this.project(ignoreStrictParameters, false, ignoreStatementPlacement);
         if (ordinary.kind === "blocked") {
             return {
                 kind: "blocked",
@@ -2124,41 +2145,4 @@ class DeclarationCollector {
         }
         return { kind: "eligible", sourceUnits, consumedUnits: sourceUnits, candidates };
     }
-}
-
-function otherConflict(
-    kind: string,
-    first: DeclarationSite,
-    second: DeclarationSite,
-): BlockFunctionAudit {
-    const later = first.start > second.start ? first : second;
-    return {
-        kind: "blocked",
-        reason: "other-conflict",
-        rejection: null,
-        diagnostic: {
-            phase: "parse",
-            name: "SyntaxError",
-            message: kind + ": " + second.name,
-            loc: { line: later.loc.line, column: later.loc.column },
-        },
-    };
-}
-
-// Pure selection only. Global admission must still perform its own reverse scan
-// with observable checks; these IDs are not a precheck or execution capability.
-export function selectFunctionDeclarations(
-    scope: DeclarationScope,
-    declarations: readonly Declaration[],
-): readonly number[] {
-    const selected = new Map<string, boolean>();
-    const winners: number[] = [];
-    for (let i = scope.varDeclarations.length - 1; i >= 0; i--) {
-        const declaration = declarations[scope.varDeclarations[i]];
-        if (declaration.kind === "function" && !selected.has(declaration.site.name)) {
-            selected.set(declaration.site.name, true);
-            winners.push(declaration.id);
-        }
-    }
-    return winners.reverse();
 }

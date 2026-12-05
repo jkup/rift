@@ -1,4 +1,5 @@
 import { certifyControlFlow } from "./parser-control-audit.js";
+import { certifyStatementPlacement } from "./parser-statement-audit.js";
 import { certifyFormalParameters } from "./parser-formal-audit.js";
 import {
     parseStructuralSource,
@@ -38,8 +39,15 @@ export function parseBoundedScriptPreparation(
         superContext,
         privateNames,
     );
-    return certifyControlFlow(
+    const control = certifyControlFlow(
         formal,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    return certifyStatementPlacement(
+        control,
         inheritedStrict,
         newTargetAllowed,
         superContext,

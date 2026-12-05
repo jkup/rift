@@ -117,7 +117,8 @@ for (const text of ["a:let x;", "a:const x=1;"]) {
     const prepared = prepareBoundedScript({ id: "invalid-labelled-declaration", text }, fresh());
     check(
         prepared.kind === "blocked" &&
-            prepared.rejection.kind === "unsupported-syntax" &&
+            prepared.rejection.kind === "syntax-error" &&
+            prepared.rejection.ruleCode === "declaration-statement" &&
             prepared.diagnostic.phase === "parse",
         text,
     );

@@ -206,6 +206,34 @@ test("control-flow errors remain parse-only and preserve unsupported-source veto
     }
 });
 
+test("statement placement errors preserve parse phase and Annex B distinctions", async () => {
+    for (const [index, source] of [
+        "a:const x=1;",
+        "while(false)function f(){}",
+        "if(false)let [x]=[];",
+        "function outer(){'use strict';a:function f(){}}",
+    ].entries()) {
+        for (const row of await prepare(
+            "statement-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "declaration-statement");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "statement-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "a:const x=1; import('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("Test262 services preserve globals, realm identity, errors and buffer detachment", async () => {
     const rows = await prepare(
         "host-services",

@@ -46,6 +46,7 @@ export type RuntimeCapability =
     | "runtime.dynamic-function-source"
     | "runtime.eval-source";
 export type SyntaxRule =
+    | "declaration-statement"
     | "control-flow"
     | "formal-parameters"
     | "class-definition"

@@ -565,11 +565,7 @@ class Parser {
             labelledEnd += 2;
         }
         if (labelledEnd !== this.index && this.token(labelledEnd).text === "function") {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.declaration-statement" },
-                "labelled functions require a statement list",
-                keyword.loc,
-            );
+            this.statementFailure("labelled functions require a statement list", keyword.loc);
         }
         if (
             (context === "if-consequent" || context === "if-alternate") &&
@@ -592,10 +588,10 @@ class Parser {
         const auditLet =
             this.purpose === "bounded-lexical-statement-audit" && this.letDeclarationAhead();
         if (this.at("const")) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+            this.statementFailure(
                 "unsupported or unexpected syntax: const",
                 keyword.loc,
+                "parse.unexpected",
             );
         }
         if (
@@ -604,11 +600,7 @@ class Parser {
             (this.asyncFunctionAhead() && !auditAsync) ||
             (this.structuralPlan() && this.at("class"))
         ) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.declaration-statement" },
-                "declarations require a block",
-                keyword.loc,
-            );
+            this.statementFailure("declarations require a block", keyword.loc);
         }
         if (
             auditLet &&
@@ -669,11 +661,7 @@ class Parser {
                 (this.asyncFunctionAhead() && !auditAsync) ||
                 this.at("class")
             ) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.declaration-statement" },
-                    "labelled declarations are unsupported",
-                    this.current().loc,
-                );
+                this.statementFailure("labelled declarations are unsupported", this.current().loc);
             }
             const body = this.statement();
             this.labels.pop();
@@ -1084,6 +1072,17 @@ class Parser {
     }
     private controlFailure(message: string, loc: Location, capabilityCode: SyntaxCapability): void {
         if (this.purpose === "bounded-control-audit") {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
+    }
+    private statementFailure(
+        message: string,
+        loc: Location,
+        capabilityCode: SyntaxCapability = "parse.declaration-statement",
+    ): void {
+        if (this.purpose === "bounded-statement-audit") {
             this.earlyErrorCandidates.push(loc);
             return;
         }

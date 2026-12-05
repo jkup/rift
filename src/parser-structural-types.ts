@@ -11,6 +11,7 @@ import type { Stmt, Location, Diagnostic } from "./syntax.js";
 
 export type StructuralAudit =
     | "none"
+    | "statement"
     | "control"
     | "formal"
     | "parameter"
@@ -28,6 +29,7 @@ export type ParserPurpose =
     | "return-audit"
     | "declaration-plan"
     | "bounded-plan"
+    | "bounded-statement-audit"
     | "bounded-control-audit"
     | "bounded-formal-audit"
     | "bounded-parameter-audit"
@@ -43,6 +45,8 @@ export type ParserPurpose =
 
 export function structuralParserPurpose(audit: StructuralAudit, bounded: boolean): ParserPurpose {
     switch (audit) {
+        case "statement":
+            return "bounded-statement-audit";
         case "class":
             return "bounded-class-audit";
         case "reference":

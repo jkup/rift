@@ -16,5 +16,6 @@ export const scriptSyntaxRules = Object.freeze([
     "strict-legacy-escape",
     "class-definition",
     "formal-parameters",
+    "declaration-statement",
     "control-flow",
 ]);
