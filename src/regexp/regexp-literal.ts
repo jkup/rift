@@ -16,6 +16,27 @@ function lineTerminator(unit: string): boolean {
     return unit === "\n" || unit === "\r" || unit === "\u2028" || unit === "\u2029";
 }
 
+function unterminatedLiteral(
+    start: number,
+    boundary: number,
+    message: string,
+    audit: boolean,
+): RegExpLiteralScan {
+    if (!audit) {
+        return { kind: "syntax-error", message, offset: boundary };
+    }
+    // No closing slash was found. The first line terminator (or EOF) bounds
+    // the rejected token; subsequent source must still be audited as code.
+    return {
+        kind: "ready",
+        pattern: "",
+        flags: "",
+        start,
+        end: boundary,
+        invalidOffset: boundary,
+    };
+}
+
 export function scanRegExpLiteral(source: string, start: number, audit = false): RegExpLiteralScan {
     if (!Number.isInteger(start) || start < 0 || source.charAt(start) !== "/") {
         throw new Error("RegExp scan requires a slash offset");
@@ -48,11 +69,12 @@ export function scanRegExpLiteral(source: string, start: number, audit = false):
         if (unit === "\\") {
             position++;
             if (position === source.length || (!audit && lineTerminator(source.charAt(position)))) {
-                return {
-                    kind: "syntax-error",
-                    message: "unterminated regular expression escape",
-                    offset: position,
-                };
+                return unterminatedLiteral(
+                    start,
+                    invalidOffset ?? position,
+                    "unterminated regular expression escape",
+                    audit,
+                );
             }
             if (lineTerminator(source.charAt(position))) {
                 invalidOffset ??= position;
@@ -86,9 +108,10 @@ export function scanRegExpLiteral(source: string, start: number, audit = false):
         }
         position++;
     }
-    return {
-        kind: "syntax-error",
-        message: "unterminated regular expression literal",
-        offset: position,
-    };
+    return unterminatedLiteral(
+        start,
+        invalidOffset ?? position,
+        "unterminated regular expression literal",
+        audit,
+    );
 }

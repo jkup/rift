@@ -71,6 +71,19 @@ for (const newline of ["\n", "\r", "\r\n", "\u2028", "\u2029"]) {
             negative(context.replace("E", literal));
         }
     }
+    for (const prefix of ["/a", "/[a", "/a\\", "/[a\\"]) {
+        negative(prefix + newline + "var next=1;");
+        const unclosed = createLexer(prefix + newline + "next;", true, false, true);
+        const rejected = unclosed.rescanRegExp(unclosed.next());
+        const following = unclosed.next();
+        check(rejected.end === prefix.length, "unclosed RegExp stops at first line break");
+        check(following.text === "next" && following.loc.line === 2, "retains following source");
+    }
+}
+for (const literal of ["/", "/a", "/[a/", "/a\\", "/\\/", "/[\\]/"]) {
+    for (const prefix of ["", "var x=", "throw ", "function f(){return "]) {
+        negative(prefix + literal);
+    }
 }
 for (const source of [
     "'''",
@@ -134,14 +147,16 @@ for (const other of [
 for (const text of [
     "function f(){import('veto');/*",
     "var x=`unfinished",
-    "/a",
-    "/[a/",
-    "/a\\",
+    "/a\nimport('unclosed-literal-veto');",
+    "/[a/\nimport('unclosed-class-veto');",
+    "/a\\\nimport('unclosed-escape-veto');",
     "/a\n/v;",
     "/a\n/;import('x');",
     "import('veto'); /a\n/;",
     "/a\n/;let x;let x;",
     "/a\n/;import('uncovered-operand');",
+    "import('unclosed-prefix-veto');/a",
+    "/a\nlet x;let x;",
     "`x${import('x')}",
     "/*" + "x".repeat(100001),
 ]) {

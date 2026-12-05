@@ -58,7 +58,25 @@ for (const line of ["\n", "\r", "\u2028", "\u2029"]) {
                 recovered.end === closed.length - 1,
             "rejection audit retains closing delimiter and flags",
         );
+        const unclosed = scanRegExpLiteral(prefix + line + "next;", 0, true);
+        check(
+            unclosed.kind === "ready" &&
+                unclosed.invalidOffset === prefix.length &&
+                unclosed.end === prefix.length &&
+                unclosed.pattern === "" &&
+                unclosed.flags === "",
+            "unclosed audit token preserves following line",
+        );
     }
+}
+for (const source of ["/", "/a", "/[a/", "/a\\"]) {
+    const result = scanRegExpLiteral(source, 0, true);
+    check(
+        result.kind === "ready" &&
+            result.end === source.length &&
+            result.invalidOffset === source.length,
+        "unclosed audit token retains EOF error offset",
+    );
 }
 for (const suffix of ["é", "\u0300", "\u200c", "\u200d", "\u{10400}", "\u{1d7ce}"]) {
     ready("/a/g" + suffix + ";", "a", "g" + suffix, 4 + suffix.length);

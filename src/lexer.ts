@@ -102,12 +102,15 @@ export function createLexer(
         rejection = reason;
         error = { phase: "parse", name: "SyntaxError", message, loc };
     }
+    function advanceTo(end: number): void {
+        while (i < end) {
+            advance();
+        }
+    }
     function numberEnd(): number {
         if (invalidNumber) {
             const end = invalidNumberEnd(source, i);
-            while (i < end) {
-                advance();
-            }
+            advanceTo(end);
         }
         return i;
     }
@@ -152,9 +155,7 @@ export function createLexer(
         allowInvalid = false,
     ): string | null {
         const result = scanHexEscape(source, i, unit);
-        while (i < result.end) {
-            advance();
-        }
+        advanceTo(result.end);
         if (result.text === null && !allowInvalid) {
             fail({ kind: "unsupported-syntax", capabilityCode: "lex.string-escape" }, message, loc);
         }
@@ -289,9 +290,7 @@ export function createLexer(
     }
     function octalEscape(unit: string): string {
         const result = scanOctalEscape(source, i, unit);
-        while (i < result.end) {
-            advance();
-        }
+        advanceTo(result.end);
         return result.text;
     }
     function stringToken(start: number, loc: Location): void {
@@ -379,9 +378,7 @@ export function createLexer(
             );
             return;
         }
-        while (i < scanned.end) {
-            advance();
-        }
+        advanceTo(scanned.end);
         if (scanned.invalid) {
             errorCandidates.push(loc);
         }
@@ -424,9 +421,7 @@ export function createLexer(
             const comment = commentEnd(source, i, script, lineHasToken);
             if (comment !== i) {
                 const end = comment === -1 ? source.length : comment;
-                while (i < end) {
-                    advance();
-                }
+                advanceTo(end);
                 if (comment === -1) {
                     fail(
                         { kind: "unsupported-syntax", capabilityCode: "lex.indeterminate-comment" },
@@ -687,6 +682,9 @@ export function createLexer(
                 errorCandidates.push({ line, column });
             }
             advance();
+        }
+        if (i === result.invalidOffset) {
+            errorCandidates.push({ line, column });
         }
         const literal: Token = {
             kind: "regexp",

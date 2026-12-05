@@ -5,13 +5,15 @@ function check(ok: boolean, message: string): void {
         throw new Error(message);
     }
 }
-const cases: { source: string; rule: "regexp-literal" | "numeric-separator" }[] = [
+const cases: { source: string; rule: "regexp-literal" | "numeric-separator" | "token-syntax" }[] = [
     { source: "/(/;", rule: "regexp-literal" },
     { source: "var r=/[z-a]/;", rule: "regexp-literal" },
     { source: "var r=/a/gg;", rule: "regexp-literal" },
     { source: "1__0;", rule: "numeric-separator" },
     { source: "var n=0x_1;", rule: "numeric-separator" },
     { source: "var n=1_n;", rule: "numeric-separator" },
+    { source: "var x = ; 1__0;", rule: "token-syntax" },
+    { source: "/[/;", rule: "token-syntax" },
 ];
 for (const entry of cases) {
     for (const action of ["parse-only", "execute"] as const) {
@@ -64,7 +66,12 @@ for (const entry of cases) {
         }
     }
 }
-for (const source of ["/[/;", "var x = ; 1__0;", "1__0; @", "/a/v;"]) {
+for (const source of [
+    "/[/;\nimport('unclosed-veto');",
+    "import('initializer-veto'); 1__0;",
+    "1__0; @",
+    "/a/v;",
+]) {
     const child = observeScripts({
         nonce: "blocked",
         requestSha256: "b".repeat(64),
