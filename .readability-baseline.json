@@ -335,13 +335,13 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 4127
+            "value": 4009
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.statementInner.callback",
             "rule": "functionLines",
-            "value": 437
+            "value": 373
         },
         {
             "filename": "src/parser.ts",

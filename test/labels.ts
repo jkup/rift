@@ -102,11 +102,19 @@ for (const text of [
     "a:while(true){function f(){break a;}}",
     "a:while(true){var f=()=>{continue a;};}",
     "a:while(true){var o={m(){break a;}};}",
-    "a:let x;",
-    "a:const x=1;",
     "a:{break;}",
 ]) {
     const prepared = prepareBoundedScript({ id: "invalid-label", text }, fresh());
+    check(
+        prepared.kind === "blocked" &&
+            prepared.rejection.kind === "syntax-error" &&
+            prepared.rejection.ruleCode === "control-flow" &&
+            prepared.diagnostic.phase === "parse",
+        text,
+    );
+}
+for (const text of ["a:let x;", "a:const x=1;"]) {
+    const prepared = prepareBoundedScript({ id: "invalid-labelled-declaration", text }, fresh());
     check(
         prepared.kind === "blocked" &&
             prepared.rejection.kind === "unsupported-syntax" &&

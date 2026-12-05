@@ -1,3 +1,10 @@
+export {
+    auditBoundedScriptNumericSeparators,
+    auditBoundedScriptBlockFunctions,
+    auditBoundedScriptStrictParameters,
+    auditBoundedScriptNumericAssignments,
+    auditBoundedScriptLexicalStatements,
+} from "./parser-audits.js";
 import { parseStructuralPlan } from "./parser-plan.js";
 export { parseStructuralPlan } from "./parser-plan.js";
 import {
@@ -23,19 +30,10 @@ import type {
     ObjectPattern,
     PatternElement,
 } from "./syntax.js";
-import { collectNumericSeparatorAudit, type NumericSeparatorAudit } from "./script-declarations.js";
 import {
-    collectLexicalStatementAudit,
-    type LexicalStatementAudit,
     type LexicalStatementCandidate,
     type LexicalStatementContext,
-    collectNumericAssignmentAudit,
-    type NumericAssignmentAudit,
     type NumericAssignmentCandidate,
-    collectBlockFunctionAudit,
-    collectStrictParameterAudit,
-    type StrictParameterAudit,
-    type BlockFunctionAudit,
     type DeclarationNodes,
     type DeclarationPlanResult,
     type ParsedBinding,
@@ -153,40 +151,6 @@ export function auditScriptReturns(source: string): ReturnCoverage {
         candidates: parser.returnCandidates,
     };
 }
-export function auditBoundedScriptNumericSeparators(
-    source: string,
-    inheritedStrict = false,
-    newTargetAllowed = false,
-    superContext: SuperContext = "none",
-    privateNames: readonly string[] = [],
-): NumericSeparatorAudit {
-    const unit = { id: "", text: source };
-    const parsed = parseStructuralSource(
-        unit,
-        null,
-        true,
-        "separator",
-        newTargetAllowed,
-        superContext,
-        privateNames,
-    );
-    if (parsed.kind === "blocked") {
-        return {
-            kind: "blocked",
-            reason: "grammar-or-resource",
-            diagnostic: parsed.diagnostic,
-            rejection: parsed.rejection,
-        };
-    }
-    return collectNumericSeparatorAudit(
-        unit,
-        parsed.body,
-        parsed.tokens,
-        parsed.bindings,
-        inheritedStrict,
-    );
-}
-
 // Internal handoff: only a fresh parse can populate retained nodes.
 // The public planner supplies no retention object.
 export function parseDeclarationPlan(
@@ -202,102 +166,6 @@ export function parseBoundedScriptDeclarationPlan(
     return parseStructuralPlan(unit, nodes, true);
 }
 export { parseBoundedScriptPreparation } from "./parser-preparation.js";
-export function auditBoundedScriptBlockFunctions(source: string): BlockFunctionAudit {
-    const unit = { id: "", text: source };
-    const parsed = parseStructuralSource(unit, null, true);
-    if (parsed.kind === "blocked") {
-        return {
-            kind: "blocked",
-            reason: "grammar-or-resource",
-            diagnostic: parsed.diagnostic,
-            rejection: parsed.rejection,
-        };
-    }
-    return collectBlockFunctionAudit(unit, parsed.body, parsed.tokens, parsed.bindings);
-}
-export function auditBoundedScriptStrictParameters(source: string): StrictParameterAudit {
-    const unit = { id: "", text: source };
-    const parsed = parseStructuralSource(unit, null, true, "parameter");
-    if (parsed.kind === "blocked") {
-        return {
-            kind: "blocked",
-            reason: "grammar-or-resource",
-            diagnostic: parsed.diagnostic,
-            rejection: parsed.rejection,
-        };
-    }
-    return collectStrictParameterAudit(unit, parsed.body, parsed.tokens, parsed.bindings);
-}
-export function auditBoundedScriptNumericAssignments(
-    source: string,
-    inheritedStrict = false,
-    newTargetAllowed = false,
-    superContext: SuperContext = "none",
-    privateNames: readonly string[] = [],
-): NumericAssignmentAudit {
-    const unit = { id: "", text: source };
-    const parsed = parseStructuralSource(
-        unit,
-        null,
-        true,
-        "numeric",
-        newTargetAllowed,
-        superContext,
-        privateNames,
-    );
-    if (parsed.kind === "blocked") {
-        return {
-            kind: "blocked",
-            reason: "grammar-or-resource",
-            diagnostic: parsed.diagnostic,
-            rejection: parsed.rejection,
-        };
-    }
-    return collectNumericAssignmentAudit(
-        unit,
-        parsed.body,
-        parsed.tokens,
-        parsed.bindings,
-        parsed.numericCandidates,
-        inheritedStrict,
-    );
-}
-
-export function auditBoundedScriptLexicalStatements(
-    source: string,
-    inheritedStrict = false,
-    newTargetAllowed = false,
-    superContext: SuperContext = "none",
-    privateNames: readonly string[] = [],
-): LexicalStatementAudit {
-    const unit = { id: "", text: source };
-    const parsed = parseStructuralSource(
-        unit,
-        null,
-        true,
-        "lexical",
-        newTargetAllowed,
-        superContext,
-        privateNames,
-    );
-    if (parsed.kind === "blocked") {
-        return {
-            kind: "blocked",
-            reason: "grammar-or-resource",
-            diagnostic: parsed.diagnostic,
-            rejection: parsed.rejection,
-        };
-    }
-    return collectLexicalStatementAudit(
-        unit,
-        parsed.body,
-        parsed.tokens,
-        parsed.bindings,
-        parsed.lexicalCandidates,
-        inheritedStrict,
-    );
-}
-
 // One lexical/parser path for both public plans and non-emitting audit evidence.
 export function parseStructuralSource(
     source: ScriptSourceUnit,
@@ -780,11 +648,7 @@ class Parser {
             this.expect(":");
             for (const label of this.labels) {
                 if (label.name === name) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.loop-context" },
-                        "duplicate label: " + name,
-                        loc,
-                    );
+                    this.controlFailure("duplicate label: " + name, loc, "parse.loop-context");
                 }
             }
             let index = this.index;
@@ -830,65 +694,7 @@ class Parser {
             return { kind: "block", loc, body: this.list(true, []) };
         }
         if (this.structuralPlan() && this.eat("switch")) {
-            this.expect("(");
-            const discriminant = this.expression(0);
-            this.expect(")");
-            const brace = this.current();
-            this.expect("{");
-            const clauses: SwitchClause[] = [],
-                body: Stmt[] = [];
-            let hasDefault = false;
-            this.switches++;
-            while (this.error === null && this.current().kind !== "eof" && !this.at("}")) {
-                const keyword = this.current();
-                let test: Expr | null = null;
-                if (this.eat("case")) {
-                    test = this.expression(0);
-                } else if (this.eat("default") && !hasDefault) {
-                    hasDefault = true;
-                } else {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
-                        "expected case or unique default",
-                        keyword.loc,
-                    );
-                    break;
-                }
-                this.expect(":");
-                const statements: Stmt[] = [];
-                while (
-                    this.error === null &&
-                    this.current().kind !== "eof" &&
-                    !this.at("case") &&
-                    !this.at("default") &&
-                    !this.at("}")
-                ) {
-                    const statement = this.statement();
-                    statements.push(statement);
-                    body.push(statement);
-                }
-                clauses.push({
-                    loc: keyword.loc,
-                    start: keyword.start,
-                    end: this.token(this.index - 1).end,
-                    test,
-                    body: statements,
-                });
-            }
-            this.switches--;
-            this.expect("}");
-            return {
-                kind: "switch",
-                loc,
-                discriminant,
-                caseBlock: {
-                    loc: brace.loc,
-                    start: brace.start,
-                    end: this.token(this.index - 1).end,
-                    clauses,
-                    body,
-                },
-            };
+            return this.switchStatement(loc);
         }
         if (this.structuralPlan() && this.eat("try")) {
             const block = this.statement();
@@ -1153,23 +959,25 @@ class Parser {
             // Token locations include line terminators hidden inside comments.
             const newline = lineTerminatorBetween(this.source.text, keyword, this.current());
             if (newline && !this.at(";") && !(this.structuralPlan() && kind === "return")) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.line-terminator" },
+                this.controlFailure(
                     "newline after return/throw is unsupported",
                     loc,
+                    "parse.line-terminator",
                 );
             }
             const emptyReturn =
                 this.structuralPlan() &&
                 kind === "return" &&
                 (newline || this.at("}") || this.current().kind === "eof");
-            const value = this.at(";") || emptyReturn ? null : this.expression(0);
+            const emptyThrow =
+                kind === "throw" &&
+                this.boundedPlan() &&
+                (this.at("}") ||
+                    this.current().kind === "eof" ||
+                    (newline && this.purpose === "bounded-control-audit"));
+            const value = this.at(";") || emptyReturn || emptyThrow ? null : this.expression(0);
             if (kind === "throw" && value === null) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.throw-expression" },
-                    "throw requires an expression",
-                    loc,
-                );
+                this.controlFailure("throw requires an expression", loc, "parse.throw-expression");
             }
             this.statementTerminator();
             return { kind, loc, value };
@@ -1190,18 +998,14 @@ class Parser {
                     }
                 }
                 if (!valid) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.loop-context" },
+                    this.controlFailure(
                         "invalid " + kind + " target: " + target,
                         loc,
+                        "parse.loop-context",
                     );
                 }
             } else if (this.loops === 0 && (kind === "continue" || this.switches === 0)) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.loop-context" },
-                    kind + " outside loop",
-                    loc,
-                );
+                this.controlFailure(kind + " outside loop", loc, "parse.loop-context");
             }
             this.statementTerminator();
             return target === undefined ? { kind, loc } : { kind, loc, target };
@@ -1209,6 +1013,81 @@ class Parser {
         const expression = this.expression(0);
         this.statementTerminator();
         return { kind: "expression", loc, expression };
+    }
+    private switchStatement(loc: Location): Stmt {
+        this.expect("(");
+        const discriminant = this.expression(0);
+        this.expect(")");
+        const brace = this.current();
+        this.expect("{");
+        const clauses: SwitchClause[] = [],
+            body: Stmt[] = [];
+        let hasDefault = false;
+        this.switches++;
+        while (this.error === null && this.current().kind !== "eof" && !this.at("}")) {
+            const keyword = this.current();
+            let test: Expr | null = null;
+            if (this.eat("case")) {
+                test = this.expression(0);
+            } else if (this.eat("default")) {
+                if (hasDefault) {
+                    this.controlFailure(
+                        "expected case or unique default",
+                        keyword.loc,
+                        "parse.expected-token",
+                    );
+                }
+                hasDefault = true;
+            } else {
+                this.fail(
+                    { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
+                    "expected case or unique default",
+                    keyword.loc,
+                );
+                break;
+            }
+            this.expect(":");
+            const statements: Stmt[] = [];
+            while (
+                this.error === null &&
+                this.current().kind !== "eof" &&
+                !this.at("case") &&
+                !this.at("default") &&
+                !this.at("}")
+            ) {
+                const statement = this.statement();
+                statements.push(statement);
+                body.push(statement);
+            }
+            clauses.push({
+                loc: keyword.loc,
+                start: keyword.start,
+                end: this.token(this.index - 1).end,
+                test,
+                body: statements,
+            });
+        }
+        this.switches--;
+        this.expect("}");
+        return {
+            kind: "switch",
+            loc,
+            discriminant,
+            caseBlock: {
+                loc: brace.loc,
+                start: brace.start,
+                end: this.token(this.index - 1).end,
+                clauses,
+                body,
+            },
+        };
+    }
+    private controlFailure(message: string, loc: Location, capabilityCode: SyntaxCapability): void {
+        if (this.purpose === "bounded-control-audit") {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
     }
     private labelIdentifier(token: Token): boolean {
         return (

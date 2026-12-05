@@ -79,6 +79,7 @@ export type ScriptResult =
           phase: "parse";
           constructorName: "SyntaxError";
           ruleCode:
+              | "control-flow"
               | "formal-parameters"
               | "class-definition"
               | "strict-legacy-escape"
