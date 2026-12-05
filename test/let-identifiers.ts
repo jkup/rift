@@ -97,7 +97,7 @@ for (const [text, certified] of [
     ["let[0];", "unsupported-syntax"],
     ["let\n[0];", "unsupported-syntax"],
     ["if(true)let[0];", "unsupported-syntax"],
-    ["for(let of []){}", "unsupported-syntax"],
+    ["for(let of []){}", "syntax-error"],
     ["for(let.x of []){}", "syntax-error"],
     ["for(let[0] in {}){}", "unsupported-syntax"],
     ['"use strict";var let=1;import x from "x";', "unsupported-syntax"],
@@ -108,7 +108,12 @@ for (const [text, certified] of [
     );
     check(prepared.kind === "blocked" && prepared.rejection.kind === certified, text);
     if (prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error") {
-        const rule = text === "for(let.x of []){}" ? "control-flow" : "restricted-identifier";
+        let rule = "restricted-identifier";
+        if (text === "for(let.x of []){}") {
+            rule = "control-flow";
+        } else if (text === "for(let of []){}") {
+            rule = "grammar-syntax";
+        }
         check(prepared.rejection.ruleCode === rule, "certified rule: " + text);
     }
 }

@@ -63,6 +63,29 @@ for (const text of [
     "class C{#x;m(){super.#x}}",
     "({m(){super.#x}});",
     "class C{m(){super.'x'}}",
+    "for(;){}",
+    "for(){}",
+    "for(a;b){}",
+    "for(a b c){}",
+    "for(a;b;c;d){}",
+    "for(;;;){}",
+    "for(a;b;;c){}",
+    "for(var a=0;a<1;a++;a--){}",
+    "for(let a=0;a<1;a++;a--){}",
+    "for(const a=0;a<1;a;a){}",
+    "for(x in a;1;){}",
+    "for(var x in a;1;){}",
+    "for(x of [],[]){}",
+    "for(let x of [],[]){}",
+    "for(var x of [],[]){}",
+    "async function f(){for await(x of [],[]) {}}",
+    "for(a;b)",
+    "for(;;)",
+    "if(0)else;",
+    "if(0)",
+    "if(0);else",
+    "function f(){while(0)}",
+    "with({})",
 ]) {
     negative(text, false);
     negative(text, true);
@@ -79,6 +102,9 @@ for (const invalid of [
     "class C{x y}",
     "async function f(){let\nawait 0;}",
     "function* f(){let\nyield 0;}",
+    "for(a;b;c;d){}",
+    "for(x of [],[]){}",
+    "if(0)else;",
 ]) {
     for (const other of [
         "import('resource');",
@@ -101,6 +127,22 @@ for (const invalid of [
             );
         }
     }
+}
+// Extra header operands must remain visible to the rejection audit.
+for (const text of [
+    "for(;;a;import('veto')){}",
+    "for(x of [],import('veto')){}",
+    "for(;;a;function(){let q;let q;}){}",
+    "for(x of [],function(){let q;let q;}){}",
+]) {
+    const prepared = prepareBoundedScript(
+        { id: "loop-header-veto", text },
+        new Realm((_line: string) => {}, "script"),
+    );
+    check(
+        prepared.kind === "blocked" && prepared.rejection.kind !== "syntax-error",
+        "retained header: " + text,
+    );
 }
 for (const text of [
     "using r=null;",
@@ -141,6 +183,12 @@ for (const text of [
     "var o={x:1};o['x']===1",
     "/x/.test('x')",
     "async function f(){return await /x/}f() instanceof Promise",
+    "var n=0;for(;;){n++;break}n===1",
+    "var n=0;for(n=0;n<3;n++,n++){}n===4",
+    "var n=0;for(var x in ({a:1},{b:2})){n++}n===1&&x==='b'",
+    "var n=0;for(var x of ([1],[2])){n+=x}n===2",
+    "var n=0;if(false);else n=1;n===1",
+    "var n=0;do n++;while(false);n===1",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "grammar-valid", text },
