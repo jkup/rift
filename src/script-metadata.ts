@@ -225,6 +225,7 @@ class MetadataCollector {
             // These Script-only productions are outside this legacy parser's
             // admission boundary; their metadata is owned by the Script planner.
             case "class-declaration":
+            case "with":
             case "for":
             case "for-in":
             case "for-lexical":

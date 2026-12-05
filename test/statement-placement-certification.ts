@@ -56,6 +56,26 @@ for (const declaration of declarations) {
     }
 }
 check(count === 176, "placement matrix denominator");
+for (const context of contexts) {
+    if (context === "do D while(false);") {
+        continue;
+    }
+    for (const suffix of ["x=1;", "{x=1;}"]) {
+        const text = "var let=2,x=0;" + context.replace("D", "let\n" + suffix) + "x===1";
+        const prepared = prepareBoundedScript(
+            { id: "let-newline-statement", text },
+            new Realm((_line: string) => {}, "script"),
+        );
+        check(prepared.kind === "ready", "let newline prepares: " + text);
+        if (prepared.kind === "ready") {
+            const result = evaluateScript(createScriptSession(), prepared.record).completion;
+            check(
+                result.type === "normal" && result.value.kind === "boolean" && result.value.value,
+                "let newline value: " + text,
+            );
+        }
+    }
+}
 for (const context of contexts.slice(2, 7)) {
     negative(context.replace("D", "function f(){}"));
     negative(context.replace("D", "function f(){}"), true);
@@ -76,7 +96,7 @@ for (const text of [
 for (const text of ["a:let x;", "while(false)function f(){}", "if(0)const x=1;"]) {
     for (const unsupported of [
         "import('x');",
-        "with({}){}",
+        "using veto=null;",
         "var q=;",
         "(".repeat(300) + "0" + ")".repeat(300),
         "{function g(){} function g(){}}",
@@ -103,6 +123,7 @@ for (const text of [
     "'use strict';if(true){function f(){return 1}var n=f()}n===1",
     "var let=2;if(true)let;true",
     "var let=2;a:let;let===2",
+    "var let=2;do let\nwhile(false);let===2",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "statement-valid", text },

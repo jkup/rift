@@ -417,6 +417,7 @@ export type Stmt =
     | TryCatchStmt
     | TryFinallyStmt
     | { kind: "if"; loc: Location; test: Expr; consequent: Stmt; alternate: Stmt | null }
+    | { kind: "with"; loc: Location; object: Expr; body: Stmt }
     | { kind: "while" | "do-while"; loc: Location; test: Expr; body: Stmt }
     | { kind: "return" | "throw"; loc: Location; value: Expr | null }
     | { kind: "break" | "continue"; loc: Location; readonly target?: string };

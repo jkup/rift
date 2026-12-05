@@ -111,7 +111,7 @@ for (const invalid of ["enum;", "void \\u0074rue;", "({false});"]) {
     for (const unsupported of [
         'import x from "x";',
         'import("x");',
-        "with({}){}",
+        "using veto=null;",
         "var x=;",
         "(".repeat(300) + "0" + ")".repeat(300) + ";",
     ]) {

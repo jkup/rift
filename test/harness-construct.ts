@@ -627,6 +627,16 @@ for (const source of negatives) {
                 { kind: "boolean", value: true },
                 "new.target constructor executes",
             );
+        } else if (source === "new C();with(o){}" && !strict) {
+            check(
+                p.kind === "ready" && out.length === 0 && s.inspect().steps === 0,
+                "with after constructor prepares",
+            );
+            expect(
+                run("function C(){}var o={};" + source, r, s),
+                UNDEFINED,
+                "with after constructor executes",
+            );
         } else if (source === "new C();eval('1');") {
             check(
                 p.kind === "ready" && out.length === 0 && s.inspect().steps === 0,

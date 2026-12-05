@@ -13,6 +13,7 @@ import {
     getScriptBinding,
     putScriptBinding,
     deleteScriptBinding,
+    scriptIdentifierReceiver,
     type ScriptBindingReference,
 } from "./script-environment.js";
 import { deleteReference } from "./delete-reference.js";
@@ -98,6 +99,9 @@ export function referenceCallReceiver(result: ExpressionResult): Value {
         return UNDEFINED;
     }
     const ref = result.reference;
+    if (ref.kind === "script") {
+        return scriptIdentifierReceiver(ref.binding);
+    }
     if (ref.kind === "script-private") {
         return ref.receiver;
     }

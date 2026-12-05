@@ -223,3 +223,103 @@ export function admitLoopHead(head: ForEachStmt["head"], supported: Set<Stmt | E
         admitGeneratorExpression(head, supported);
     }
 }
+
+export function admitSuspendingStatements(body: Stmt[]): Set<Stmt | Expr> {
+    const supported = new Set<Stmt | Expr>();
+    const pending = [...body];
+    while (pending.length !== 0) {
+        const statement = pending.pop()!;
+        supported.add(statement);
+        if (statement.kind === "class-declaration") {
+            admitGeneratorExpression(statement.value, supported);
+        } else if (statement.kind === "yield") {
+            admitGeneratorExpression(statement, supported);
+        } else if (statement.kind === "block") {
+            pending.push(...statement.body);
+        } else if (statement.kind === "declaration-list") {
+            pending.push(...statement.declarations);
+        } else if (statement.kind === "labelled") {
+            pending.push(statement.body);
+        } else if (statement.kind === "switch") {
+            admitGeneratorExpression(statement.discriminant, supported);
+            for (const clause of statement.caseBlock.clauses) {
+                if (clause.test !== null) {
+                    admitGeneratorExpression(clause.test, supported);
+                }
+                pending.push(...clause.body);
+            }
+        } else if (
+            statement.kind === "while" ||
+            statement.kind === "do-while" ||
+            statement.kind === "with"
+        ) {
+            admitGeneratorExpression(
+                statement.kind === "with" ? statement.object : statement.test,
+                supported,
+            );
+            pending.push(statement.body);
+        } else if (statement.kind === "for" || statement.kind === "for-lexical") {
+            if (statement.kind === "for-lexical") {
+                pending.push(statement.initializer);
+            }
+            if (statement.kind === "for" && statement.initializer !== null) {
+                if (
+                    statement.initializer.kind === "var" ||
+                    statement.initializer.kind === "pattern-declaration" ||
+                    statement.initializer.kind === "declaration-list"
+                ) {
+                    pending.push(statement.initializer);
+                } else {
+                    admitGeneratorExpression(statement.initializer, supported);
+                }
+            }
+            if (statement.test !== null) {
+                admitGeneratorExpression(statement.test, supported);
+            }
+            if (statement.update !== null) {
+                admitGeneratorExpression(statement.update, supported);
+            }
+            pending.push(statement.body);
+        } else if (statement.kind === "for-of" || statement.kind === "for-in") {
+            admitGeneratorExpression(statement.iterable, supported);
+            admitLoopHead(statement.head, supported);
+            pending.push(statement.body);
+        } else if (statement.kind === "try-finally") {
+            pending.push(statement.body, statement.finalizer);
+        } else if (statement.kind === "try-catch") {
+            pending.push(statement.block, statement.handler);
+            if (statement.parameter !== null && "pattern" in statement.parameter) {
+                admitPattern(statement.parameter.pattern, supported);
+            }
+        } else if (statement.kind === "if") {
+            admitGeneratorExpression(statement.test, supported);
+            pending.push(statement.consequent);
+            if (statement.alternate !== null) {
+                pending.push(statement.alternate);
+            }
+        } else if (
+            (statement.kind === "return" || statement.kind === "throw") &&
+            statement.value !== null
+        ) {
+            admitGeneratorExpression(statement.value, supported);
+        } else if (statement.kind === "pattern-declaration") {
+            admitGeneratorExpression(statement.init, supported);
+            admitPattern(statement.pattern, supported);
+        } else if (
+            (statement.kind === "let" || statement.kind === "const") &&
+            statement.init !== null
+        ) {
+            admitGeneratorExpression(statement.init, supported);
+        } else if (statement.kind === "var") {
+            for (const declaration of statement.declarations) {
+                if (declaration.init !== null) {
+                    admitGeneratorExpression(declaration.init, supported);
+                }
+            }
+        } else if (statement.kind === "expression") {
+            const expression = statement.expression;
+            admitGeneratorExpression(expression, supported);
+        }
+    }
+    return supported;
+}

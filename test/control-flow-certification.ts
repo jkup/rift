@@ -70,7 +70,7 @@ for (const newline of ["\n", "\r", "\r\n", "\u2028", "\u2029", "/*\n*/"]) {
 for (const text of ["break;", "a:a:;", "throw\n1;", "switch(0){default:;default:;}"]) {
     for (const unsupported of [
         "import('x');",
-        "with({}){}",
+        "using veto=null;",
         "var x=;",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {

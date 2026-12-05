@@ -106,7 +106,7 @@ for (const text of valid) {
 }
 const blocked = [
     'return; import x from "x";',
-    "return; with({}){}",
+    "return; using veto=null;",
     "return; var x=;",
     "return; class C{#x;#x;}",
     "return; @",

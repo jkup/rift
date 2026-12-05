@@ -79,7 +79,7 @@ for (const invalid of [
 ]) {
     for (const unsupported of [
         'import x from "x";',
-        "with({}){}",
+        "using veto=null;",
         "var x=;",
         "class D {field=;}",
         "(".repeat(300) + "0" + ")".repeat(300) + ";",

@@ -112,7 +112,7 @@ execute(
         ")}catch(e){console.log(e.name)}",
     "SyntaxError",
 );
-for (const suffix of ["@", 'import x from "x";', "with({}){}"]) {
+for (const suffix of ["@", 'import x from "x";', "using veto=null;"]) {
     const prepared = prepareBoundedScript(
         { id: "escape-veto", text: '"use strict";' + one + ";" + suffix },
         new Realm((_line: string) => {}, "script"),

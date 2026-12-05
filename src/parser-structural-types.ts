@@ -109,6 +109,7 @@ export type StructuralSource =
           earlyErrorCandidates: readonly Location[];
           callTargetCandidates: readonly Location[];
           forInInitializerCandidates: readonly Location[];
+          withCandidates: readonly Location[];
       }
     | {
           kind: "blocked";

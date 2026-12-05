@@ -70,11 +70,9 @@ export function parseStructuralSource(
             diagnostic: parsed.error,
         };
     }
-    if (
-        parser.current().kind !== "eof" ||
-        parser.current().start !== source.text.length ||
-        parser.current().end !== source.text.length
-    ) {
+    const last = parser.current(),
+        end = source.text.length;
+    if (last.kind !== "eof" || last.start !== end || last.end !== end) {
         throw new Error("declaration plan did not reach EOF");
     }
     if (parser.regexpError !== null) {
@@ -114,6 +112,7 @@ export function parseStructuralSource(
         earlyErrorCandidates: [...lexical.errorCandidates, ...parser.earlyErrorCandidates],
         callTargetCandidates: parser.callTargetCandidates,
         forInInitializerCandidates: parser.forInInitializerCandidates,
+        withCandidates: parser.withCandidates,
     };
 }
 

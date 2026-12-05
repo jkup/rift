@@ -527,6 +527,7 @@ const entries = [
     ["test/script-lexical-statement-audit.ts", "script-lexical-statement-audit"],
     ["test/script-lexical-statement-dispatch.ts", "script-lexical-statement-dispatch"],
     ["test/with-environment.ts", "with-environment"],
+    ["test/with-statements.ts", "with-statements"],
 ];
 validateNativeEntries(entries);
 const started = Date.now();

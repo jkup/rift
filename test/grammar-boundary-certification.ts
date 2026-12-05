@@ -68,7 +68,7 @@ for (const invalid of ["x y;", "({a b});", "class C{x y}"]) {
         "using r=null;",
         "async function f(){await using r=null;}",
         "import('x');",
-        "with({}){}",
+        "using veto=null;",
         "var q=;",
         "({a:1 [key]:2});",
         "let q;let q;",

@@ -622,7 +622,12 @@ check(
 s1.createMutableBinding("captured", loc);
 s1.initializeBinding("captured", input, b.context, loc);
 const capture = callable(g1).environment;
-check(capture.kind !== "global" && value(b.context, capture, "captured") === input, "live capture");
+check(
+    capture.kind !== "global" &&
+        capture.kind !== "object" &&
+        value(b.context, capture, "captured") === input,
+    "live capture",
+);
 const cross = activation(R, factory(R, 1, s1, b), b, second);
 check(
     cross.outer === s1 &&

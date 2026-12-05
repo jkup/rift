@@ -1,6 +1,7 @@
 // Literal results shared by the Node and native guest driver lanes.
 export const guestDriverExpectations = {
     "with-environment": { stdout: "With environment passed\n" },
+    "with-statements": { stdout: "With statements passed\n" },
     "string-methods": { stdout: "string methods passed\n" },
     "boolean-constructor": { stdout: "Boolean constructor passed\n" },
     "array-constructor": { stdout: "Array constructor passed\n" },

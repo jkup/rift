@@ -27,7 +27,7 @@ import { isStrictReservedIdentifier } from "./identifier-names.js";
 import { PrivateSyntaxScope, type PrivateSyntaxIssue } from "./private-syntax.js";
 import type { PrivateNameSyntax } from "./syntax.js";
 import type { TemplateObjectExpr } from "./syntax.js";
-import { admitGeneratorExpression, admitPattern, admitLoopHead } from "./parser-suspension.js";
+import { admitSuspendingStatements } from "./parser-suspension.js";
 import type { GeneratorYieldStmt, AwaitExpr } from "./syntax.js";
 import { validateRegExpLiteral } from "./regexp/regexp-literal-validation.js";
 import type { SuperContext } from "./syntax.js";
@@ -133,6 +133,7 @@ export class Parser {
     readonly earlyErrorCandidates: Location[] = [];
     readonly callTargetCandidates: Location[] = [];
     readonly forInInitializerCandidates: Location[] = [];
+    readonly withCandidates: Location[] = [];
     regexpError: Diagnostic | null = null;
     constructor(
         public tokens: Token[],
@@ -396,6 +397,10 @@ export class Parser {
     }
     branch(context: LexicalStatementContext): Stmt {
         const keyword = this.current();
+        const letExpression = this.letExpressionStatement();
+        if (letExpression !== null) {
+            return letExpression;
+        }
         let labelledEnd = this.index;
         while (this.labelAhead(labelledEnd)) {
             labelledEnd += 2;
@@ -468,6 +473,21 @@ export class Parser {
         }
         return result;
     }
+    private letExpressionStatement(): Stmt | null {
+        if (!this.boundedPlan() || !this.at("let")) {
+            return null;
+        }
+        const keyword = this.current(),
+            next = this.token(this.index + 1);
+        // A Statement slot admits `let` as an expression across a newline.
+        // Only `let [` is excluded by ExpressionStatement's lookahead rule.
+        if (next.text === "[" || !lineTerminatorBetween(this.source.text, keyword, next)) {
+            return null;
+        }
+        const expression = this.expression(0);
+        this.statementTerminator();
+        return { kind: "expression", loc: keyword.loc, expression };
+    }
     private labelledStatement(loc: Location): Stmt {
         const name = this.labelName();
         this.expect(":");
@@ -486,6 +506,11 @@ export class Parser {
             token.escaped !== true &&
             (token.text === "for" || token.text === "while" || token.text === "do");
         this.labels.push({ name, iteration });
+        const letExpression = this.letExpressionStatement();
+        if (letExpression !== null) {
+            this.labels.pop();
+            return { kind: "labelled", loc, name, body: letExpression };
+        }
         const auditAsync = this.auditAsyncDeclarationStatement();
         if (
             this.letDeclarationAhead() ||
@@ -531,47 +556,15 @@ export class Parser {
         if (this.structuralPlan() && this.eat("switch")) {
             return this.switchStatement(loc);
         }
+        if (this.boundedPlan() && this.eat("with")) {
+            this.withCandidates.push(loc);
+            this.expect("(");
+            const object = this.expression(0);
+            this.expect(")");
+            return { kind: "with", loc, object, body: this.branch("with-body") };
+        }
         if (this.structuralPlan() && this.eat("try")) {
-            const block = this.statement();
-            if (this.at("finally") && block.kind === "block") {
-                return this.finishTry(loc, block);
-            }
-            const catchToken = this.current();
-            this.expect("catch");
-            let parameter: DeclarationSite | CatchBindingPattern | null = null;
-            if (this.eat("(")) {
-                if (this.at("[") || this.at("{")) {
-                    const bindings: ParsedBinding[] = [];
-                    const pattern = this.at("[")
-                        ? this.arrayBindingPattern(bindings)
-                        : this.objectBindingPattern(bindings);
-                    parameter = { pattern, bindings: bindings.map((binding) => binding.site) };
-                } else {
-                    const token = this.current();
-                    const name = this.name();
-                    parameter = { name, start: token.start, end: token.end, loc: token.loc };
-                }
-                this.expect(")");
-            }
-            const handler = this.statement();
-            if (block.kind !== "block" || handler.kind !== "block") {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
-                    "try/catch requires blocks",
-                    loc,
-                );
-                return { kind: "empty", loc };
-            }
-            return this.finishTry(loc, {
-                kind: "try-catch",
-                loc,
-                block,
-                handler,
-                parameter,
-                catchLoc: catchToken.loc,
-                catchStart: catchToken.start,
-                catchEnd: this.token(this.index - 1).end,
-            });
+            return this.tryStatement(loc);
         }
         if (
             this.structuralPlan() &&
@@ -811,6 +804,48 @@ export class Parser {
         const expression = this.expression(0);
         this.statementTerminator();
         return { kind: "expression", loc, expression };
+    }
+    private tryStatement(loc: Location): Stmt {
+        const block = this.statement();
+        if (this.at("finally") && block.kind === "block") {
+            return this.finishTry(loc, block);
+        }
+        const catchToken = this.current();
+        this.expect("catch");
+        let parameter: DeclarationSite | CatchBindingPattern | null = null;
+        if (this.eat("(")) {
+            if (this.at("[") || this.at("{")) {
+                const bindings: ParsedBinding[] = [];
+                const pattern = this.at("[")
+                    ? this.arrayBindingPattern(bindings)
+                    : this.objectBindingPattern(bindings);
+                parameter = { pattern, bindings: bindings.map((binding) => binding.site) };
+            } else {
+                const token = this.current();
+                const name = this.name();
+                parameter = { name, start: token.start, end: token.end, loc: token.loc };
+            }
+            this.expect(")");
+        }
+        const handler = this.statement();
+        if (block.kind !== "block" || handler.kind !== "block") {
+            this.fail(
+                { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
+                "try/catch requires blocks",
+                loc,
+            );
+            return { kind: "empty", loc };
+        }
+        return this.finishTry(loc, {
+            kind: "try-catch",
+            loc,
+            block,
+            handler,
+            parameter,
+            catchLoc: catchToken.loc,
+            catchStart: catchToken.start,
+            catchEnd: this.token(this.index - 1).end,
+        });
     }
     private switchStatement(loc: Location): Stmt {
         this.expect("(");
@@ -1329,95 +1364,7 @@ export class Parser {
     }
     private admitSuspendingBody(body: Stmt[]): void {
         if (this.generatorYields.length !== 0 || this.awaits.length !== 0) {
-            const supported = new Set<Stmt | Expr>();
-            const pending = [...body];
-            while (pending.length !== 0) {
-                const statement = pending.pop()!;
-                supported.add(statement);
-                if (statement.kind === "class-declaration") {
-                    admitGeneratorExpression(statement.value, supported);
-                } else if (statement.kind === "yield") {
-                    admitGeneratorExpression(statement, supported);
-                } else if (statement.kind === "block") {
-                    pending.push(...statement.body);
-                } else if (statement.kind === "declaration-list") {
-                    pending.push(...statement.declarations);
-                } else if (statement.kind === "labelled") {
-                    pending.push(statement.body);
-                } else if (statement.kind === "switch") {
-                    admitGeneratorExpression(statement.discriminant, supported);
-                    for (const clause of statement.caseBlock.clauses) {
-                        if (clause.test !== null) {
-                            admitGeneratorExpression(clause.test, supported);
-                        }
-                        pending.push(...clause.body);
-                    }
-                } else if (statement.kind === "while" || statement.kind === "do-while") {
-                    admitGeneratorExpression(statement.test, supported);
-                    pending.push(statement.body);
-                } else if (statement.kind === "for" || statement.kind === "for-lexical") {
-                    if (statement.kind === "for-lexical") {
-                        pending.push(statement.initializer);
-                    }
-                    if (statement.kind === "for" && statement.initializer !== null) {
-                        if (
-                            statement.initializer.kind === "var" ||
-                            statement.initializer.kind === "pattern-declaration" ||
-                            statement.initializer.kind === "declaration-list"
-                        ) {
-                            pending.push(statement.initializer);
-                        } else {
-                            admitGeneratorExpression(statement.initializer, supported);
-                        }
-                    }
-                    if (statement.test !== null) {
-                        admitGeneratorExpression(statement.test, supported);
-                    }
-                    if (statement.update !== null) {
-                        admitGeneratorExpression(statement.update, supported);
-                    }
-                    pending.push(statement.body);
-                } else if (statement.kind === "for-of" || statement.kind === "for-in") {
-                    admitGeneratorExpression(statement.iterable, supported);
-                    admitLoopHead(statement.head, supported);
-                    pending.push(statement.body);
-                } else if (statement.kind === "try-finally") {
-                    pending.push(statement.body, statement.finalizer);
-                } else if (statement.kind === "try-catch") {
-                    pending.push(statement.block, statement.handler);
-                    if (statement.parameter !== null && "pattern" in statement.parameter) {
-                        admitPattern(statement.parameter.pattern, supported);
-                    }
-                } else if (statement.kind === "if") {
-                    admitGeneratorExpression(statement.test, supported);
-                    pending.push(statement.consequent);
-                    if (statement.alternate !== null) {
-                        pending.push(statement.alternate);
-                    }
-                } else if (
-                    (statement.kind === "return" || statement.kind === "throw") &&
-                    statement.value !== null
-                ) {
-                    admitGeneratorExpression(statement.value, supported);
-                } else if (statement.kind === "pattern-declaration") {
-                    admitGeneratorExpression(statement.init, supported);
-                    admitPattern(statement.pattern, supported);
-                } else if (
-                    (statement.kind === "let" || statement.kind === "const") &&
-                    statement.init !== null
-                ) {
-                    admitGeneratorExpression(statement.init, supported);
-                } else if (statement.kind === "var") {
-                    for (const declaration of statement.declarations) {
-                        if (declaration.init !== null) {
-                            admitGeneratorExpression(declaration.init, supported);
-                        }
-                    }
-                } else if (statement.kind === "expression") {
-                    const expression = statement.expression;
-                    admitGeneratorExpression(expression, supported);
-                }
-            }
+            const supported = admitSuspendingStatements(body);
             for (const expression of this.awaits) {
                 if (!supported.has(expression)) {
                     this.fail(
@@ -3268,94 +3215,31 @@ export class Parser {
             const properties: ObjectProperty[] = [];
             if (!this.at("}")) {
                 do {
-                    const first = this.take();
-                    let key = first;
-                    let kind: "data" | "get" | "set" = "data";
-                    if (
-                        this.structuralPlan() &&
-                        first.kind === "word" &&
-                        first.escaped !== true &&
-                        (first.text === "get" || first.text === "set") &&
-                        !this.at(":") &&
-                        !this.at("(")
-                    ) {
-                        kind = first.text;
-                        key = this.take();
-                    }
-                    if (
-                        key.kind !== "word" &&
-                        key.kind !== "string" &&
-                        key.kind !== "number" &&
-                        key.kind !== "bigint"
-                    ) {
+                    const key = this.take();
+                    if (!["word", "string", "number", "bigint"].includes(key.kind)) {
                         this.fail(
                             { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
                             "expected literal property name",
                             key.loc,
                         );
                     }
-                    const name = literalPropertyName(key);
-                    if (this.structuralPlan() && this.at("(")) {
-                        const fn = this.functionTail(first.loc, first.start, "method");
-                        if (
-                            (kind === "get" && fn.parameters.length !== 0) ||
-                            (kind === "set" &&
-                                (fn.parameters.length !== 1 || fn.source.rest === true))
-                        ) {
-                            this.formalFailure(
-                                "invalid accessor parameter list",
-                                first.loc,
-                                "parse.object-key",
-                            );
-                        }
-                        if (new Set(fn.params).size !== fn.params.length) {
-                            this.formalFailure("duplicate method parameter", first.loc);
-                        }
-                        properties.push({
-                            kind,
-                            key: name,
-                            value: {
-                                kind: "function",
-                                loc: first.loc,
-                                params: fn.params,
-                                parameters: fn.parameters,
-                                body: fn.body,
-                                source: {
-                                    source: fn.source.source,
-                                    start: fn.source.start,
-                                    end: fn.source.end,
-                                    method: true,
-                                    rest: fn.source.rest,
-                                    bodyLoc: fn.source.bodyLoc,
-                                },
+                    if (key.text === "__proto__") {
+                        this.fail(
+                            {
+                                kind: "unsupported-syntax",
+                                capabilityCode: "parse.prototype-literal",
                             },
-                        });
-                    } else {
-                        if (kind !== "data") {
-                            this.fail(
-                                { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
-                                "expected accessor parameter list",
-                                first.loc,
-                            );
-                        }
-                        if (key.text === "__proto__") {
-                            this.fail(
-                                {
-                                    kind: "unsupported-syntax",
-                                    capabilityCode: "parse.prototype-literal",
-                                },
-                                "prototype literal syntax is unsupported",
-                                key.loc,
-                            );
-                        }
-                        this.expect(":");
-                        properties.push({ kind: "data", key: name, value: this.expression(1) });
+                            "prototype literal syntax is unsupported",
+                            key.loc,
+                        );
                     }
-                } while (
-                    this.error === null &&
-                    this.eat(",") &&
-                    !(this.structuralPlan() && this.at("}"))
-                );
+                    this.expect(":");
+                    properties.push({
+                        kind: "data",
+                        key: literalPropertyName(key),
+                        value: this.expression(1),
+                    });
+                } while (this.error === null && this.eat(","));
             }
             this.expect("}");
             return { kind: "object", loc, properties };

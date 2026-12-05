@@ -1,4 +1,5 @@
 import { GlobalEnvironment } from "./global-environment.js";
+import { WithEnvironmentRecord } from "./with-environment.js";
 import {
     UNDEFINED,
     languageFailure,
@@ -17,7 +18,43 @@ export type ScriptEnvironment =
     | ScriptDeclarativeEnvironment
     | ScriptFunctionEnvironment
     | ScriptClassInitializationEnvironment
+    | ScriptObjectEnvironment
     | { readonly kind: "global"; readonly record: GlobalEnvironment };
+
+export class ScriptObjectEnvironment {
+    readonly kind = "object";
+    readonly record: WithEnvironmentRecord;
+    constructor(
+        readonly outer: ScriptEnvironment,
+        object: GuestObject,
+    ) {
+        this.record = new WithEnvironmentRecord(object);
+    }
+}
+
+export type ScriptDeclarationEnvironment = Exclude<ScriptEnvironment, ScriptObjectEnvironment>;
+
+export function declarationEnvironment(
+    environment: ScriptEnvironment,
+): ScriptDeclarationEnvironment {
+    if (environment.kind === "object") {
+        throw new Error("declarations cannot belong to a with environment");
+    }
+    return environment;
+}
+
+export function initializeScriptBinding(
+    environment: ScriptEnvironment,
+    name: string,
+    value: Value,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const target = declarationEnvironment(environment);
+    return target.kind === "global"
+        ? target.record.initializeBinding(name, value, context, loc)
+        : target.initializeBinding(name, value, context, loc);
+}
 
 // Strict immutable bindings throw on all writes; named-function bindings only
 // throw for strict references.
@@ -193,10 +230,17 @@ export function resolveScriptBinding(
 ): ScriptReferenceCompletion {
     let current: ScriptEnvironment | null = environment;
     while (current !== null) {
-        const present =
-            current.kind === "global"
-                ? current.record.hasBinding(name, loc, context)
-                : current.hasBinding(name, loc);
+        let present: InternalBooleanCompletion;
+        if (current.kind === "global") {
+            present = current.record.hasBinding(name, loc, context);
+        } else if (current.kind === "object") {
+            if (context === undefined) {
+                throw new Error("object environment requires an operation context");
+            }
+            present = current.record.hasBinding(name, loc, context);
+        } else {
+            present = current.hasBinding(name, loc);
+        }
         if (present.type === "throw") {
             return present;
         }
@@ -221,6 +265,15 @@ export function getScriptBinding(
             "ReferenceError",
             reference.name + " is not defined",
             reference.loc,
+        );
+    }
+    // ScriptC needs each differently typed record narrowed separately.
+    if (base.kind === "object") {
+        return base.record.getBindingValue(
+            reference.name,
+            context,
+            reference.loc,
+            reference.strict,
         );
     }
     return base.kind === "global"
@@ -248,6 +301,15 @@ export function putScriptBinding(
                   reference.loc,
               );
     }
+    if (base.kind === "object") {
+        return base.record.setMutableBinding(
+            reference.name,
+            value,
+            context,
+            reference.loc,
+            reference.strict,
+        );
+    }
     return base.kind === "global"
         ? base.record.setMutableBinding(
               reference.name,
@@ -258,8 +320,10 @@ export function putScriptBinding(
           )
         : base.setMutableBinding(reference.name, value, context, reference.loc, reference.strict);
 }
-export function scriptIdentifierReceiver(_reference: ScriptBindingReference): Value {
-    return UNDEFINED;
+export function scriptIdentifierReceiver(reference: ScriptBindingReference): Value {
+    return reference.base?.kind === "object"
+        ? { kind: "object", object: reference.base.record.bindingObject }
+        : UNDEFINED;
 }
 
 export function deleteScriptBinding(
@@ -273,10 +337,14 @@ export function deleteScriptBinding(
     if (base === null) {
         return normal({ kind: "boolean", value: true });
     }
-    const result =
-        base.kind === "global"
-            ? base.record.deleteBinding(reference.name, context, reference.loc)
-            : base.deleteBinding(reference.name);
+    let result: InternalBooleanCompletion;
+    if (base.kind === "object") {
+        result = base.record.deleteBinding(reference.name, context, reference.loc);
+    } else if (base.kind === "global") {
+        result = base.record.deleteBinding(reference.name, context, reference.loc);
+    } else {
+        result = base.deleteBinding(reference.name);
+    }
     if (result.type === "throw") {
         return result;
     }

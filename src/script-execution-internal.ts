@@ -1,3 +1,4 @@
+import { ActivationKey, FunctionActivation } from "./script-function-activation.js";
 import { dynamicFunctionName, type DynamicFunctionKind } from "./dynamic-function-kind.js";
 import { copyDeclarationPlan } from "./script-plan-snapshot.js";
 import type { PreparedFunctionBody, FunctionPreparation } from "./script-internal-types.js";
@@ -164,6 +165,10 @@ import {
     ScriptDeclarativeEnvironment,
     ScriptFunctionEnvironment,
     ScriptClassInitializationEnvironment,
+    ScriptObjectEnvironment,
+    declarationEnvironment,
+    initializeScriptBinding,
+    type ScriptDeclarationEnvironment,
     type ScriptEnvironment,
     resolveScriptBinding,
     putScriptBinding,
@@ -189,12 +194,12 @@ import { toPrimitive } from "./primitive-conversion.js";
 import { toString, toPropertyKey } from "./conversion.js";
 import {
     updateScriptEmpty,
+    guestThrow,
     scriptExpressionCompletion,
     type ScriptStatementCompletion,
     type ScriptStatementPayload,
 } from "./script-completion.js";
 
-class ActivationKey {}
 export type { EvalCallable };
 class EvalCallable {
     readonly kind = "eval";
@@ -340,98 +345,6 @@ class ScriptGuestCallable {
     }
     inspectFormals(): string[] {
         return this.#state.formals.slice();
-    }
-}
-// The record owns only a key. Each transient activation owns its phase and key;
-// no registry on the record keeps completed or abandoned activations alive.
-class FunctionActivation extends ScriptFunctionEnvironment {
-    #ownerKey: ActivationKey;
-    #scopeId: number;
-    #thisInitialized: boolean;
-    #boundThis: Value;
-    #bodyEnvironment: ScriptEnvironment | null = null;
-    #variableEnvironment: ScriptEnvironment | null = null;
-    #phase: "fresh" | "started" | "complete" = "fresh";
-    constructor(
-        key: ActivationKey,
-        scopeId: number,
-        outer: ScriptEnvironment,
-        callable: ScriptGuestCallable,
-        receiver: Value,
-        newTarget: Value,
-        readonly callee: GuestObject | null,
-    ) {
-        super(outer, receiver, callable, newTarget);
-        this.#thisInitialized = !callable.isDerivedClassConstructor;
-        this.#boundThis = receiver;
-        this.#ownerKey = key;
-        this.#scopeId = scopeId;
-    }
-    inspectThis(): Value {
-        return this.#boundThis;
-    }
-    getThisBinding(realm: Realm, loc: Location): ValueCompletion {
-        return this.#thisInitialized
-            ? normal(this.#boundThis)
-            : languageFailure(realm, "ReferenceError", "this has not been initialized", loc);
-    }
-    bindThis(value: Value, realm: Realm, loc: Location): ValueCompletion {
-        if (!this.callable.isDerivedClassConstructor || value.kind !== "object") {
-            throw new Error("invalid derived this binding");
-        }
-        if (this.#thisInitialized) {
-            return languageFailure(
-                realm,
-                "ReferenceError",
-                "this has already been initialized",
-                loc,
-            );
-        }
-        this.#boundThis = value;
-        this.#thisInitialized = true;
-        return normal(value);
-    }
-    checkFresh(key: ActivationKey, scopeId: number): void {
-        if (key !== this.#ownerKey || scopeId !== this.#scopeId || this.#phase !== "fresh") {
-            throw new Error("invalid fresh Script activation");
-        }
-    }
-    begin(key: ActivationKey, scopeId: number): void {
-        this.checkFresh(key, scopeId);
-        this.#phase = "started";
-    }
-    complete(
-        key: ActivationKey,
-        scopeId: number,
-        bodyEnvironment: ScriptEnvironment,
-        variableEnvironment: ScriptEnvironment,
-    ): void {
-        if (key !== this.#ownerKey || scopeId !== this.#scopeId || this.#phase !== "started") {
-            throw new Error("invalid started Script activation");
-        }
-        this.#bodyEnvironment = bodyEnvironment;
-        this.#variableEnvironment = variableEnvironment;
-        this.#phase = "complete";
-    }
-    bodyEnvironment(key: ActivationKey): ScriptEnvironment {
-        if (
-            key !== this.#ownerKey ||
-            this.#phase !== "complete" ||
-            this.#bodyEnvironment === null
-        ) {
-            throw new Error("incomplete Script function activation");
-        }
-        return this.#bodyEnvironment;
-    }
-    variableEnvironment(key: ActivationKey): ScriptEnvironment {
-        if (
-            key !== this.#ownerKey ||
-            this.#phase !== "complete" ||
-            this.#variableEnvironment === null
-        ) {
-            throw new Error("incomplete Script function activation");
-        }
-        return this.#variableEnvironment;
     }
 }
 export type ScriptFunctionEnvironmentCompletion =
@@ -829,12 +742,15 @@ class ExecutableScript {
                 }
                 return;
             }
+            // Keep this check before tag narrowing for ScriptC's instanceof lowering.
+            const objectEnvironment = current instanceof ScriptObjectEnvironment;
             if (
                 (current.kind !== "declarative" ||
                     !(current instanceof ScriptDeclarativeEnvironment)) &&
                 (current.kind !== "function" || !(current instanceof ScriptFunctionEnvironment)) &&
                 (current.kind !== "class-initializer" ||
-                    !(current instanceof ScriptClassInitializationEnvironment))
+                    !(current instanceof ScriptClassInitializationEnvironment)) &&
+                (current.kind !== "object" || !objectEnvironment)
             ) {
                 throw new Error("invalid Script environment tag");
             }
@@ -2025,7 +1941,7 @@ class ExecutableScript {
     static instantiateEval(
         record: ExecutableScript,
         lexical: ScriptDeclarativeEnvironment,
-        variable: ScriptEnvironment,
+        variable: ScriptDeclarationEnvironment,
         privateEnvironment: PrivateEnvironment | null,
         context: OperationContext,
         enabledLegacyFunctions: Set<number>,
@@ -2250,7 +2166,10 @@ class ExecutableScript {
             if (current.kind === "global") {
                 throw new Error("eval variable environment is not an ancestor");
             }
-            if (!skipCatch || !(current instanceof CatchActivation) || !current.simpleParameter) {
+            if (
+                current.kind !== "object" &&
+                (!skipCatch || !(current instanceof CatchActivation) || !current.simpleParameter)
+            ) {
                 const present = current.hasBinding(site.name, site.loc);
                 if (present.type === "throw" || present.value) {
                     return present;
@@ -2261,7 +2180,7 @@ class ExecutableScript {
         return { type: "normal", value: false };
     }
     #createEvalVar(
-        variable: ScriptEnvironment,
+        variable: ScriptDeclarationEnvironment,
         site: DeclarationSite,
         context: OperationContext,
     ): ValueCompletion {
@@ -3250,6 +3169,8 @@ class ExecutionEngine {
     }
     statementInner(stmt: Stmt, env: Environment, receiver: Value): Completion {
         switch (stmt.kind) {
+            case "with":
+                throw new Error("Script with AST requires Script execution");
             case "class-declaration":
                 throw new Error("Script class AST requires Script execution");
             case "for":
@@ -3338,17 +3259,7 @@ class ExecutionEngine {
                 if (stmt.kind === "return") {
                     return { type: "return", value: result.value };
                 }
-                return {
-                    type: "throw",
-                    origin: { kind: "guest" },
-                    value: result.value,
-                    diagnostic: {
-                        phase: "runtime",
-                        name: "Uncaught",
-                        message: "guest throw",
-                        loc: stmt.loc,
-                    },
-                };
+                return guestThrow(result.value, stmt.loc);
             }
             case "break":
             case "continue":
@@ -4798,19 +4709,13 @@ class ExecutionEngine {
             return this.#objectPattern(pattern, value, environment);
         }
         if (pattern.kind === "binding" && environment !== null) {
-            return environment.kind === "global"
-                ? environment.record.initializeBinding(
-                      pattern.site.name,
-                      value,
-                      this.context,
-                      pattern.loc,
-                  )
-                : environment.initializeBinding(
-                      pattern.site.name,
-                      value,
-                      this.context,
-                      pattern.loc,
-                  );
+            return initializeScriptBinding(
+                environment,
+                pattern.site.name,
+                value,
+                this.context,
+                pattern.loc,
+            );
         }
         if (reference === null) {
             throw new Error("missing pattern reference");
@@ -5636,6 +5541,38 @@ class ExecutionEngine {
             }
         }
     }
+    #withBody(
+        body: Stmt,
+        value: Value,
+        loc: Location,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        const object = toObject(value, this.context, loc);
+        if (object.type === "throw") {
+            const abrupt: ThrowCompletion = object;
+            return abrupt;
+        }
+        const saved = this.#active();
+        this.#frame = {
+            ...saved,
+            lexical: new ScriptObjectEnvironment(saved.lexical, object.value),
+        };
+        try {
+            if (sequences !== null) {
+                sequences.push({
+                    kind: "sequence",
+                    frame: this.#active(),
+                    body: [body],
+                    nextStatement: 0,
+                    depth: sequences[sequences.length - 1].depth + 1,
+                });
+                return { type: "normal", payload: { kind: "empty" } };
+            }
+            return updateScriptEmpty(this.#statement(body), { kind: "value", value: UNDEFINED });
+        } finally {
+            this.#frame = saved;
+        }
+    }
     #switchBody(
         stmt: SwitchStmt,
         discriminant: Value,
@@ -5723,8 +5660,8 @@ class ExecutionEngine {
             return normal();
         }
         const lexical = frame.lexical,
-            variable = frame.variable;
-        if (lexical.kind === "global") {
+            variable = declarationEnvironment(frame.variable);
+        if (lexical.kind === "global" || lexical.kind === "object") {
             throw new Error("legacy function missing block environment");
         }
         const name = declaration.site.name;
@@ -5978,41 +5915,64 @@ class ExecutionEngine {
         }
         return this.#forEachBody(stmt, iterable.value, saved, scopeId, lexical, labels, sequences);
     }
+    #classDeclaration(
+        stmt: Extract<Stmt, { kind: "class-declaration" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (stmt.value.name === null) {
+            throw new Error("class declaration name missing");
+        }
+        if (sequences !== null && isSuspendingGeneratorExpression(stmt.value)) {
+            return this.#suspendingExpression(stmt.value, {
+                kind: "initialization",
+                environment: this.#active().lexical,
+                name: stmt.value.name.name,
+                loc: stmt.loc,
+            });
+        }
+        const result = this.#value(stmt.value);
+        if (result.type === "throw") {
+            const abrupt: ThrowCompletion = result;
+            return abrupt;
+        }
+        const env = this.#active().lexical,
+            name = stmt.value.name.name;
+        const initialized = initializeScriptBinding(
+            env,
+            name,
+            result.value,
+            this.context,
+            stmt.loc,
+        );
+        if (initialized.type === "throw") {
+            const abrupt: ThrowCompletion = initialized;
+            return abrupt;
+        }
+        return { type: "normal", payload: { kind: "empty" } };
+    }
     #scriptStatement(
         stmt: Stmt,
         labels: readonly string[] | null,
         sequences: GeneratorFrame[] | null,
     ): ScriptStatementCompletion {
         switch (stmt.kind) {
-            case "class-declaration": {
-                if (stmt.value.name === null) {
-                    throw new Error("class declaration name missing");
-                }
-                if (sequences !== null && isSuspendingGeneratorExpression(stmt.value)) {
-                    return this.#suspendingExpression(stmt.value, {
-                        kind: "initialization",
-                        environment: this.#active().lexical,
-                        name: stmt.value.name.name,
+            case "with": {
+                if (sequences !== null && isSuspendingGeneratorExpression(stmt.object)) {
+                    return this.#suspendingExpression(stmt.object, {
+                        kind: "with-object",
+                        body: stmt.body,
                         loc: stmt.loc,
                     });
                 }
-                const result = this.#value(stmt.value);
-                if (result.type === "throw") {
-                    const abrupt: ThrowCompletion = result;
+                const object = this.#value(stmt.object);
+                if (object.type === "throw") {
+                    const abrupt: ThrowCompletion = object;
                     return abrupt;
                 }
-                const env = this.#active().lexical,
-                    name = stmt.value.name.name;
-                const initialized =
-                    env.kind === "global"
-                        ? env.record.initializeBinding(name, result.value, this.context, stmt.loc)
-                        : env.initializeBinding(name, result.value, this.context, stmt.loc);
-                if (initialized.type === "throw") {
-                    const abrupt: ThrowCompletion = initialized;
-                    return abrupt;
-                }
-                return { type: "normal", payload: { kind: "empty" } };
+                return this.#withBody(stmt.body, object.value, stmt.loc, sequences);
             }
+            case "class-declaration":
+                return this.#classDeclaration(stmt, sequences);
             case "labelled": {
                 const current = labels === null ? [stmt.name] : [...labels, stmt.name];
                 if (sequences !== null) {
@@ -6325,15 +6285,13 @@ class ExecutionEngine {
                     return abrupt;
                 }
                 const env = this.#active().lexical;
-                const initialized =
-                    env.kind === "global"
-                        ? env.record.initializeBinding(
-                              stmt.name,
-                              result.value,
-                              this.context,
-                              stmt.loc,
-                          )
-                        : env.initializeBinding(stmt.name, result.value, this.context, stmt.loc);
+                const initialized = initializeScriptBinding(
+                    env,
+                    stmt.name,
+                    result.value,
+                    this.context,
+                    stmt.loc,
+                );
                 if (initialized.type === "throw") {
                     const abrupt: ThrowCompletion = initialized;
                     return abrupt;
@@ -6648,17 +6606,7 @@ class ExecutionEngine {
                 if (stmt.kind === "return") {
                     return { type: "return", value: result.value };
                 }
-                return {
-                    type: "throw",
-                    origin: { kind: "guest" },
-                    value: result.value,
-                    diagnostic: {
-                        phase: "runtime",
-                        name: "Uncaught",
-                        message: "guest throw",
-                        loc: stmt.loc,
-                    },
-                };
+                return guestThrow(result.value, stmt.loc);
             }
             case "break":
             case "continue":
@@ -7361,11 +7309,11 @@ class ExecutionEngine {
         }
         const global: ScriptEnvironment = { kind: "global", record: realm.globalEnvironment };
         const lexical = new ScriptDeclarativeEnvironment(direct ? saved.lexical : global);
-        let variable: ScriptEnvironment;
+        let variable: ScriptDeclarationEnvironment;
         if (state.plan.strictness.strict) {
             variable = lexical;
         } else if (direct) {
-            variable = saved.variable;
+            variable = declarationEnvironment(saved.variable);
         } else {
             variable = global;
         }
@@ -9970,20 +9918,13 @@ class ExecutionEngine {
                 if (pattern.kind !== "binding") {
                     throw new Error("assignment target with binding environment");
                 }
-                const initialized =
-                    frame.environment.kind === "global"
-                        ? frame.environment.record.initializeBinding(
-                              pattern.site.name,
-                              frame.value,
-                              this.context,
-                              pattern.loc,
-                          )
-                        : frame.environment.initializeBinding(
-                              pattern.site.name,
-                              frame.value,
-                              this.context,
-                              pattern.loc,
-                          );
+                const initialized = initializeScriptBinding(
+                    frame.environment,
+                    pattern.site.name,
+                    frame.value,
+                    this.context,
+                    pattern.loc,
+                );
                 if (initialized.type === "throw") {
                     return fail(initialized);
                 }
@@ -10299,6 +10240,19 @@ class ExecutionEngine {
             }
             return null;
         }
+        if (receiver.kind === "with-object") {
+            const result = this.#withBody(
+                receiver.body,
+                value,
+                receiver.loc,
+                continuation.sequences,
+            );
+            if (result.type === "throw") {
+                this.#capture(result);
+                return this.#unwindContinuation(continuation, result, callerDepth);
+            }
+            return null;
+        }
         if (receiver.kind === "for-source") {
             if (frame.kind !== "for-source") {
                 throw new Error("iterable without source frame");
@@ -10387,17 +10341,7 @@ class ExecutionEngine {
                 : this.#unwindContinuation(continuation, { type: "return", value }, callerDepth);
         }
         if (receiver.kind === "throw") {
-            const abrupt: ThrowCompletion = {
-                type: "throw",
-                origin: { kind: "guest" },
-                value,
-                diagnostic: {
-                    phase: "runtime",
-                    name: "Uncaught",
-                    message: "guest throw",
-                    loc: receiver.loc,
-                },
-            };
+            const abrupt = guestThrow(value, receiver.loc);
             this.#capture(abrupt);
             return this.#unwindContinuation(continuation, abrupt, callerDepth);
         }
@@ -10461,15 +10405,9 @@ class ExecutionEngine {
         let written: ValueCompletion;
         if (receiver.kind === "binding") {
             written = putScriptBinding(receiver.reference, value, this.context);
-        } else if (receiver.environment.kind === "global") {
-            written = receiver.environment.record.initializeBinding(
-                receiver.name,
-                value,
-                this.context,
-                receiver.loc,
-            );
         } else {
-            written = receiver.environment.initializeBinding(
+            written = initializeScriptBinding(
+                receiver.environment,
                 receiver.name,
                 value,
                 this.context,

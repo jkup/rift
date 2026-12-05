@@ -1,6 +1,7 @@
 import type { DeclarationPlanResult } from "./script-declarations.js";
 import type { StructuralSource } from "./parser-structural-types.js";
 import type { Location } from "./syntax.js";
+import type { SyntaxCapability, SyntaxRule } from "./outcomes.js";
 
 export function checkStrictSyntaxPlan(
     parsed: Extract<StructuralSource, { kind: "parsed" }>,
@@ -8,7 +9,36 @@ export function checkStrictSyntaxPlan(
     certify: boolean,
 ): DeclarationPlanResult {
     const calls = checkStrictSites(parsed, plan, certify, parsed.callTargetCandidates, "call");
-    return checkStrictSites(parsed, calls, certify, parsed.forInInitializerCandidates, "for-in");
+    const loops = checkStrictSites(
+        parsed,
+        calls,
+        certify,
+        parsed.forInInitializerCandidates,
+        "for-in",
+    );
+    return checkStrictSites(parsed, loops, certify, parsed.withCandidates, "with");
+}
+
+function strictSiteDescription(kind: "call" | "for-in" | "with"): {
+    ruleCode: SyntaxRule;
+    capabilityCode: SyntaxCapability;
+    message: string;
+} {
+    if (kind === "call") {
+        return {
+            ruleCode: "assignment-target",
+            capabilityCode: "parse.assignment-target",
+            message: "call target is invalid in strict code",
+        };
+    }
+    return {
+        ruleCode: "grammar-syntax",
+        capabilityCode: "parse.expected-token",
+        message:
+            kind === "with"
+                ? "with is forbidden in strict code"
+                : "for-in initializer is invalid in strict code",
+    };
 }
 
 function checkStrictSites(
@@ -16,7 +46,7 @@ function checkStrictSites(
     plan: DeclarationPlanResult,
     certify: boolean,
     sites: readonly Location[],
-    kind: "call" | "for-in",
+    kind: "call" | "for-in" | "with",
 ): DeclarationPlanResult {
     if (plan.kind !== "complete" || sites.length === 0) {
         return plan;
@@ -36,6 +66,7 @@ function checkStrictSites(
             (scope, _index, _array) => scope.strict && scope.start <= offset && offset < scope.end,
         );
         if (strict) {
+            const description = strictSiteDescription(kind);
             return {
                 kind: "blocked",
                 goal: "Script",
@@ -43,20 +74,16 @@ function checkStrictSites(
                 rejection: certify
                     ? {
                           kind: "syntax-error",
-                          ruleCode: kind === "call" ? "assignment-target" : "grammar-syntax",
+                          ruleCode: description.ruleCode,
                       }
                     : {
                           kind: "unsupported-syntax",
-                          capabilityCode:
-                              kind === "call" ? "parse.assignment-target" : "parse.expected-token",
+                          capabilityCode: description.capabilityCode,
                       },
                 diagnostic: {
                     phase: "parse",
                     name: "SyntaxError",
-                    message:
-                        kind === "call"
-                            ? "call target is invalid in strict code"
-                            : "for-in initializer is invalid in strict code",
+                    message: description.message,
                     loc,
                 },
             };

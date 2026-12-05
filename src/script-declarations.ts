@@ -1,3 +1,12 @@
+import type {
+    LexicalStatementCandidate,
+    LexicalStatementAudit,
+} from "./script-statement-audit-types.js";
+export type {
+    LexicalStatementContext,
+    LexicalStatementCandidate,
+    LexicalStatementAudit,
+} from "./script-statement-audit-types.js";
 export { selectFunctionDeclarations } from "./script-function-selection.js";
 import { copySite } from "./script-plan-snapshot.js";
 import {
@@ -159,37 +168,6 @@ export function collectBlockFunctionAudit(
     analysis.collect(body);
     return analysis.audit();
 }
-
-export type LexicalStatementContext =
-    | "if-consequent"
-    | "if-alternate"
-    | "while-body"
-    | "do-while-body"
-    | "for-body";
-export type LexicalStatementCandidate = {
-    readonly ruleCode: "lexical-declaration-statement";
-    readonly context: LexicalStatementContext;
-    readonly keyword: {
-        readonly text: "let";
-        readonly start: number;
-        readonly end: number;
-        readonly loc: Location;
-    };
-};
-export type LexicalStatementAudit =
-    | {
-          readonly kind: "eligible";
-          readonly sourceUnits: number;
-          readonly consumedUnits: number;
-          readonly candidates: readonly LexicalStatementCandidate[];
-      }
-    | { readonly kind: "none"; readonly sourceUnits: number; readonly consumedUnits: number }
-    | {
-          readonly kind: "blocked";
-          readonly reason: "grammar-or-resource" | "scope-restriction" | "other-conflict";
-          readonly diagnostic: Diagnostic;
-          readonly rejection: Rejection | null;
-      };
 
 // Same-parse evidence only. The disposable continuation never supplies executable nodes.
 export function collectLexicalStatementAudit(
@@ -808,6 +786,30 @@ class DeclarationCollector {
             }
         }
     }
+    private visitForStatement(
+        node: Extract<Stmt, { kind: "for" }>,
+        scope: number,
+        variableScope: number,
+    ): void {
+        this.statement(node.body, scope, variableScope);
+        if (node.update !== null) {
+            this.expression(node.update, scope, variableScope);
+        }
+        if (node.test !== null) {
+            this.expression(node.test, scope, variableScope);
+        }
+        if (node.initializer !== null) {
+            if (
+                node.initializer.kind === "var" ||
+                node.initializer.kind === "pattern-declaration" ||
+                node.initializer.kind === "declaration-list"
+            ) {
+                this.statement(node.initializer, scope, variableScope);
+            } else {
+                this.expression(node.initializer, scope, variableScope);
+            }
+        }
+    }
     visitStatement(node: Stmt, scope: number, variableScope: number): void {
         switch (node.kind) {
             case "class-declaration": {
@@ -1051,28 +1053,16 @@ class DeclarationCollector {
                 break;
             }
             case "for":
-                this.statement(node.body, scope, variableScope);
-                if (node.update !== null) {
-                    this.expression(node.update, scope, variableScope);
-                }
-                if (node.test !== null) {
-                    this.expression(node.test, scope, variableScope);
-                }
-                if (node.initializer !== null) {
-                    if (
-                        node.initializer.kind === "var" ||
-                        node.initializer.kind === "pattern-declaration" ||
-                        node.initializer.kind === "declaration-list"
-                    ) {
-                        this.statement(node.initializer, scope, variableScope);
-                    } else {
-                        this.expression(node.initializer, scope, variableScope);
-                    }
-                }
+                this.visitForStatement(node, scope, variableScope);
                 break;
             case "while":
+            case "with":
                 this.statement(node.body, scope, variableScope);
-                this.expression(node.test, scope, variableScope);
+                this.expression(
+                    node.kind === "with" ? node.object : node.test,
+                    scope,
+                    variableScope,
+                );
                 break;
             case "do-while":
                 this.expression(node.test, scope, variableScope);
