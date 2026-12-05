@@ -48,6 +48,7 @@ export type RuntimeCapability =
 export type SyntaxRule =
     | "declaration-statement"
     | "expression-syntax"
+    | "pattern-syntax"
     | "control-flow"
     | "formal-parameters"
     | "class-definition"

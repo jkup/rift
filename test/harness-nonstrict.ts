@@ -1548,8 +1548,8 @@ for (const strict of [false, true]) {
         );
     check(
         p.kind === "blocked" &&
-            p.rejection.kind === "unsupported-syntax" &&
-            p.rejection.capabilityCode === "parse.delete-identifier",
+            p.rejection.kind === "syntax-error" &&
+            p.rejection.ruleCode === "expression-syntax",
         "const tail exposes strict delete rejection",
     );
     check(

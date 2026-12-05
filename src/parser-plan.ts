@@ -63,3 +63,18 @@ export function parseStructuralPlan(
         false,
     );
 }
+
+// Internal handoff: only a fresh parse can populate retained nodes.
+// The public planner supplies no retention object.
+export function parseDeclarationPlan(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes | null = null,
+): DeclarationPlanResult {
+    return parseStructuralPlan(unit, nodes, false);
+}
+export function parseBoundedScriptDeclarationPlan(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes | null = null,
+): DeclarationPlanResult {
+    return parseStructuralPlan(unit, nodes, true);
+}

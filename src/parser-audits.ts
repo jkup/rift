@@ -1,3 +1,6 @@
+import type { ReturnCoverage } from "./parser-structural-types.js";
+import type { Rejection } from "./outcomes.js";
+import type { Diagnostic } from "./syntax.js";
 import { parseStructuralSource } from "./parser.js";
 import type { SuperContext } from "./syntax.js";
 import {
@@ -141,4 +144,14 @@ export function auditBoundedScriptLexicalStatements(
         parsed.lexicalCandidates,
         inheritedStrict,
     );
+}
+
+export function blockedReturnCoverage(
+    rejection: Rejection | null,
+    error: Diagnostic | null,
+): ReturnCoverage {
+    if (error === null || rejection === null || rejection.kind === "syntax-error") {
+        throw new Error("invalid return audit rejection");
+    }
+    return { kind: "blocked", goal: "Script", rejection, loc: error.loc };
 }

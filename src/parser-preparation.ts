@@ -1,6 +1,7 @@
 import { certifyControlFlow } from "./parser-control-audit.js";
 import { certifyStatementPlacement } from "./parser-statement-audit.js";
 import { certifyExpressionSyntax } from "./parser-expression-audit.js";
+import { certifyPatternSyntax } from "./parser-pattern-audit.js";
 import { certifyFormalParameters } from "./parser-formal-audit.js";
 import {
     parseStructuralSource,
@@ -54,8 +55,15 @@ export function parseBoundedScriptPreparation(
         superContext,
         privateNames,
     );
-    return certifyExpressionSyntax(
+    const expression = certifyExpressionSyntax(
         statement,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    return certifyPatternSyntax(
+        expression,
         inheritedStrict,
         newTargetAllowed,
         superContext,

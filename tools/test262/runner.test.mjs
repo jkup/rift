@@ -263,6 +263,39 @@ test("expression grammar errors are certified before executing the body", async 
     }
 });
 
+test("rest and destructuring errors retain parse-only provenance", async () => {
+    for (const [index, source] of [
+        "var [...x=[]]=[];",
+        "var [...x,y]=[];",
+        "var {...x,y}={};",
+        "function f(...x,){}",
+        "(...x=[])=>0;",
+        "[f()]=[];",
+        "([...x=[]])=>0;",
+        "([...{x}=[]]=[])=>0;",
+        "async({...x={}})=>0;",
+    ].entries()) {
+        for (const row of await prepare(
+            "pattern-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "pattern-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "pattern-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "var [...x=import('x')]=[];",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("Test262 services preserve globals, realm identity, errors and buffer detachment", async () => {
     const rows = await prepare(
         "host-services",

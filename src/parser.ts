@@ -1,3 +1,4 @@
+import { blockedReturnCoverage } from "./parser-audits.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import { operatorPrecedence } from "./parser-operators.js";
 export {
@@ -7,11 +8,14 @@ export {
     auditBoundedScriptNumericAssignments,
     auditBoundedScriptLexicalStatements,
 } from "./parser-audits.js";
-import { parseStructuralPlan } from "./parser-plan.js";
 export { parseStructuralPlan } from "./parser-plan.js";
 import {
     structuralParserPurpose,
     type StructuralAudit,
+    type ObjectCover,
+    type PrivateClassSyntaxResult,
+    type ReturnCandidate,
+    type ReturnCoverage,
     type StructuralSource,
     type ParserPurpose,
 } from "./parser-structural-types.js";
@@ -37,7 +41,6 @@ import {
     type LexicalStatementContext,
     type NumericAssignmentCandidate,
     type DeclarationNodes,
-    type DeclarationPlanResult,
     type ParsedBinding,
 } from "./script-declarations.js";
 export type {
@@ -54,7 +57,7 @@ export type {
 } from "./script-declarations.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
 import { scriptPrologue, lineTerminatorBetween } from "./script-prologue.js";
-import type { ResourceOrigin, SyntaxCapability, Rejection } from "./outcomes.js";
+import type { SyntaxCapability, Rejection } from "./outcomes.js";
 import { lex, createLexer, type Lexer, type Token } from "./lexer.js";
 import { hasParameterPatterns } from "./formal-parameters.js";
 import type {
@@ -98,38 +101,7 @@ export function parse(source: string): ParseResult {
     }
     return parsed;
 }
-// Internal structural evidence only: this entry point never returns an executable body.
-export type ReturnCandidate = {
-    readonly ruleCode: "return-outside-function";
-    readonly loc: Location;
-    readonly start: number;
-    readonly end: number;
-};
-export type ReturnCoverage =
-    | {
-          readonly kind: "complete";
-          readonly goal: "Script";
-          readonly sourceUnits: number;
-          readonly consumedUnits: number;
-          readonly candidates: readonly ReturnCandidate[];
-      }
-    | {
-          readonly kind: "blocked";
-          readonly goal: "Script";
-          readonly rejection:
-              | { readonly kind: "unsupported-syntax"; readonly capabilityCode: SyntaxCapability }
-              | ResourceOrigin;
-          readonly loc: Location;
-      };
-function blockedReturnCoverage(
-    rejection: Rejection | null,
-    error: Diagnostic | null,
-): ReturnCoverage {
-    if (error === null || rejection === null || rejection.kind === "syntax-error") {
-        throw new Error("invalid return audit rejection");
-    }
-    return { kind: "blocked", goal: "Script", rejection, loc: error.loc };
-}
+export type { ReturnCandidate, ReturnCoverage } from "./parser-structural-types.js";
 export function auditScriptReturns(source: string): ReturnCoverage {
     const result = lex(source);
     if (result.error !== null) {
@@ -153,20 +125,7 @@ export function auditScriptReturns(source: string): ReturnCoverage {
         candidates: parser.returnCandidates,
     };
 }
-// Internal handoff: only a fresh parse can populate retained nodes.
-// The public planner supplies no retention object.
-export function parseDeclarationPlan(
-    unit: ScriptSourceUnit,
-    nodes: DeclarationNodes | null = null,
-): DeclarationPlanResult {
-    return parseStructuralPlan(unit, nodes, false);
-}
-export function parseBoundedScriptDeclarationPlan(
-    unit: ScriptSourceUnit,
-    nodes: DeclarationNodes | null = null,
-): DeclarationPlanResult {
-    return parseStructuralPlan(unit, nodes, true);
-}
+export { parseDeclarationPlan, parseBoundedScriptDeclarationPlan } from "./parser-plan.js";
 export { parseBoundedScriptPreparation } from "./parser-preparation.js";
 // One lexical/parser path for both public plans and non-emitting audit evidence.
 export function parseStructuralSource(
@@ -270,14 +229,6 @@ export function parseStructuralSource(
         callTargetCandidates: parser.callTargetCandidates,
     };
 }
-type ObjectCoverEntry =
-    | { kind: "data" | "method"; key: Expr; computed?: true; value: Expr }
-    | { kind: "rest"; value: Expr };
-type ObjectCover = {
-    entries: ObjectCoverEntry[];
-    trailingComma: boolean;
-    unsupported: { reason: Rejection; message: string; loc: Location } | null;
-};
 class Parser {
     privateSyntaxEnabled = false;
     private privateScope = new PrivateSyntaxScope(null);
@@ -1098,6 +1049,24 @@ class Parser {
         }
         this.fail(rejection, message, loc);
     }
+    private patternFailure(
+        message: string,
+        loc: Location,
+        capabilityCode: SyntaxCapability = "parse.assignment-target",
+    ): void {
+        if (this.purpose === "bounded-pattern-audit") {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
+    }
+    private auditRestTail(): boolean {
+        if (this.purpose !== "bounded-pattern-audit" || (!this.at("=") && !this.at(","))) {
+            return false;
+        }
+        this.earlyErrorCandidates.push(this.current().loc);
+        return true;
+    }
     private labelIdentifier(token: Token): boolean {
         return (
             token.kind === "word" &&
@@ -1365,7 +1334,7 @@ class Parser {
             }
             const rest = this.eat("...");
             const child = this.bindingPattern(bindings);
-            if (rest) {
+            if (rest && !this.auditRestTail()) {
                 pattern.rest = child;
                 break;
             }
@@ -1410,8 +1379,21 @@ class Parser {
         this.expect("{");
         while (this.error === null && !this.at("}")) {
             if (this.eat("...")) {
-                pattern.rest = this.bindingName(bindings);
-                break;
+                const child = this.bindingName(bindings);
+                if (!this.auditRestTail()) {
+                    pattern.rest = child;
+                    break;
+                }
+                // Rejection-only recovery retains the default and binding for scope checks.
+                const initializer = this.eat("=") ? this.expression(1) : null;
+                pattern.properties.push({
+                    key: { kind: "literal", loc: child.loc, value: "" },
+                    element: { pattern: child, initializer },
+                });
+                if (!this.eat(",")) {
+                    break;
+                }
+                continue;
             }
             const token = this.current();
             let key: Expr;
@@ -1500,10 +1482,10 @@ class Parser {
                 let initializer: Expr | null = null;
                 if (this.structuralPlan() && this.eat("=")) {
                     if (rest) {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                        this.patternFailure(
                             "rest parameter cannot have a default",
                             token.loc,
+                            "parse.unexpected",
                         );
                     }
                     initializer = this.expression(1);
@@ -1520,10 +1502,14 @@ class Parser {
                 } else {
                     throw new Error("invalid formal binding pattern");
                 }
-                if (rest) {
+                if (rest && !this.auditRestTail()) {
                     break;
                 }
-            } while (this.error === null && this.eat(",") && !(arrow && this.at(")")));
+            } while (
+                this.error === null &&
+                this.eat(",") &&
+                !((arrow || this.boundedPlan()) && this.at(")"))
+            );
         }
         this.expect(")");
         if (rest && new Set(params).size !== params.length) {
@@ -3055,6 +3041,17 @@ class Parser {
         }
         return { pattern: this.assignmentPattern(expr), initializer: null };
     }
+    private auditRestInitializer(expr: Expr): PatternElement | null {
+        if (
+            this.purpose !== "bounded-pattern-audit" ||
+            (expr.kind !== "assign" && expr.kind !== "destructure") ||
+            this.isParenthesized(expr)
+        ) {
+            return null;
+        }
+        this.earlyErrorCandidates.push(expr.loc);
+        return this.assignmentElement(expr);
+    }
     assignmentPattern(expr: Expr): DestructuringPattern {
         if (expr.kind === "object" && !this.isParenthesized(expr)) {
             const cover = this.objectCover(expr);
@@ -3078,26 +3075,20 @@ class Parser {
                             entry.value.kind !== "member" &&
                             entry.value.kind !== "super-member")
                     ) {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.assignment-target",
-                            },
-                            "invalid object rest target",
-                            entry.value.loc,
-                        );
+                        this.patternFailure("invalid object rest target", entry.value.loc);
                     }
-                    pattern.rest = this.assignmentPattern(entry.value);
+                    const recovered = this.auditRestInitializer(entry.value);
+                    if (recovered !== null) {
+                        pattern.properties.push({
+                            key: { kind: "literal", loc: entry.value.loc, value: "" },
+                            element: recovered,
+                        });
+                    } else {
+                        pattern.rest = this.assignmentPattern(entry.value);
+                    }
                 } else {
                     if (entry.kind === "method") {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.assignment-target",
-                            },
-                            "method in assignment pattern",
-                            entry.value.loc,
-                        );
+                        this.patternFailure("method in assignment pattern", entry.value.loc);
                     }
                     pattern.properties.push({
                         key: entry.key,
@@ -3119,16 +3110,14 @@ class Parser {
                 }
                 if (item.kind === "spread") {
                     if (i !== expr.elements.length - 1 || this.arrayTrailingCommas.has(expr)) {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.assignment-target",
-                            },
-                            "rest must end an assignment pattern",
-                            item.loc,
-                        );
+                        this.patternFailure("rest must end an assignment pattern", item.loc);
                     }
-                    rest = this.assignmentPattern(item.expression);
+                    const recovered = this.auditRestInitializer(item.expression);
+                    if (recovered !== null) {
+                        elements.push(recovered);
+                    } else {
+                        rest = this.assignmentPattern(item.expression);
+                    }
                 } else {
                     elements.push(this.assignmentElement(item));
                 }
@@ -3136,11 +3125,7 @@ class Parser {
             return { kind: "array-pattern", loc: expr.loc, elements, rest };
         }
         if (expr.kind !== "identifier" && expr.kind !== "member" && expr.kind !== "super-member") {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.assignment-target" },
-                "invalid destructuring target",
-                expr.loc,
-            );
+            this.patternFailure("invalid destructuring target", expr.loc);
         }
         return {
             kind: "target",
@@ -3237,7 +3222,7 @@ class Parser {
             rest = this.eat("...");
             const token = this.current();
             values.push({ value: this.expression(1), token, spread: rest });
-            if ((rest && asyncPrefix === null) || !this.eat(",")) {
+            if ((rest && asyncPrefix === null && !this.auditRestTail()) || !this.eat(",")) {
                 break;
             }
             trailingComma = this.at(")");
@@ -3253,10 +3238,10 @@ class Parser {
             for (let i = 0; i < values.length; i++) {
                 const { value, token, spread } = values[i];
                 if (spread && (i !== values.length - 1 || trailingComma)) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                    this.patternFailure(
                         "rest parameter must be last",
                         token.loc,
+                        "parse.unexpected",
                     );
                 }
                 if (this.isParenthesized(value)) {
@@ -3295,10 +3280,10 @@ class Parser {
                     params.push(site.name);
                 }
                 if (rest && i === values.length - 1 && initializer !== null) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                    this.patternFailure(
                         "rest parameter cannot have a default",
                         token.loc,
+                        "parse.unexpected",
                     );
                 }
                 if (pattern.kind === "binding") {
@@ -3943,10 +3928,7 @@ class Parser {
     }
 }
 
-export type PrivateClassSyntaxResult =
-    | { readonly kind: "valid" }
-    | { readonly kind: "invalid"; readonly issue: PrivateSyntaxIssue }
-    | { readonly kind: "blocked"; readonly diagnostic: Diagnostic; readonly rejection: Rejection };
+export type { PrivateClassSyntaxResult } from "./parser-structural-types.js";
 
 // This structural audit does not retain executable nodes or admit private execution.
 export function auditPrivateClassSyntax(source: string): PrivateClassSyntaxResult {

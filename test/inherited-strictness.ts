@@ -112,7 +112,7 @@ for (const text of [
     rejection(text, true, "syntax-error", "restricted-identifier");
 }
 check(prepare("var x;delete x;").plan.kind === "complete", "sloppy deletion");
-rejection("var x;delete x;", true, "unsupported-syntax", "parse.delete-identifier");
+rejection("var x;delete x;", true, "syntax-error", "expression-syntax");
 
 // Retry audits must apply the same inherited scope restrictions as preparation.
 rejection("42=1;", true, "syntax-error", "assignment-target");

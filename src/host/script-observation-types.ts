@@ -81,6 +81,7 @@ export type ScriptResult =
           ruleCode:
               | "declaration-statement"
               | "expression-syntax"
+              | "pattern-syntax"
               | "control-flow"
               | "formal-parameters"
               | "class-definition"

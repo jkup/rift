@@ -1,18 +1,20 @@
+import type { Expr } from "./syntax.js";
+import type { PrivateSyntaxIssue } from "./private-syntax.js";
 import type { Token } from "./lexer.js";
 import type {
     ParsedBinding,
     NumericAssignmentCandidate,
     LexicalStatementCandidate,
 } from "./script-declarations.js";
-import type { ReturnCandidate } from "./parser.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
-import type { Rejection } from "./outcomes.js";
+import type { ResourceOrigin, SyntaxCapability, Rejection } from "./outcomes.js";
 import type { Stmt, Location, Diagnostic } from "./syntax.js";
 
 export type StructuralAudit =
     | "none"
     | "statement"
     | "expression"
+    | "pattern"
     | "control"
     | "formal"
     | "parameter"
@@ -32,6 +34,7 @@ export type ParserPurpose =
     | "bounded-plan"
     | "bounded-statement-audit"
     | "bounded-expression-audit"
+    | "bounded-pattern-audit"
     | "bounded-control-audit"
     | "bounded-formal-audit"
     | "bounded-parameter-audit"
@@ -51,6 +54,8 @@ export function structuralParserPurpose(audit: StructuralAudit, bounded: boolean
             return "bounded-statement-audit";
         case "expression":
             return "bounded-expression-audit";
+        case "pattern":
+            return "bounded-pattern-audit";
         case "class":
             return "bounded-class-audit";
         case "reference":
@@ -99,3 +104,41 @@ export type StructuralSource =
           rejection: Rejection;
           diagnostic: Diagnostic;
       };
+
+// Internal structural evidence only: this entry point never returns an executable body.
+export type ReturnCandidate = {
+    readonly ruleCode: "return-outside-function";
+    readonly loc: Location;
+    readonly start: number;
+    readonly end: number;
+};
+export type ReturnCoverage =
+    | {
+          readonly kind: "complete";
+          readonly goal: "Script";
+          readonly sourceUnits: number;
+          readonly consumedUnits: number;
+          readonly candidates: readonly ReturnCandidate[];
+      }
+    | {
+          readonly kind: "blocked";
+          readonly goal: "Script";
+          readonly rejection:
+              | { readonly kind: "unsupported-syntax"; readonly capabilityCode: SyntaxCapability }
+              | ResourceOrigin;
+          readonly loc: Location;
+      };
+
+type ObjectCoverEntry =
+    | { kind: "data" | "method"; key: Expr; computed?: true; value: Expr }
+    | { kind: "rest"; value: Expr };
+export type ObjectCover = {
+    entries: ObjectCoverEntry[];
+    trailingComma: boolean;
+    unsupported: { reason: Rejection; message: string; loc: Location } | null;
+};
+
+export type PrivateClassSyntaxResult =
+    | { readonly kind: "valid" }
+    | { readonly kind: "invalid"; readonly issue: PrivateSyntaxIssue }
+    | { readonly kind: "blocked"; readonly diagnostic: Diagnostic; readonly rejection: Rejection };

@@ -502,6 +502,7 @@ export const guestDriverExpectations = {
     "control-flow-certification": { stdout: "control flow certification passed\n" },
     "statement-placement-certification": { stdout: "statement placement certification passed\n" },
     "expression-syntax-certification": { stdout: "expression syntax certification passed\n" },
+    "pattern-syntax-certification": { stdout: "pattern syntax certification passed\n" },
     "await-identifiers": { stdout: "await identifiers passed\n" },
     "yield-identifiers": { stdout: "yield identifiers passed\n" },
     "ordinary-identifiers": { stdout: "ordinary identifiers passed\n" },

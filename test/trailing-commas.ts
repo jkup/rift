@@ -19,6 +19,8 @@ for (const prefix of ["", "'use strict';"]) {
         "var o={get x(){return this.y;},set x(v){this.y=v;},};o.x=9;o.x===9;",
         "var o={a:{b:3,},};o.a.b===3;",
         "var o={a:function(){return 7;},};o.a.name==='a'&&o.a()===7;",
+        "function f(a,){return a;}f(7)===7&&f.length===1;",
+        "var o={m(a,){return a;}};o.m(7)===7&&o.m.length===1;",
         "var a=[];a.push(1,2,);a.length===2&&a.join(',')==='1,2';",
         "var a=[];a.push(...[],);a.length===0;",
         "var a=[];a.push(1,...[2,3],);a.length===3&&a.join(',')==='1,2,3';",
@@ -55,8 +57,8 @@ for (const source of [
     "({,});",
     "({a:1,,});",
     "({m(){},,});",
-    "function f(a,){}",
-    "({m(a,){}});",
+    "function f(...a,){}",
+    "({m(...a,){}});",
     "f(...,);",
 ]) {
     check(
