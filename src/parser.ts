@@ -1605,14 +1605,7 @@ class Parser {
                     : this.bindingName(bindings);
                 for (const binding of bindings) {
                     if (params.includes(binding.site.name) && (arrow || !this.boundedPlan())) {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.duplicate-parameter",
-                            },
-                            "duplicate parameter: " + binding.site.name,
-                            loc,
-                        );
+                        this.formalFailure("duplicate parameter: " + binding.site.name, loc);
                     }
                     params.push(binding.site.name);
                 }
@@ -1646,24 +1639,27 @@ class Parser {
         }
         this.expect(")");
         if (rest && new Set(params).size !== params.length) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.duplicate-parameter" },
-                "duplicate rest parameter list",
-                loc,
-            );
+            this.formalFailure("duplicate rest parameter list", loc);
         }
         if (
             (hasParameterPatterns(parameters) ||
                 parameters.some((parameter) => parameter.initializer !== null)) &&
             new Set(params).size !== params.length
         ) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.duplicate-parameter" },
-                "duplicate default parameter list",
-                loc,
-            );
+            this.formalFailure("duplicate default parameter list", loc);
         }
         return { params, rest, parameters };
+    }
+    private formalFailure(
+        message: string,
+        loc: Location,
+        capabilityCode: SyntaxCapability = "parse.duplicate-parameter",
+    ): void {
+        if (this.purpose === "bounded-formal-audit") {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
     }
     checkParameterDirective(
         rest: boolean,
@@ -1680,10 +1676,10 @@ class Parser {
                 parameters.some((parameter) => parameter.initializer !== null)) &&
             scriptPrologue(this.source.text, this.tokens, bodyIndex, false).ownStrict
         ) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+            this.formalFailure(
                 "strict directive with non-simple parameters",
                 loc,
+                "parse.unexpected",
             );
         }
     }
@@ -2136,12 +2132,8 @@ class Parser {
         this.superContext = superContext;
         this.newTargetAllowed = true;
         const { params, rest, parameters } = this.formalParameters(loc, false);
-        if (generator && new Set(params).size !== params.length) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.duplicate-parameter" },
-                "duplicate generator parameter",
-                loc,
-            );
+        if (generator && !this.boundedPlan() && new Set(params).size !== params.length) {
+            this.formalFailure("duplicate generator parameter", loc);
         }
         const bodyLoc = this.current().loc;
         this.expect("{");
@@ -2912,11 +2904,7 @@ class Parser {
                 this.classFailure("invalid class accessor parameters", first.loc);
             }
             if (new Set(fn.params).size !== fn.params.length) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.duplicate-parameter" },
-                    "duplicate class method parameter",
-                    first.loc,
-                );
+                this.formalFailure("duplicate class method parameter", first.loc);
             }
             const methodSource: FunctionSource = asynchronous
                 ? { ...fn.source, async: true }
@@ -3120,21 +3108,14 @@ class Parser {
                         (kind === "get" && fn.parameters.length !== 0) ||
                         (kind === "set" && (fn.parameters.length !== 1 || fn.source.rest === true))
                     ) {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
+                        this.formalFailure(
                             "invalid accessor parameter list",
                             first.loc,
+                            "parse.object-key",
                         );
                     }
                     if (new Set(fn.params).size !== fn.params.length) {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.duplicate-parameter",
-                            },
-                            "duplicate method parameter",
-                            first.loc,
-                        );
+                        this.formalFailure("duplicate method parameter", first.loc);
                     }
                     const methodSource: FunctionSource = asynchronous
                         ? { ...fn.source, async: true }
@@ -3481,14 +3462,7 @@ class Parser {
                 );
                 for (const site of bindings) {
                     if (params.includes(site.name)) {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.duplicate-parameter",
-                            },
-                            "duplicate arrow parameter: " + site.name,
-                            first.loc,
-                        );
+                        this.formalFailure("duplicate arrow parameter: " + site.name, first.loc);
                     }
                     params.push(site.name);
                 }
@@ -4066,21 +4040,14 @@ class Parser {
                             (kind === "set" &&
                                 (fn.parameters.length !== 1 || fn.source.rest === true))
                         ) {
-                            this.fail(
-                                { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
+                            this.formalFailure(
                                 "invalid accessor parameter list",
                                 first.loc,
+                                "parse.object-key",
                             );
                         }
                         if (new Set(fn.params).size !== fn.params.length) {
-                            this.fail(
-                                {
-                                    kind: "unsupported-syntax",
-                                    capabilityCode: "parse.duplicate-parameter",
-                                },
-                                "duplicate method parameter",
-                                first.loc,
-                            );
+                            this.formalFailure("duplicate method parameter", first.loc);
                         }
                         properties.push({
                             kind,

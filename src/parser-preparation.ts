@@ -1,3 +1,4 @@
+import { certifyFormalParameters } from "./parser-formal-audit.js";
 import {
     parseStructuralSource,
     parseStructuralPlan,
@@ -14,6 +15,31 @@ import type { DeclarationNodes, DeclarationPlanResult } from "./script-declarati
 
 // Preparation alone may certify bounded rules after full-source parsing.
 export function parseBoundedScriptPreparation(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict = false,
+    newTargetAllowed = false,
+    superContext: SuperContext = "none",
+    privateNames: readonly string[] = [],
+): DeclarationPlanResult {
+    const original = prepareBeforeFormalAudit(
+        unit,
+        nodes,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    return certifyFormalParameters(
+        original,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+}
+
+function prepareBeforeFormalAudit(
     unit: ScriptSourceUnit,
     nodes: DeclarationNodes,
     inheritedStrict = false,

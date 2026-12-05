@@ -53,7 +53,7 @@ export function copyDeclarationPlan(plan: ScriptDeclarationPlan): ScriptDeclarat
         ? result
         : { ...result, legacyBlockFunctions: plan.legacyBlockFunctions.slice() };
 }
-function copySite(site: DeclarationSite): DeclarationSite {
+export function copySite(site: DeclarationSite): DeclarationSite {
     return {
         name: site.name,
         start: site.start,

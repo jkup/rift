@@ -85,11 +85,12 @@ for (let i = 0; i < cases.length; i++) {
         "case " + i,
     );
 }
-for (const source of ["function* f(a,a){}", "var f=function* (a,a){};"]) {
+for (const source of ["function* f(a,a){return a}", "var f=function* (a,a){return a};"]) {
     const realm = new Realm((_line: string): void => {}, "script");
+    const result = run(source + "f(1,2).next().value", realm, createScriptSession());
     check(
-        prepareBoundedScript({ id: "unsupported", text: source }, realm).kind === "blocked",
-        "boundary " + source,
+        result.type === "normal" && result.value.kind === "number" && result.value.value === 2,
+        "sloppy duplicate parameter: " + source,
     );
 }
 const A = new Realm((_line: string): void => {}, "script"),

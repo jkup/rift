@@ -498,6 +498,7 @@ export const guestDriverExpectations = {
     "class-early-error-certification": { stdout: "class early error certification passed\n" },
     "call-target-certification": { stdout: "call target certification passed\n" },
     "call-target-runtime": { stdout: "call target runtime passed\n" },
+    "formal-parameter-certification": { stdout: "formal parameter certification passed\n" },
     "await-identifiers": { stdout: "await identifiers passed\n" },
     "yield-identifiers": { stdout: "yield identifiers passed\n" },
     "ordinary-identifiers": { stdout: "ordinary identifiers passed\n" },

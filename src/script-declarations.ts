@@ -1,3 +1,4 @@
+import { copySite } from "./script-plan-snapshot.js";
 import {
     declarationConflict,
     certifyDeclarationConflicts,
@@ -566,8 +567,9 @@ export function collectStrictParameterAudit(
     body: Stmt[],
     tokens: Token[],
     bindings: Map<number, ParsedBinding[]>,
+    inheritedStrict = false,
 ): StrictParameterAudit {
-    const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, false);
+    const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, inheritedStrict);
     analysis.collect(body);
     return analysis.auditStrictParameters();
 }
@@ -593,15 +595,6 @@ export function collectBoundedScriptParameterRejection(
     const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, inheritedStrict);
     analysis.collect(body);
     return analysis.certifyParameterPreparation();
-}
-
-function copySite(site: DeclarationSite): DeclarationSite {
-    return {
-        name: site.name,
-        start: site.start,
-        end: site.end,
-        loc: { line: site.loc.line, column: site.loc.column },
-    };
 }
 
 class DeclarationCollector {

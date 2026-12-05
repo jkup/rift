@@ -335,7 +335,7 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 4160
+            "value": 4127
         },
         {
             "filename": "src/parser.ts",
@@ -395,13 +395,13 @@
             "filename": "src/parser.ts",
             "name": "Parser.classDefinition.callback",
             "rule": "functionLines",
-            "value": 177
+            "value": 173
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.objectExpression.callback",
             "rule": "functionLines",
-            "value": 164
+            "value": 157
         },
         {
             "filename": "src/parser.ts",
@@ -413,13 +413,13 @@
             "filename": "src/parser.ts",
             "name": "Parser.parenthesizedExpression.callback",
             "rule": "functionLines",
-            "value": 145
+            "value": 138
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.primary.callback",
             "rule": "functionLines",
-            "value": 510
+            "value": 503
         },
         {
             "filename": "src/parser.ts",
@@ -491,7 +491,7 @@
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2130
+            "value": 2124
         },
         {
             "filename": "src/script-declarations.ts",

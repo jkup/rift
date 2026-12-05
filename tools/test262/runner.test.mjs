@@ -148,6 +148,35 @@ test("sloppy call targets produce runtime errors after evaluating only the targe
     assert.equal(result.observation.testBodyEvaluated, true);
 });
 
+test("formal parameter errors are certified without executing the negative body", async () => {
+    const sources = [
+        "(a,a)=>{};",
+        "function f(a=1){'use strict';}",
+        "({get x(a){}});",
+        "class C{m(a,a){}}",
+    ];
+    for (const [index, source] of sources.entries()) {
+        const rows = await prepare(
+            "formal-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "throw new Test262Error('body ran');" + source,
+        );
+        for (const row of rows) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.testBodyEvaluated, false);
+        }
+    }
+    const rows = await prepare(
+        "formal-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "(a,a)=>{}; import('x');",
+    );
+    for (const row of rows) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("Test262 services preserve globals, realm identity, errors and buffer detachment", async () => {
     const rows = await prepare(
         "host-services",
