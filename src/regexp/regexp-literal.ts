@@ -1,3 +1,5 @@
+import { identifierContinue } from "../identifier-scan.js";
+
 export type RegExpLiteralScan =
     | { kind: "ready"; pattern: string; flags: string; start: number; end: number }
     | { kind: "syntax-error" | "unsupported"; message: string; offset: number }
@@ -5,15 +7,6 @@ export type RegExpLiteralScan =
 
 function lineTerminator(unit: string): boolean {
     return unit === "\n" || unit === "\r" || unit === "\u2028" || unit === "\u2029";
-}
-function asciiIdentifierPart(unit: string): boolean {
-    return (
-        (unit >= "a" && unit <= "z") ||
-        (unit >= "A" && unit <= "Z") ||
-        (unit >= "0" && unit <= "9") ||
-        unit === "$" ||
-        unit === "_"
-    );
 }
 
 export function scanRegExpLiteral(source: string, start: number): RegExpLiteralScan {
@@ -56,15 +49,12 @@ export function scanRegExpLiteral(source: string, start: number): RegExpLiteralS
         if (unit === "/" && !inClass) {
             const bodyEnd = position++;
             const flagsStart = position;
-            while (asciiIdentifierPart(source.charAt(position))) {
-                position++;
-            }
-            if (source.charCodeAt(position) > 127 && !lineTerminator(source.charAt(position))) {
-                return {
-                    kind: "unsupported",
-                    message: "non-ASCII regular expression flag boundary",
-                    offset: position,
-                };
+            while (position < source.length) {
+                const code = source.codePointAt(position) ?? 0;
+                if (!identifierContinue(code)) {
+                    break;
+                }
+                position += code > 0xffff ? 2 : 1;
             }
             return {
                 kind: "ready",

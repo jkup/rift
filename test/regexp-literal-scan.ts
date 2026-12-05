@@ -51,12 +51,11 @@ for (const line of ["\n", "\r", "\u2028", "\u2029"]) {
         );
     }
 }
-for (const suffix of ["é", "😀", "\u200c", "\u00a0"]) {
-    const result = scanRegExpLiteral("/a/g" + suffix, 0);
-    check(
-        result.kind === "unsupported" && result.offset === 4,
-        "Unicode flag boundary stays explicit",
-    );
+for (const suffix of ["é", "\u0300", "\u200c", "\u200d", "\u{10400}", "\u{1d7ce}"]) {
+    ready("/a/g" + suffix + ";", "a", "g" + suffix, 4 + suffix.length);
+}
+for (const suffix of ["😀", "\u00a0", "\ufeff", "\u2000", "\u3000", "\ud800", "\udc00"]) {
+    ready("/a/g" + suffix, "a", "g", 4);
 }
 const maximum = "/" + "a".repeat(99998) + "/";
 ready(maximum, "a".repeat(99998), "", 100000);

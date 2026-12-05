@@ -68,6 +68,19 @@ passes("eval('/a/.test(\"a\")')&&Function('return /b/.test(\"b\")')();");
 passes("var ok=false;try{eval('/a/gg')}catch(e){ok=e instanceof SyntaxError}ok;");
 passes("var ok=false;try{Function('return /(/')}catch(e){ok=e instanceof SyntaxError}ok;");
 passes("var ok=false;try{new Function('return /a/z')}catch(e){ok=e instanceof SyntaxError}ok;");
+for (const space of [
+    "\u00a0",
+    "\u1680",
+    "\u2000",
+    "\u2007",
+    "\u202f",
+    "\u205f",
+    "\u3000",
+    "\ufeff",
+]) {
+    passes("/a/g" + space + ".test('a')");
+    passes("var r=/a/" + space + ";r.test('a')");
+}
 
 check(
     parseBoundedScriptDeclarationPlan({ id: "lookahead-admission", text: "/(?=a)/;" }).kind ===
@@ -83,6 +96,12 @@ for (const text of [
     "/a/z;",
     "/a/0;",
     "/a/uv;",
+    "/a/gé;",
+    "/a/\u0300;",
+    "/a/\u200c;",
+    "/a/\u200d;",
+    "/a/\u{10400};",
+    "/a/\u{1d7ce};",
     "if(false)/[z-a]/;",
     "function f(){return /a{3,2}/}",
 ]) {
@@ -115,7 +134,7 @@ for (const text of ["/a/u;", "/a/v;", "/(?<x>a)/;"]) {
         );
     }
 }
-for (const text of ["/a", "/[a/", "/a\n/", "/a\\\n/", "/a/gé"]) {
+for (const text of ["/a", "/[a/", "/a\n/", "/a\\\n/"]) {
     const plan = parseBoundedScriptDeclarationPlan({ id: "literal-lexical", text });
     check(
         plan.kind === "blocked" &&
@@ -124,7 +143,15 @@ for (const text of ["/a", "/[a/", "/a\n/", "/a\\\n/", "/a/gé"]) {
         "uncovered lexical form: " + text,
     );
 }
-for (const text of ['/a/gg; import x from "x";', "/(/; @", "/a/gg; let = ;"]) {
+for (const text of [
+    '/a/gg; import x from "x";',
+    "/(/; @",
+    "/a/gg; let = ;",
+    "/a/gé; import('x');",
+    "with({}){} /a/\u200c;",
+    "/a/g😀;",
+    "/a/\\u0067;",
+]) {
     const plan = parseBoundedScriptDeclarationPlan({ id: "literal-incomplete-coverage", text });
     check(
         plan.kind === "blocked" && plan.rejection.kind === "unsupported-syntax",
