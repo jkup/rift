@@ -36,6 +36,14 @@ function negative(
 }
 for (const text of [
     "x y;",
+    "function f,g(){}",
+    "function f,g,h(a){return a;}",
+    "function obj.f(){}",
+    "function obj.inner.f(a){return a;}",
+    "var f=function a.b(){};",
+    "async function f,g(){}",
+    "function* f,g(){}",
+    "async function f(){class C{static{await 0;}}}",
     "#field;",
     "class C{#field;m(){#field;}}",
     "var x=#field;",
@@ -232,7 +240,12 @@ for (const keyword of [
     negative(keyword + "=1;", false);
     negative(keyword + "=1;", true);
 }
-for (const text of ["async function f(){let\nawait 0;}", "function* f(){let\nyield 0;}"]) {
+for (const text of [
+    "async function f(){let\nawait 0;}",
+    "function* f(){let\nyield 0;}",
+    "class {}=1;",
+    "class extends Object{}",
+]) {
     negative(text, false, "restricted-identifier");
     negative(text, true, "restricted-identifier");
 }
@@ -284,6 +297,12 @@ for (const invalid of [
 }
 // Extra header operands must remain visible to the rejection audit.
 for (const text of [
+    "function f,g(a=import('veto')){}",
+    "function obj.f(){import('veto');}",
+    "function f,g(){let q;let q;}",
+    "class extends import('veto'){}",
+    "class {m(){import('veto');}}",
+    "async function f(){class C{static{await import('veto');}}}",
     "for(;;a;import('veto')){}",
     "for(x of [],import('veto')){}",
     "for(;;a;function(){let q;let q;}){}",
@@ -397,6 +416,11 @@ for (const text of [
     "function F(){this.ok=new.target===F}new F().ok",
     "class C{#x=2;m(){const {x}= {x:this.#x};return x}}new C().m()===2",
     "var x={'}':1};x['}']===1",
+    "function f(a,b){return a+b}f(1,2)===3",
+    "var f=function named(a){return a};f(2)===2",
+    "var C=class extends Object{};new C() instanceof Object",
+    "var C=class {};typeof C==='function'",
+    "class C{static{async function f(){await 0;}}}typeof C==='function'",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "grammar-valid", text },

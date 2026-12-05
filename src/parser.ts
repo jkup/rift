@@ -19,6 +19,7 @@ import {
 } from "./parser-grammar-boundaries.js";
 import { parseSwitchStatement } from "./parser-switch-statement.js";
 import { parseFunctionDeclaration } from "./parser-function-declaration.js";
+import { expectFunctionParameters } from "./parser-function-grammar.js";
 import { parseResourceDeclarationList, containsResourceDeclaration } from "./parser-resources.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import { optionalChain } from "./parser-optional-chain.js";
@@ -546,11 +547,10 @@ export class Parser {
         }
         if (this.structuralPlan() && this.at("class")) {
             this.take();
-            return {
-                kind: "class-declaration",
-                loc,
-                value: this.classDefinition(loc, start, true),
-            };
+            const value = this.classDefinition(loc, start, true);
+            return value.name === null
+                ? { kind: "expression", loc, expression: value }
+                : { kind: "class-declaration", loc, value };
         }
         if (this.structuralPlan() && this.eat("switch")) {
             return parseSwitchStatement(this, loc);
@@ -1125,7 +1125,7 @@ export class Parser {
         loc: Location,
         arrow: boolean,
     ): { params: string[]; rest: boolean; parameters: FormalParameter[] } {
-        this.expect("(");
+        expectFunctionParameters(this);
         const params: string[] = [];
         const parameters: FormalParameter[] = [];
         let rest = false;
@@ -1827,10 +1827,10 @@ export class Parser {
             name = { name: text, start: token.start, end: token.end, loc: token.loc };
         }
         if (declaration && name === null) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
+            this.grammarFailure(
                 "class declaration requires a name",
                 loc,
+                "parse.binding-identifier",
             );
         }
         const heritage = this.eat("extends") ? this.expression(14) : null;
@@ -2031,10 +2031,10 @@ export class Parser {
         this.superContext = "method";
         const body = this.list(true, []);
         if (this.awaits.length !== 0) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+            this.grammarFailure(
                 "await is forbidden in a static block",
                 this.awaits[0].loc,
+                "parse.unexpected",
             );
         }
         this.functions = functions;

@@ -335,7 +335,7 @@
             "filename": "src/parser.ts",
             "name": "Parser.statementInner.callback",
             "rule": "functionLines",
-            "value": 257
+            "value": 256
         },
         {
             "filename": "src/parser.ts",
