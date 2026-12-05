@@ -1,3 +1,4 @@
+import { catchRestriction } from "./script-catch-conflicts.js";
 import type {
     LexicalStatementCandidate,
     LexicalStatementAudit,
@@ -130,7 +131,7 @@ export function collectBoundedScriptPreparation(
 ): DeclarationPlanResult {
     const analysis = new DeclarationCollector(unit, tokens, bindings, nodes, true, inheritedStrict);
     analysis.collect(body);
-    const ordinary = analysis.project(false, true);
+    const ordinary = analysis.certifyCatchPreparation(analysis.project(false, true));
     const audit = analysis.audit();
     return certifyDeclarationConflicts(ordinary, audit);
 }
@@ -1500,6 +1501,7 @@ class DeclarationCollector {
         ignoreStrictParameters = false,
         certifyStrictSyntax = false,
         ignoredRestriction: "none" | "statement" | "expression" = "none",
+        ignoreCatchConflicts = false,
     ): DeclarationPlanResult {
         const labelled = this.strictLabelledFunctions[0];
         const statement = labelled ?? this.strictConditionalFunctions[0];
@@ -1661,54 +1663,20 @@ class DeclarationCollector {
                     functions.add(declaration.site.name);
                 }
             }
-            if (scope.kind === "catch") {
-                const parameter = scope.catchParameter;
-                const handler = this.scopes[scope.id + 1];
-                if (scope.catchBindings !== undefined) {
-                    const conflict = this.catchPatternConflict(scope);
-                    if (conflict !== null) {
-                        return {
-                            kind: "blocked",
-                            goal: "Script",
-                            unit: this.unit,
-                            rejection: {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.declaration-statement",
-                            },
-                            diagnostic: {
-                                phase: "parse",
-                                name: "SyntaxError",
-                                message: "catch pattern binding conflict",
-                                loc: conflict.loc,
-                            },
-                        };
-                    }
-                } else {
-                    if (parameter === null || handler.parent !== scope.id) {
-                        throw new Error("invalid catch scope");
-                    }
-                    if (
-                        (!this.bounded && !scope.strict) ||
-                        handler.lexicalNames.includes(parameter.name) ||
-                        (!this.bounded && handler.varNames.includes(parameter.name))
-                    ) {
-                        return {
-                            kind: "blocked",
-                            goal: "Script",
-                            unit: this.unit,
-                            rejection: {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.declaration-statement",
-                            },
-                            diagnostic: {
-                                phase: "parse",
-                                name: "SyntaxError",
-                                message: "unsupported catch binding conflict or non-strict catch",
-                                loc: parameter.loc,
-                            },
-                        };
-                    }
-                }
+            const catchIssue = ignoreCatchConflicts
+                ? null
+                : catchRestriction(scope, this.scopes, this.bounded);
+            if (catchIssue !== null) {
+                return {
+                    kind: "blocked",
+                    goal: "Script",
+                    unit: this.unit,
+                    rejection: {
+                        kind: "unsupported-syntax",
+                        capabilityCode: "parse.declaration-statement",
+                    },
+                    diagnostic: catchIssue,
+                };
             }
             const conflict = declarationConflict(scope, this.declarations);
             if (conflict !== null) {
@@ -1741,28 +1709,6 @@ class DeclarationCollector {
         };
         const legacyBlockFunctions = this.legacyBlockFunctions();
         return legacyBlockFunctions.length === 0 ? plan : { ...plan, legacyBlockFunctions };
-    }
-    private catchPatternConflict(scope: MutableScope): DeclarationSite | null {
-        const bindings = scope.catchBindings;
-        if (bindings === undefined) {
-            return null;
-        }
-        const handler = this.scopes[scope.id + 1];
-        if (scope.catchParameter !== null || handler.parent !== scope.id) {
-            throw new Error("invalid catch pattern scope");
-        }
-        const names = new Set<string>();
-        for (const site of bindings) {
-            if (
-                names.has(site.name) ||
-                handler.lexicalNames.includes(site.name) ||
-                handler.varNames.includes(site.name)
-            ) {
-                return site;
-            }
-            names.add(site.name);
-        }
-        return null;
     }
     private legacyBlockFunctions(): number[] {
         const result: number[] = [];
@@ -1965,38 +1911,45 @@ class DeclarationCollector {
             },
         };
     }
-    private auditCatchRestrictions(): BlockFunctionAudit | null {
-        // An earlier ordinary conflict must not hide a later catch restriction.
+    certifyCatchPreparation(ordinary: DeclarationPlanResult): DeclarationPlanResult {
+        if (
+            ordinary.kind !== "blocked" ||
+            ordinary.rejection.kind !== "unsupported-syntax" ||
+            ordinary.rejection.capabilityCode !== "parse.declaration-statement"
+        ) {
+            return ordinary;
+        }
+        let matched = false;
         for (const scope of this.scopes) {
-            if (scope.kind !== "catch") {
-                continue;
+            const issue = catchRestriction(scope, this.scopes, true);
+            if (
+                issue !== null &&
+                issue.message === ordinary.diagnostic.message &&
+                issue.loc.line === ordinary.diagnostic.loc.line &&
+                issue.loc.column === ordinary.diagnostic.loc.column
+            ) {
+                matched = true;
+                break;
             }
-            const parameter = scope.catchParameter;
-            const handler = this.scopes[scope.id + 1];
-            if (scope.catchBindings !== undefined) {
-                const conflict = this.catchPatternConflict(scope);
-                if (conflict !== null) {
-                    return {
-                        kind: "blocked",
-                        reason: "scope-restriction",
-                        rejection: {
-                            kind: "unsupported-syntax",
-                            capabilityCode: "parse.declaration-statement",
-                        },
-                        diagnostic: {
-                            phase: "parse",
-                            name: "SyntaxError",
-                            message: "catch pattern binding conflict",
-                            loc: conflict.loc,
-                        },
-                    };
-                }
-                continue;
-            }
-            if (parameter === null || handler.parent !== scope.id) {
-                throw new Error("invalid catch scope");
-            }
-            if (handler.lexicalNames.includes(parameter.name)) {
+        }
+        if (!matched) {
+            return ordinary;
+        }
+        // Suppress only the proven catch restrictions during a fresh whole-plan
+        // scope audit. Public planners and isolated audits keep their old veto.
+        const audit = this.audit(false, "none", true);
+        if (audit.kind === "blocked") {
+            return ordinary;
+        }
+        return {
+            ...ordinary,
+            rejection: { kind: "syntax-error", ruleCode: "declaration-conflict" },
+        };
+    }
+    private auditCatchRestrictions(): BlockFunctionAudit | null {
+        for (const scope of this.scopes) {
+            const diagnostic = catchRestriction(scope, this.scopes, true);
+            if (diagnostic !== null) {
                 return {
                     kind: "blocked",
                     reason: "scope-restriction",
@@ -2004,12 +1957,7 @@ class DeclarationCollector {
                         kind: "unsupported-syntax",
                         capabilityCode: "parse.declaration-statement",
                     },
-                    diagnostic: {
-                        phase: "parse",
-                        name: "SyntaxError",
-                        message: "unsupported catch binding conflict or non-strict catch",
-                        loc: parameter.loc,
-                    },
+                    diagnostic,
                 };
             }
         }
@@ -2018,8 +1966,14 @@ class DeclarationCollector {
     audit(
         ignoreStrictParameters = false,
         ignoredRestriction: "none" | "statement" | "expression" = "none",
+        ignoreCatchConflicts = false,
     ): BlockFunctionAudit {
-        const ordinary = this.project(ignoreStrictParameters, false, ignoredRestriction);
+        const ordinary = this.project(
+            ignoreStrictParameters,
+            false,
+            ignoredRestriction,
+            ignoreCatchConflicts,
+        );
         if (ordinary.kind === "blocked") {
             return {
                 kind: "blocked",
@@ -2028,7 +1982,7 @@ class DeclarationCollector {
                 rejection: ordinary.rejection,
             };
         }
-        const catchRestriction = this.auditCatchRestrictions();
+        const catchRestriction = ignoreCatchConflicts ? null : this.auditCatchRestrictions();
         if (catchRestriction !== null) {
             return catchRestriction;
         }

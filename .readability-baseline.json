@@ -437,7 +437,7 @@
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2047
+            "value": 2000
         },
         {
             "filename": "src/script-declarations.ts",
@@ -461,7 +461,7 @@
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.project.callback",
             "rule": "functionLines",
-            "value": 242
+            "value": 209
         },
         {
             "filename": "src/script-declarations.ts",

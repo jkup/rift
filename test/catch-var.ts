@@ -1,7 +1,11 @@
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
-import { auditBoundedScriptNumericAssignments, parseDeclarationPlan } from "../src/parser.js";
+import {
+    auditBoundedScriptNumericAssignments,
+    parseDeclarationPlan,
+    parseBoundedScriptDeclarationPlan,
+} from "../src/parser.js";
 function check(ok: boolean, message: string): void {
     if (!ok) {
         throw new Error(message);
@@ -77,6 +81,65 @@ check(
     auditBoundedScriptNumericAssignments("42=1;try{}catch(e){var e}").kind === "eligible",
     "catch var no longer vetoes numeric audit",
 );
+for (const strict of [false, true]) {
+    for (const source of [
+        "try{}catch(x){let x;}",
+        "try{}catch(x){const x=0;}",
+        "try{}catch(x){function x(){}}",
+        "try{}catch(x){class x{}}",
+        "try{}catch(x){using x=null;}",
+        "try{}catch([x,x]){}",
+        "try{}catch({x:a,y:a}){}",
+        "try{}catch({x}){var x;}",
+        "try{}catch([x]){{var x;}}",
+        "try{}catch([x]){for(var x of []){}}",
+        "try{}catch({x}){let x;}",
+    ]) {
+        let effects = 0;
+        const text = (strict ? "'use strict';" : "") + "console.log('must not run');" + source;
+        const result = prepareBoundedScript(
+            { id: "catch-conflict", text },
+            new Realm((_line: string) => {
+                effects++;
+            }, "script"),
+        );
+        check(
+            result.kind === "blocked" &&
+                result.rejection.kind === "syntax-error" &&
+                result.rejection.ruleCode === "declaration-conflict",
+            "catch syntax: " + text,
+        );
+        check(effects === 0, "catch preparation is inert");
+        const plan = parseBoundedScriptDeclarationPlan({ id: "catch-plan", text });
+        check(
+            plan.kind === "blocked" && plan.rejection.kind === "unsupported-syntax",
+            "public catch plan stays unsupported",
+        );
+    }
+    for (const source of [
+        "var ok=false;try{throw [7]}catch([x]){{let x=8;}ok=x===7}ok",
+        "var ok=false;try{throw [7]}catch([x]){function f(){var x=8;return x}ok=x===7&&f()===8}ok",
+        "var ok=false;try{throw {x:7}}catch({x}){{const x=8;}ok=x===7}ok",
+    ]) {
+        const result = run((strict ? "'use strict';" : "") + source);
+        check(
+            result.type === "normal" && result.value.kind === "boolean" && result.value.value,
+            "nearby valid: " + source,
+        );
+    }
+}
+for (const other of ["import('veto');", "var q=;", "(".repeat(300) + "0" + ")".repeat(300)]) {
+    for (const text of ["try{}catch(x){let x;}" + other, other + "try{}catch(x){let x;}"]) {
+        const prepared = prepareBoundedScript(
+            { id: "catch-veto", text },
+            new Realm((_line: string) => {}, "script"),
+        );
+        check(
+            prepared.kind === "blocked" && prepared.rejection.kind !== "syntax-error",
+            "catch whole-source veto",
+        );
+    }
+}
 const limited = run("try{throw 1}catch(e){var e;while(true){}}", 100);
 check(limited.type === "throw" && limited.origin.kind === "resource-limit", "fatal budget");
 console.log("Catch var declarations passed");
