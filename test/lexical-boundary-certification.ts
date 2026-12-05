@@ -108,6 +108,7 @@ for (const grammar of ["const x;", "({a:1 b:2});", "({#x(){}});", "for(let x=1 i
         }
     }
 }
+negative("function f(){/*");
 for (const other of ["import('x');", "import('veto');", "var q=;", "let q;let q;"]) {
     for (const text of [
         other + "var x='a\nb';",
@@ -126,7 +127,7 @@ for (const other of ["import('x');", "import('veto');", "var q=;", "let q;let q;
     }
 }
 for (const text of [
-    "function f(){/*",
+    "function f(){import('veto');/*",
     "var x=`unfinished",
     "/a",
     "/[a/",

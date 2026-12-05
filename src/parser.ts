@@ -1,5 +1,12 @@
+import { parseStatementBoundary } from "./parser-statement-boundaries.js";
 import { parseTryStatement } from "./parser-try-statement.js";
-import { parseForOperand, expectLoopToken, finishLoopHeader } from "./parser-loop-grammar.js";
+import { finishLoopHeader } from "./parser-loop-grammar.js";
+import {
+    expectGrammarToken,
+    parseRequiredOperand,
+    parseStatementCondition,
+} from "./parser-grammar-boundaries.js";
+import { parseSwitchStatement } from "./parser-switch-statement.js";
 import { parseFunctionDeclaration } from "./parser-function-declaration.js";
 import { parseResourceDeclarationList, containsResourceDeclaration } from "./parser-resources.js";
 import { literalPropertyName } from "./parser-token-values.js";
@@ -79,10 +86,8 @@ import type {
     FunctionSource,
     FormalParameter,
     DeclarationSite,
-    SwitchClause,
     VarStmt,
     ForEachStmt,
-    TryFinallyStmt,
 } from "./syntax.js";
 
 const RESERVED =
@@ -351,7 +356,7 @@ export class Parser {
             body.push(stmt);
         }
         if (braced) {
-            this.expect("}");
+            expectGrammarToken(this, "}");
         }
         return body;
     }
@@ -544,20 +549,20 @@ export class Parser {
                 value: this.classDefinition(loc, start, true),
             };
         }
-        if (this.eat(";")) {
-            return { kind: "empty", loc };
-        }
-        if (this.eat("{")) {
-            return { kind: "block", loc, body: this.list(true, []) };
+        const boundary = parseStatementBoundary(
+            this,
+            this.boundedPlan(),
+            auditsGrammar(this.purpose),
+        );
+        if (boundary !== null) {
+            return boundary;
         }
         if (this.structuralPlan() && this.eat("switch")) {
-            return this.switchStatement(loc);
+            return parseSwitchStatement(this, loc);
         }
         if (this.boundedPlan() && this.eat("with")) {
             this.withCandidates.push(loc);
-            this.expect("(");
-            const object = this.expression(0);
-            this.expect(")");
+            const object = parseStatementCondition(this);
             return { kind: "with", loc, object, body: this.branch("with-body") };
         }
         if (this.structuralPlan() && this.eat("try")) {
@@ -594,9 +599,7 @@ export class Parser {
             );
         }
         if (this.eat("if")) {
-            this.expect("(");
-            const test = this.expression(0);
-            this.expect(")");
+            const test = parseStatementCondition(this);
             const consequent = this.branch("if-consequent");
             const alternate = this.eat("else") ? this.branch("if-alternate") : null;
             return { kind: "if", loc, test, consequent, alternate };
@@ -656,7 +659,7 @@ export class Parser {
                 }
             } else if (!this.at(";")) {
                 const first = this.current(),
-                    expression = parseForOperand(this, 0, false);
+                    expression = parseRequiredOperand(this, 0, false);
                 if (this.at("of") || this.at("in")) {
                     const kind = this.take().text === "of" ? "for-of" : "for-in";
                     return this.forExpressionHead(first, expression, kind, loc, start, awaited);
@@ -666,10 +669,10 @@ export class Parser {
             if (awaited) {
                 this.controlFailure("for-await requires of", loc, "parse.unexpected");
             }
-            expectLoopToken(this, ";");
-            const test = this.at(";") ? null : parseForOperand(this);
-            expectLoopToken(this, ";");
-            const update = finishLoopHeader(this, this.at(")") ? null : parseForOperand(this));
+            expectGrammarToken(this, ";");
+            const test = this.at(";") ? null : parseRequiredOperand(this);
+            expectGrammarToken(this, ";");
+            const update = finishLoopHeader(this, this.at(")") ? null : parseRequiredOperand(this));
             this.loops++;
             const body = this.branch("for-body");
             this.loops--;
@@ -693,17 +696,13 @@ export class Parser {
             this.loops++;
             const body = this.branch("do-while-body");
             this.loops--;
-            this.expect("while");
-            this.expect("(");
-            const test = this.expression(0);
-            this.expect(")");
+            expectGrammarToken(this, "while");
+            const test = parseStatementCondition(this);
             this.eat(";");
             return { kind: "do-while", loc, test, body };
         }
         if (this.eat("while")) {
-            this.expect("(");
-            const test = this.expression(0);
-            this.expect(")");
+            const test = parseStatementCondition(this);
             this.loops++;
             const body = this.branch("while-body");
             this.loops--;
@@ -791,81 +790,7 @@ export class Parser {
         this.statementTerminator();
         return { kind: "expression", loc, expression };
     }
-    private switchStatement(loc: Location): Stmt {
-        this.expect("(");
-        const discriminant = this.expression(0);
-        this.expect(")");
-        const brace = this.current();
-        this.expect("{");
-        const clauses: SwitchClause[] = [],
-            body: Stmt[] = [];
-        let hasDefault = false;
-        this.switches++;
-        while (this.error === null && this.current().kind !== "eof" && !this.at("}")) {
-            const keyword = this.current();
-            let test: Expr | null = null;
-            if (this.eat("case")) {
-                test = this.expression(0);
-            } else if (this.eat("default")) {
-                if (hasDefault) {
-                    this.controlFailure(
-                        "expected case or unique default",
-                        keyword.loc,
-                        "parse.expected-token",
-                    );
-                }
-                hasDefault = true;
-            } else {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
-                    "expected case or unique default",
-                    keyword.loc,
-                );
-                break;
-            }
-            this.expect(":");
-            const statements: Stmt[] = [];
-            while (
-                this.error === null &&
-                this.current().kind !== "eof" &&
-                !this.at("case") &&
-                !this.at("default") &&
-                !this.at("}")
-            ) {
-                const statement = this.statement();
-                if (containsResourceDeclaration(statement)) {
-                    this.grammarFailure(
-                        "resource declarations require a block in switch clauses",
-                        statement.loc,
-                    );
-                }
-                statements.push(statement);
-                body.push(statement);
-            }
-            clauses.push({
-                loc: keyword.loc,
-                start: keyword.start,
-                end: this.token(this.index - 1).end,
-                test,
-                body: statements,
-            });
-        }
-        this.switches--;
-        this.expect("}");
-        return {
-            kind: "switch",
-            loc,
-            discriminant,
-            caseBlock: {
-                loc: brace.loc,
-                start: brace.start,
-                end: this.token(this.index - 1).end,
-                clauses,
-                body,
-            },
-        };
-    }
-    private controlFailure(message: string, loc: Location, capabilityCode: SyntaxCapability): void {
+    controlFailure(message: string, loc: Location, capabilityCode: SyntaxCapability): void {
         if (this.purpose === "bounded-control-audit") {
             this.earlyErrorCandidates.push(loc);
             return;
@@ -950,21 +875,6 @@ export class Parser {
         }
         return token.text;
     }
-    finishTry(loc: Location, body: TryFinallyStmt["body"]): Stmt {
-        if (!this.eat("finally")) {
-            return body;
-        }
-        const finalizer = this.statement();
-        if (finalizer.kind !== "block") {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
-                "finally requires a block",
-                finalizer.loc,
-            );
-            return { kind: "empty", loc };
-        }
-        return { kind: "try-finally", loc, body, finalizer };
-    }
     private forExpressionHead(
         first: Token,
         expression: Expr,
@@ -1002,7 +912,7 @@ export class Parser {
     ): Stmt {
         this.grammarFailure("invalid for-in/of declaration", this.current().loc);
         const kind = this.take().text;
-        const iterable = finishLoopHeader(this, parseForOperand(this, kind === "in" ? 0 : 1));
+        const iterable = finishLoopHeader(this, parseRequiredOperand(this, kind === "in" ? 0 : 1));
         this.loops++;
         const body = this.branch("for-body");
         this.loops--;
@@ -1025,7 +935,10 @@ export class Parser {
         if (awaited && kind !== "for-of") {
             this.controlFailure("for-await requires of", loc, "parse.unexpected");
         }
-        const iterable = finishLoopHeader(this, parseForOperand(this, kind === "for-in" ? 0 : 1));
+        const iterable = finishLoopHeader(
+            this,
+            parseRequiredOperand(this, kind === "for-in" ? 0 : 1),
+        );
         this.loops++;
         const body = this.branch("for-body");
         this.loops--;

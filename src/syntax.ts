@@ -44,6 +44,8 @@ export type BlockStmt = {
     loc: Location;
     body: Stmt[];
     synthetic?: "conditional-function";
+    // Explicit extent for rejection-only blocks whose braces are malformed.
+    auditEnd?: number;
 };
 export type SwitchClause = {
     loc: Location;

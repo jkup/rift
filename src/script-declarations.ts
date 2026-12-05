@@ -1,3 +1,4 @@
+import { blockScopeSpan } from "./script-block-scope.js";
 import { catchRestriction } from "./script-catch-conflicts.js";
 import type {
     LexicalStatementCandidate,
@@ -910,29 +911,23 @@ class DeclarationCollector {
             }
             case "block": {
                 const index = this.tokenIndex(node.loc);
-                let start = this.tokens[index].start,
-                    end = this.closingBraces.get(index);
-                if (node.synthetic === "conditional-function") {
-                    const declaration = node.body[0];
-                    if (
-                        node.body.length !== 1 ||
-                        declaration.kind !== "function" ||
-                        declaration.source === null ||
-                        declaration.source.generator === true ||
-                        declaration.source.async === true
-                    ) {
-                        throw new Error("invalid conditional function block");
-                    }
-                    start = declaration.source.start;
-                    end = declaration.source.end;
-                    if (this.scopes[scope].strict) {
-                        this.strictConditionalFunctions.push(node.loc);
-                    }
+                const span = blockScopeSpan(
+                    node,
+                    this.tokens[index],
+                    this.closingBraces.get(index),
+                    this.nodes === null,
+                );
+                if (node.synthetic === "conditional-function" && this.scopes[scope].strict) {
+                    this.strictConditionalFunctions.push(node.loc);
                 }
-                if (end === undefined) {
-                    throw new Error("missing closing brace");
-                }
-                const id = this.scope("block", scope, start, end, this.scopes[scope].strict, []);
+                const id = this.scope(
+                    "block",
+                    scope,
+                    span.start,
+                    span.end,
+                    this.scopes[scope].strict,
+                    [],
+                );
                 if (this.nodes !== null) {
                     this.nodes.scopes.set(id, { node, body: node.body });
                 }

@@ -505,6 +505,7 @@ test("string and comment boundaries are certified without executing malformed to
         'var x="a\rb";',
         "'dangling\\",
         "/*unfinished",
+        "function f(){/*unfinished",
     ]) {
         for (const row of await prepare(
             "lexical-boundary-error",
@@ -521,7 +522,7 @@ test("string and comment boundaries are certified without executing malformed to
     for (const source of [
         "import('x');'unfinished",
         "'a\nb';import('x');",
-        "function f(){/*unfinished",
+        "function f(){import('veto');/*unfinished",
     ]) {
         for (const row of await prepare(
             "lexical-boundary-veto",
