@@ -145,6 +145,7 @@ const entries = [
     ["test/async-methods.ts", "async-methods"],
     ["test/async-iterator.ts", "async-iterator"],
     ["test/disposable-stack.ts", "disposable-stack"],
+    ["test/disposable-resource.ts", "disposable-resource"],
     ["test/array-buffer.ts", "array-buffer"],
     ["test/data-view.ts", "data-view"],
     ["test/typed-array.ts", "typed-array"],
