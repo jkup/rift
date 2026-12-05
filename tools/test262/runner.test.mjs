@@ -116,7 +116,6 @@ test("assignment-target certification parses the whole source before accepting a
     for (const [index, source] of [
         "(x + y) = 1; import('x');",
         "(x + y) = 1; @",
-        "f() = 1",
         "(x + y) = 1; let duplicate; let duplicate;",
     ].entries()) {
         for (const row of await prepare(
@@ -126,6 +125,15 @@ test("assignment-target certification parses the whole source before accepting a
         )) {
             assert.equal((await executeTest(row, execution)).status, "unsupported", source);
         }
+    }
+    for (const row of await prepare(
+        "call-target-mode",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "f() = 1;",
+    )) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, row.variant === "strict" ? "pass" : "unsupported");
+        assert.equal(result.observation.testBodyEvaluated, false);
     }
 });
 

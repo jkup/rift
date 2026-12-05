@@ -1,6 +1,14 @@
-import { parseStructuralSource, prepareBeforeAssignmentAudit } from "./parser.js";
+import {
+    parseStructuralSource,
+    parseStructuralPlan,
+    auditBoundedScriptNumericSeparators,
+    auditBoundedScriptLexicalStatements,
+    auditBoundedScriptNumericAssignments,
+} from "./parser.js";
+import { collectBoundedScriptParameterRejection } from "./script-declarations.js";
 import { certifyAssignmentTarget } from "./parser-assignment-audit.js";
 import { certifyClassDefinition } from "./parser-class-audit.js";
+import { callTargetsAreStrict } from "./parser-call-target-audit.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
 import type { SuperContext } from "./syntax.js";
 import type { DeclarationNodes, DeclarationPlanResult } from "./script-declarations.js";
@@ -85,5 +93,313 @@ export function parseBoundedScriptPreparation(
     if (audit.kind === "blocked" || audit.earlyErrorCandidates.length === 0) {
         return original;
     }
+    if (!callTargetsAreStrict(unit, audit, inheritedStrict)) {
+        return original;
+    }
     return certifyAssignmentTarget(original, audit, inheritedStrict, binding);
+}
+
+function prepareBeforeAssignmentAudit(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict = false,
+    newTargetAllowed = false,
+    superContext: SuperContext = "none",
+    privateNames: readonly string[] = [],
+): DeclarationPlanResult {
+    const original = prepareBeforeAsyncStatementAudit(
+        unit,
+        nodes,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (
+        original.kind !== "blocked" ||
+        original.rejection.kind !== "unsupported-syntax" ||
+        original.rejection.capabilityCode !== "parse.declaration-statement"
+    ) {
+        return original;
+    }
+    const audit = parseStructuralSource(
+        original.unit,
+        null,
+        true,
+        "async-statement",
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (audit.kind === "blocked") {
+        return original;
+    }
+    const first = audit.earlyErrorCandidates[0];
+    if (
+        first === undefined ||
+        first.line !== original.diagnostic.loc.line ||
+        first.column !== original.diagnostic.loc.column
+    ) {
+        return original;
+    }
+    return {
+        kind: "blocked",
+        goal: "Script",
+        unit: original.unit,
+        rejection: { kind: "syntax-error", ruleCode: "async-function-statement" },
+        diagnostic: original.diagnostic,
+    };
+}
+function prepareBeforeAsyncStatementAudit(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict: boolean,
+    newTargetAllowed: boolean,
+    superContext: SuperContext,
+    privateNames: readonly string[],
+): DeclarationPlanResult {
+    const original = prepareBeforeReturnAudit(
+        unit,
+        nodes,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (
+        original.kind !== "blocked" ||
+        original.rejection.kind !== "unsupported-syntax" ||
+        original.rejection.capabilityCode !== "parse.return-context"
+    ) {
+        return original;
+    }
+    const audit = parseStructuralSource(
+        original.unit,
+        null,
+        true,
+        "return",
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (audit.kind === "blocked") {
+        return original;
+    }
+    const first = audit.returnCandidates[0];
+    if (
+        first === undefined ||
+        first.loc.line !== original.diagnostic.loc.line ||
+        first.loc.column !== original.diagnostic.loc.column
+    ) {
+        return original;
+    }
+    return {
+        kind: "blocked",
+        goal: "Script",
+        unit: original.unit,
+        rejection: { kind: "syntax-error", ruleCode: "return-outside-function" },
+        diagnostic: original.diagnostic,
+    };
+}
+function prepareBeforeReturnAudit(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict: boolean,
+    newTargetAllowed: boolean,
+    superContext: SuperContext,
+    privateNames: readonly string[],
+): DeclarationPlanResult {
+    const original = prepareBeforeNumericSeparators(
+        unit,
+        nodes,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (
+        original.kind !== "blocked" ||
+        original.rejection.kind !== "unsupported-syntax" ||
+        (original.rejection.capabilityCode !== "lex.numeric-literal" &&
+            original.rejection.capabilityCode !== "lex.leading-zero")
+    ) {
+        return original;
+    }
+    const audit = auditBoundedScriptNumericSeparators(
+        original.unit.text,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (audit.kind !== "eligible") {
+        return original;
+    }
+    const first = audit.candidates[0];
+    if (first === undefined) {
+        throw new Error("eligible separator audit requires candidate");
+    }
+    return {
+        kind: "blocked",
+        goal: "Script",
+        unit: original.unit,
+        rejection: { kind: "syntax-error", ruleCode: "numeric-separator" },
+        diagnostic: {
+            phase: "parse",
+            name: "SyntaxError",
+            message: "invalid numeric separator",
+            loc: { line: first.loc.line, column: first.loc.column },
+        },
+    };
+}
+function prepareBeforeNumericSeparators(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict: boolean,
+    newTargetAllowed: boolean,
+    superContext: SuperContext,
+    privateNames: readonly string[],
+): DeclarationPlanResult {
+    const original = parseBoundedScriptPreparationBeforeLexicalAudit(
+        unit,
+        nodes,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (
+        original.kind !== "blocked" ||
+        original.rejection.kind !== "unsupported-syntax" ||
+        original.rejection.capabilityCode !== "parse.declaration-statement"
+    ) {
+        return original;
+    }
+    const audit = auditBoundedScriptLexicalStatements(
+        original.unit.text,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (audit.kind !== "eligible") {
+        return original;
+    }
+    const first = audit.candidates[0];
+    if (first === undefined) {
+        throw new Error("eligible lexical audit requires candidate");
+    }
+    return {
+        kind: "blocked",
+        goal: "Script",
+        unit: original.unit,
+        rejection: { kind: "syntax-error", ruleCode: "lexical-declaration-statement" },
+        diagnostic: {
+            phase: "parse",
+            name: "SyntaxError",
+            message: "lexical declaration is not allowed in Statement position",
+            loc: { line: first.keyword.loc.line, column: first.keyword.loc.column },
+        },
+    };
+}
+// Preserve D6 dispatch, its original rejection and retained nodes before retry.
+function parseBoundedScriptPreparationBeforeLexicalAudit(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict: boolean,
+    newTargetAllowed: boolean,
+    superContext: SuperContext,
+    privateNames: readonly string[],
+): DeclarationPlanResult {
+    const original = parseBoundedScriptPreparationBeforeNumericAudit(
+        unit,
+        nodes,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (
+        original.kind !== "blocked" ||
+        original.rejection.kind !== "unsupported-syntax" ||
+        original.rejection.capabilityCode !== "parse.assignment-target"
+    ) {
+        return original;
+    }
+    const audit = auditBoundedScriptNumericAssignments(
+        original.unit.text,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (audit.kind !== "eligible") {
+        return original;
+    }
+    const first = audit.candidates[0];
+    if (first === undefined) {
+        throw new Error("eligible numeric audit requires candidate");
+    }
+    return {
+        kind: "blocked",
+        goal: "Script",
+        unit: original.unit,
+        rejection: { kind: "syntax-error", ruleCode: "assignment-target" },
+        diagnostic: {
+            phase: "parse",
+            name: "SyntaxError",
+            message: "invalid numeric assignment target",
+            loc: { line: first.target.loc.line, column: first.target.loc.column },
+        },
+    };
+}
+// Preserve D4 dispatch, its original rejection and retained nodes before retry.
+function parseBoundedScriptPreparationBeforeNumericAudit(
+    unit: ScriptSourceUnit,
+    nodes: DeclarationNodes,
+    inheritedStrict: boolean,
+    newTargetAllowed: boolean,
+    superContext: SuperContext,
+    privateNames: readonly string[],
+): DeclarationPlanResult {
+    const original = parseStructuralPlan(
+        unit,
+        nodes,
+        true,
+        true,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (
+        original.kind !== "blocked" ||
+        original.rejection.kind !== "unsupported-syntax" ||
+        original.rejection.capabilityCode !== "parse.duplicate-parameter"
+    ) {
+        return original;
+    }
+    // A failed duplicate-formal parse only permits a fresh rejection-only audit.
+    // Its retained nodes remain untouched; the continuation cannot produce a plan.
+    const source = { id: unit.id, text: unit.text };
+    const parsed = parseStructuralSource(
+        source,
+        null,
+        true,
+        "parameter",
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    if (parsed.kind === "blocked") {
+        return original;
+    }
+    const rejection = collectBoundedScriptParameterRejection(
+        source,
+        parsed.body,
+        parsed.tokens,
+        parsed.bindings,
+        inheritedStrict,
+    );
+    return rejection === null ? original : rejection;
 }

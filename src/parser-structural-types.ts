@@ -74,6 +74,7 @@ export type StructuralSource =
           lexicalCandidates: readonly LexicalStatementCandidate[];
           returnCandidates: readonly ReturnCandidate[];
           earlyErrorCandidates: readonly Location[];
+          callTargetCandidates: readonly Location[];
       }
     | {
           kind: "blocked";
