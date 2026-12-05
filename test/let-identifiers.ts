@@ -98,7 +98,7 @@ for (const [text, certified] of [
     ["let\n[0];", "unsupported-syntax"],
     ["if(true)let[0];", "unsupported-syntax"],
     ["for(let of []){}", "unsupported-syntax"],
-    ["for(let.x of []){}", "unsupported-syntax"],
+    ["for(let.x of []){}", "syntax-error"],
     ["for(let[0] in {}){}", "unsupported-syntax"],
     ['"use strict";var let=1;import x from "x";', "unsupported-syntax"],
 ]) {
@@ -108,7 +108,8 @@ for (const [text, certified] of [
     );
     check(prepared.kind === "blocked" && prepared.rejection.kind === certified, text);
     if (prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error") {
-        check(prepared.rejection.ruleCode === "restricted-identifier", "certified rule: " + text);
+        const rule = text === "for(let.x of []){}" ? "control-flow" : "restricted-identifier";
+        check(prepared.rejection.ruleCode === rule, "certified rule: " + text);
     }
 }
 expectTrue('"use strict";class C{let(){return 7}}new C().let()===7');

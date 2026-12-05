@@ -619,17 +619,13 @@ export class Parser {
         if (this.structuralPlan() && this.eat("for")) {
             const awaited = this.eat("await");
             if (awaited && !this.asyncContext) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "for-await requires an async body",
-                    loc,
-                );
+                this.controlFailure("for-await requires an async body", loc, "parse.unexpected");
             }
             if (awaited && this.functions === 0) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                this.controlFailure(
                     "for-await is forbidden in a static block",
                     loc,
+                    "parse.unexpected",
                 );
             }
             this.expect("(");
@@ -670,20 +666,8 @@ export class Parser {
                     expression = this.expression(0, false);
                 if (this.at("of") || this.at("in")) {
                     const kind = this.take().text === "of" ? "for-of" : "for-in";
-                    if (
-                        kind === "for-of" &&
-                        first.kind === "word" &&
-                        first.escaped !== true &&
-                        first.text === "let"
-                    ) {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.assignment-target",
-                            },
-                            "for-of assignment targets cannot start with let",
-                            first.loc,
-                        );
+                    if (kind === "for-of") {
+                        this.checkForOfStart(first, expression, awaited);
                     }
                     if (
                         (expression.kind === "array" || expression.kind === "object") &&
@@ -707,11 +691,7 @@ export class Parser {
                 initializer = expression;
             }
             if (awaited) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "for-await requires of",
-                    loc,
-                );
+                this.controlFailure("for-await requires of", loc, "parse.unexpected");
             }
             this.expect(";");
             const test = this.at(";") ? null : this.expression(0);
@@ -1012,11 +992,7 @@ export class Parser {
         awaited = false,
     ): ForEachStmt {
         if (awaited && kind !== "for-of") {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                "for-await requires of",
-                loc,
-            );
+            this.controlFailure("for-await requires of", loc, "parse.unexpected");
         }
         const iterable = this.expression(kind === "for-in" ? 0 : 1);
         this.expect(")");
@@ -1779,6 +1755,24 @@ export class Parser {
             return base;
         }
         return { kind: "chain", loc: base.loc, base, links: [link] };
+    }
+    private checkForOfStart(first: Token, expression: Expr, awaited: boolean): void {
+        if (first.kind !== "word" || first.escaped === true) {
+            return;
+        }
+        if (first.text === "let") {
+            this.controlFailure(
+                "for-of assignment targets cannot start with let",
+                first.loc,
+                "parse.assignment-target",
+            );
+        } else if (!awaited && first.text === "async" && expression.kind === "identifier") {
+            this.controlFailure(
+                "for-of assignment target cannot be async",
+                first.loc,
+                "parse.assignment-target",
+            );
+        }
     }
     private checkForEachTarget(target: Expr): void {
         if (

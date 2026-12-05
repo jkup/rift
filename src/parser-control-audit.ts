@@ -20,6 +20,8 @@ export function certifyControlFlow(
             "parse.line-terminator",
             "parse.throw-expression",
             "parse.expected-token",
+            "parse.unexpected",
+            "parse.assignment-target",
         ].includes(original.rejection.capabilityCode)
     ) {
         return original;

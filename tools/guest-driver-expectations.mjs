@@ -506,6 +506,7 @@ export const guestDriverExpectations = {
     "token-syntax-certification": { stdout: "Token syntax certification passed\n" },
     "identifier-token-certification": { stdout: "Identifier token certification passed\n" },
     "grammar-boundary-certification": { stdout: "Grammar boundary certification passed\n" },
+    "loop-context-certification": { stdout: "Loop context certification passed\n" },
     "contextual-expression-certification": {
         stdout: "contextual expression certification passed\n",
     },

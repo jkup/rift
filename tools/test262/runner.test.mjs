@@ -397,6 +397,41 @@ test("grammar boundaries retain ASI and resource-declaration distinctions", asyn
     }
 });
 
+test("loop context errors distinguish for-of and for-await-of grammar", async () => {
+    for (const [index, source] of [
+        "for await(x of[]){}",
+        "async function f(){for await(x in{}){}}",
+        "async function f(){for await(;;){}}",
+        "for(async of[]){}",
+    ].entries()) {
+        for (const row of await prepare(
+            "loop-context-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "control-flow");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "loop-context-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "for await(x of[]){} import('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+    for (const row of await prepare(
+        "loop-context-valid",
+        "",
+        "var async;for((async) of[2]){}assert.sameValue(async,2);",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",
