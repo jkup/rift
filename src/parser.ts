@@ -3226,11 +3226,7 @@ class Parser {
                     break;
                 }
                 if (literalName === "constructor" || (isStatic && literalName === "prototype")) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                        "invalid class field name",
-                        token.loc,
-                    );
+                    this.classFailure("invalid class field name", token.loc);
                 }
                 const initializer = this.eat("=") ? this.classFieldInitializer() : null;
                 this.statementTerminator();
@@ -3279,19 +3275,11 @@ class Parser {
             };
             if (!isStatic && literalName === "constructor") {
                 if (generator || asynchronous || kind !== "method" || constructorMethod !== null) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                        "invalid or duplicate constructor",
-                        first.loc,
-                    );
+                    this.classFailure("invalid or duplicate constructor", first.loc);
                 }
                 constructorMethod = value;
             } else if (isStatic && literalName === "prototype") {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "static prototype method is invalid",
-                    first.loc,
-                );
+                this.classFailure("static prototype method is invalid", first.loc);
             }
             if (key.kind === "private-name") {
                 this.privateScope.declare(key, kind, isStatic);
@@ -3311,6 +3299,13 @@ class Parser {
             constructorMethod,
             elements,
         };
+    }
+    private classFailure(message: string, loc: Location): void {
+        if (this.purpose === "bounded-class-audit") {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail({ kind: "unsupported-syntax", capabilityCode: "parse.unexpected" }, message, loc);
     }
     private classStaticBlock(): ClassStaticBlock {
         const savedYieldReserved = this.yieldIdentifierReserved;

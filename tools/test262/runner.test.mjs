@@ -847,6 +847,36 @@ test("declaration conflict certification preserves scope boundaries and sloppy A
     }
 });
 
+test("class early errors retain parse-only provenance and complete-source vetoes", async () => {
+    const invalid = [
+        "class C { constructor(){} constructor(){} }",
+        "class C { async constructor(){} }",
+        "class C { static prototype(){} }",
+        "class C { constructor = print('must not execute'); }",
+        "class C { static constructor; }",
+    ];
+    for (const [index, source] of invalid.entries()) {
+        for (const row of await prepare(
+            "class-invalid-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not execute');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", source + JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "class-definition");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "class-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        'class C {constructor;} import("x");',
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("Proxy integrates with prototype lookup, receivers, array brands, JSON and realms", async () => {
     const source = `
         var events = [], target = {x: 1};

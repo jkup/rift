@@ -28,6 +28,7 @@ const entries = [
     ["test/let-identifiers.ts", "let-identifiers"],
     ["test/strict-reserved-identifiers.ts", "strict-reserved-identifiers"],
     ["test/identifier-reference-certification.ts", "identifier-reference-certification"],
+    ["test/class-early-error-certification.ts", "class-early-error-certification"],
     ["test/async-statement-certification.ts", "async-statement-certification"],
     ["test/script-return-certification.ts", "script-return-certification"],
     ["test/number-constructor.ts", "number-constructor"],

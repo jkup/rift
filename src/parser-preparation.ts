@@ -1,5 +1,6 @@
 import { parseStructuralSource, prepareBeforeAssignmentAudit } from "./parser.js";
 import { certifyAssignmentTarget } from "./parser-assignment-audit.js";
+import { certifyClassDefinition } from "./parser-class-audit.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
 import type { SuperContext } from "./syntax.js";
 import type { DeclarationNodes, DeclarationPlanResult } from "./script-declarations.js";
@@ -37,7 +38,13 @@ export function parseBoundedScriptPreparation(
             privateNames,
         );
         if (audit.kind === "blocked") {
-            return original;
+            return certifyClassDefinition(
+                original,
+                inheritedStrict,
+                newTargetAllowed,
+                superContext,
+                privateNames,
+            );
         }
         const first = audit.earlyErrorCandidates[0];
         // Only resume the original rejected reference, never an unrelated parser
@@ -47,7 +54,13 @@ export function parseBoundedScriptPreparation(
             first.line !== original.diagnostic.loc.line ||
             first.column !== original.diagnostic.loc.column
         ) {
-            return original;
+            return certifyClassDefinition(
+                original,
+                inheritedStrict,
+                newTargetAllowed,
+                superContext,
+                privateNames,
+            );
         }
         return certifyAssignmentTarget(original, audit, inheritedStrict, true);
     }
