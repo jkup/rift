@@ -34,7 +34,23 @@ function expect(text: string, certified: boolean): void {
         "public audit",
     );
 }
-const targets = ["f()=1;", "f()+=1;", "f()**=2;", "f()++;", "--f();", "(f())=1;", "f()()=1;"];
+const targets = [
+    "f()=1;",
+    "f()+=1;",
+    "f()**=2;",
+    "f()++;",
+    "--f();",
+    "(f())=1;",
+    "f()()=1;",
+    "for(f() in {}){}",
+    "for(f() of []){}",
+    "for((f()) of []){}",
+];
+for (const head of ["1", "null", "true", "x+1", "new F()", "this", "x?y:z"]) {
+    expect("for(" + head + " in {}){}", true);
+    expect("for(" + head + " of []){}", true);
+    expect("for(" + head + " of []){} import('x');", false);
+}
 for (const target of targets) {
     expect("function strict(){'use strict';" + target + "}", true);
     expect("class C {m(){" + target + "}}", true);

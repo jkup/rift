@@ -1116,20 +1116,7 @@ class Parser {
                             awaited,
                         );
                     }
-                    if (
-                        expression.kind !== "identifier" &&
-                        expression.kind !== "member" &&
-                        expression.kind !== "super-member"
-                    ) {
-                        this.fail(
-                            {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.assignment-target",
-                            },
-                            "invalid " + kind + " assignment target",
-                            expression.loc,
-                        );
-                    }
+                    this.checkForEachTarget(expression);
                     return this.forEach(kind, loc, start, expression, awaited);
                 }
                 initializer = expression;
@@ -2439,6 +2426,19 @@ class Parser {
             return 13;
         }
         return 0;
+    }
+    private checkForEachTarget(target: Expr): void {
+        if (
+            ["identifier", "member", "super-member"].includes(target.kind) ||
+            this.deferAssignmentTarget(target, this.token(this.index - 1))
+        ) {
+            return;
+        }
+        this.fail(
+            { kind: "unsupported-syntax", capabilityCode: "parse.assignment-target" },
+            "invalid for-each assignment target",
+            target.loc,
+        );
     }
     private deferAssignmentTarget(target: Expr, operator: Token): boolean {
         if (this.error !== null) {
