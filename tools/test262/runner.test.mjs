@@ -465,6 +465,39 @@ test("for-in initializers execute only in sloppy code", async () => {
     }
 });
 
+test("declaration grammar errors retain all loop-head expressions for auditing", async () => {
+    for (const source of [
+        "const x;",
+        "var [x];",
+        "let {x};",
+        "for(var x,y of[]){}",
+        "for(let x=1 in{}){}",
+        "for(const [x]=[] of[]){}",
+        "async function f(){for await(var [x]=[] of[]){}}",
+    ]) {
+        for (const row of await prepare(
+            "declaration-grammar-error",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const source of ["for(var x=import('x'),y of[]){}", "let {x=import('x')};"]) {
+        for (const row of await prepare(
+            "declaration-grammar-veto",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            assert.equal((await executeTest(row, execution)).status, "unsupported");
+        }
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",

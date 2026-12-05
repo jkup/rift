@@ -1,5 +1,9 @@
 import { literalPropertyName } from "./parser-token-values.js";
-import { declarationStatement } from "./parser-declarations.js";
+import {
+    parseDeclarationList,
+    declarationLoopAudit,
+    type ParsedDeclarationList,
+} from "./parser-declarations.js";
 import { operatorPrecedence } from "./parser-operators.js";
 export {
     auditBoundedScriptNumericSeparators,
@@ -211,7 +215,7 @@ export class Parser {
             this.current().loc,
         );
     }
-    private grammarFailure(
+    grammarFailure(
         message: string,
         loc: Location,
         capabilityCode: SyntaxCapability = "parse.expected-token",
@@ -270,7 +274,7 @@ export class Parser {
         const next = this.token(this.index + 1);
         return next.text === "[" || next.text === "{" || this.labelIdentifier(next);
     }
-    private checkLexicalName(site: DeclarationSite): void {
+    checkLexicalName(site: DeclarationSite): void {
         if (this.boundedPlan() && site.name === "let") {
             this.bindingFailure("lexical declarations cannot bind let", site.loc);
         }
@@ -646,6 +650,9 @@ export class Parser {
                 if (declaration.statement === null) {
                     return { kind: "empty", loc };
                 }
+                if (this.at("in") || this.at("of")) {
+                    return this.invalidDeclarationLoop(declaration, loc, start);
+                }
                 if (declaration.declarationKind !== "var") {
                     lexical = {
                         declarationKind: declaration.declarationKind,
@@ -668,27 +675,7 @@ export class Parser {
                     expression = this.expression(0, false);
                 if (this.at("of") || this.at("in")) {
                     const kind = this.take().text === "of" ? "for-of" : "for-in";
-                    if (kind === "for-of") {
-                        this.checkForOfStart(first, expression, awaited);
-                    }
-                    if (
-                        (expression.kind === "array" || expression.kind === "object") &&
-                        !this.isParenthesized(expression)
-                    ) {
-                        const pattern = this.assignmentPattern(expression);
-                        if (pattern.kind !== "array-pattern" && pattern.kind !== "object-pattern") {
-                            throw new Error("loop pattern invariant");
-                        }
-                        return this.forEach(
-                            kind,
-                            loc,
-                            start,
-                            { kind: "assignment-pattern", loc: expression.loc, pattern },
-                            awaited,
-                        );
-                    }
-                    this.checkForEachTarget(expression);
-                    return this.forEach(kind, loc, start, expression, awaited);
+                    return this.forExpressionHead(first, expression, kind, loc, start, awaited);
                 }
                 initializer = expression;
             }
@@ -986,6 +973,57 @@ export class Parser {
         }
         return { kind: "try-finally", loc, body, finalizer };
     }
+    private forExpressionHead(
+        first: Token,
+        expression: Expr,
+        kind: "for-of" | "for-in",
+        loc: Location,
+        start: number,
+        awaited: boolean,
+    ): ForEachStmt {
+        if (kind === "for-of") {
+            this.checkForOfStart(first, expression, awaited);
+        }
+        if (
+            (expression.kind === "array" || expression.kind === "object") &&
+            !this.isParenthesized(expression)
+        ) {
+            const pattern = this.assignmentPattern(expression);
+            if (pattern.kind !== "array-pattern" && pattern.kind !== "object-pattern") {
+                throw new Error("loop pattern invariant");
+            }
+            return this.forEach(
+                kind,
+                loc,
+                start,
+                { kind: "assignment-pattern", loc: expression.loc, pattern },
+                awaited,
+            );
+        }
+        this.checkForEachTarget(expression);
+        return this.forEach(kind, loc, start, expression, awaited);
+    }
+    private invalidDeclarationLoop(
+        declaration: ParsedDeclarationList,
+        loc: Location,
+        start: number,
+    ): Stmt {
+        this.grammarFailure("invalid for-in/of declaration", this.current().loc);
+        const kind = this.take().text;
+        const iterable = this.expression(kind === "in" ? 0 : 1);
+        this.expect(")");
+        this.loops++;
+        const body = this.branch("for-body");
+        this.loops--;
+        return declarationLoopAudit(
+            declaration,
+            loc,
+            start,
+            this.token(this.index - 1).end,
+            iterable,
+            body,
+        );
+    }
     forEach(
         kind: "for-of" | "for-in",
         loc: Location,
@@ -1020,135 +1058,8 @@ export class Parser {
         this.statementTerminator();
         return result.statement ?? { kind: "empty", loc: this.current().loc };
     }
-    declarationList(
-        allowIn: boolean,
-        loopHead: boolean,
-    ): {
-        declarationKind: "let" | "const" | "var";
-        statement: DeclarationStmt | null;
-        bindings: ParsedBinding[];
-        head: ForEachStmt["head"] | null;
-    } {
-        const keyword = this.take(),
-            kind = keyword.text;
-        if (kind !== "let" && kind !== "const" && kind !== "var") {
-            throw new Error("invalid declaration kind");
-        }
-        const declarations: Stmt[] = [],
-            allBindings: ParsedBinding[] = [];
-        let hasPattern = false;
-        do {
-            const token = declarations.length === 0 ? keyword : this.current();
-            const bindings: ParsedBinding[] = [];
-            if (this.at("[") || this.at("{")) {
-                hasPattern = true;
-                const pattern = this.at("[")
-                    ? this.arrayBindingPattern(bindings)
-                    : this.objectBindingPattern(bindings);
-                if (kind !== "var") {
-                    for (const binding of bindings) {
-                        this.checkLexicalName(binding.site);
-                    }
-                }
-                if (loopHead && declarations.length === 0 && (this.at("in") || this.at("of"))) {
-                    return {
-                        declarationKind: kind,
-                        statement: null,
-                        bindings,
-                        head: {
-                            kind: "pattern",
-                            declarationKind: kind,
-                            pattern,
-                            sites: bindings.map((binding) => binding.site),
-                        },
-                    };
-                }
-                this.expect("=");
-                const initializerStart = this.current().start;
-                const init = this.expression(1, allowIn);
-                for (const binding of bindings) {
-                    binding.init = init;
-                    binding.initializer = {
-                        start: initializerStart,
-                        end: this.token(this.index - 1).end,
-                    };
-                }
-                declarations.push({
-                    kind: "pattern-declaration",
-                    loc: token.loc,
-                    declarationKind: kind,
-                    pattern,
-                    init,
-                });
-            } else {
-                const binding = this.binding(1, allowIn);
-                bindings.push(binding);
-                if (kind !== "var") {
-                    this.checkLexicalName(binding.site);
-                }
-                if (
-                    loopHead &&
-                    declarations.length === 0 &&
-                    (binding.init === null || (kind === "var" && this.at("in"))) &&
-                    (this.at("in") || this.at("of"))
-                ) {
-                    const head: ForEachStmt["head"] =
-                        kind === "var"
-                            ? {
-                                  kind: "var",
-                                  loc: keyword.loc,
-                                  declarations: [{ name: binding.site.name, init: binding.init }],
-                              }
-                            : { kind: "lexical", declarationKind: kind, site: binding.site };
-                    this.bindings.set(keyword.start, bindings);
-                    if (binding.init !== null) {
-                        this.forInInitializerCandidates.push(keyword.loc);
-                    }
-                    return { declarationKind: kind, statement: null, bindings, head };
-                }
-                if (kind === "const") {
-                    if (binding.init === null) {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
-                            "const requires an initializer",
-                            token.loc,
-                        );
-                        return {
-                            declarationKind: kind,
-                            statement: null,
-                            bindings: allBindings,
-                            head: null,
-                        };
-                    }
-                    declarations.push({
-                        kind: "const",
-                        loc: token.loc,
-                        name: binding.site.name,
-                        init: binding.init,
-                    });
-                } else if (kind === "let") {
-                    declarations.push({
-                        kind: "let",
-                        loc: token.loc,
-                        name: binding.site.name,
-                        init: binding.init,
-                    });
-                } else {
-                    declarations.push({
-                        kind: "var",
-                        loc: token.loc,
-                        declarations: [{ name: binding.site.name, init: binding.init }],
-                    });
-                }
-            }
-            this.bindings.set(token.start, bindings);
-            allBindings.push(...bindings);
-        } while (this.error === null && this.eat(","));
-        if (kind === "var" && !hasPattern) {
-            this.bindings.set(keyword.start, allBindings);
-        }
-        const statement = declarationStatement(keyword, allBindings, declarations, hasPattern);
-        return { declarationKind: kind, statement, bindings: allBindings, head: null };
+    declarationList(allowIn: boolean, loopHead: boolean): ParsedDeclarationList {
+        return parseDeclarationList(this, allowIn, loopHead);
     }
     varDeclaration(allowIn: boolean): VarStmt {
         const token = this.take();

@@ -7,7 +7,7 @@ import {
 } from "./script-declarations.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
 import type { SuperContext } from "./syntax.js";
-import { checkCallTargetPlan } from "./parser-call-target-audit.js";
+import { checkStrictSyntaxPlan } from "./parser-strict-syntax.js";
 
 export function parseStructuralPlan(
     unit: ScriptSourceUnit,
@@ -36,7 +36,7 @@ export function parseStructuralPlan(
         if (nodes === null) {
             throw new Error("preparation requires retained nodes");
         }
-        return checkCallTargetPlan(
+        return checkStrictSyntaxPlan(
             parsed,
             collectBoundedScriptPreparation(
                 source,
@@ -49,7 +49,7 @@ export function parseStructuralPlan(
             true,
         );
     }
-    return checkCallTargetPlan(
+    return checkStrictSyntaxPlan(
         parsed,
         collectDeclarationPlan(
             source,

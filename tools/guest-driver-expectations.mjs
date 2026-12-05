@@ -508,6 +508,7 @@ export const guestDriverExpectations = {
     "grammar-boundary-certification": { stdout: "Grammar boundary certification passed\n" },
     "loop-context-certification": { stdout: "Loop context certification passed\n" },
     "for-in-initializers": { stdout: "For-in initializers passed\n" },
+    "declaration-grammar-certification": { stdout: "Declaration grammar certification passed\n" },
     "contextual-expression-certification": {
         stdout: "contextual expression certification passed\n",
     },

@@ -2,7 +2,7 @@ import type { DeclarationPlanResult } from "./script-declarations.js";
 import type { StructuralSource } from "./parser-structural-types.js";
 import type { Location } from "./syntax.js";
 
-export function checkCallTargetPlan(
+export function checkStrictSyntaxPlan(
     parsed: Extract<StructuralSource, { kind: "parsed" }>,
     plan: DeclarationPlanResult,
     certify: boolean,
