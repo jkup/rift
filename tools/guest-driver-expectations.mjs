@@ -510,6 +510,7 @@ export const guestDriverExpectations = {
     "for-in-initializers": { stdout: "For-in initializers passed\n" },
     "declaration-grammar-certification": { stdout: "Declaration grammar certification passed\n" },
     "lexical-boundary-certification": { stdout: "Lexical boundary certification passed\n" },
+    "object-grammar-certification": { stdout: "Object grammar certification passed\n" },
     "contextual-expression-certification": {
         stdout: "contextual expression certification passed\n",
     },

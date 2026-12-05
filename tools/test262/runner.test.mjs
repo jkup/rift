@@ -533,6 +533,37 @@ test("string and comment boundaries are certified without executing malformed to
     }
 });
 
+test("object property grammar rejects private names and malformed methods before execution", async () => {
+    for (const source of [
+        "({#x(){}});",
+        "({async *#x(){}});",
+        "class C{#x;field={get #x(){}}}",
+        "({1});",
+        "({[x]});",
+        "({get x:1});",
+        "({*x:1});",
+    ]) {
+        for (const row of await prepare(
+            "object-grammar-error",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "object-grammar-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "({#x(){import('x')}});",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",

@@ -15,7 +15,9 @@ export function certifyGrammarSyntax(
     if (
         original.kind !== "blocked" ||
         original.rejection.kind !== "unsupported-syntax" ||
-        !["parse.property-name", "parse.expected-token"].includes(original.rejection.capabilityCode)
+        !["parse.property-name", "parse.expected-token", "parse.object-key"].includes(
+            original.rejection.capabilityCode,
+        )
     ) {
         return original;
     }

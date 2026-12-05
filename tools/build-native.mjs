@@ -44,6 +44,7 @@ const entries = [
     ["test/for-in-initializers.ts", "for-in-initializers"],
     ["test/declaration-grammar-certification.ts", "declaration-grammar-certification"],
     ["test/lexical-boundary-certification.ts", "lexical-boundary-certification"],
+    ["test/object-grammar-certification.ts", "object-grammar-certification"],
     ["test/async-statement-certification.ts", "async-statement-certification"],
     ["test/script-return-certification.ts", "script-return-certification"],
     ["test/number-constructor.ts", "number-constructor"],

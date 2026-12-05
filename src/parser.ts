@@ -1,4 +1,5 @@
 import { literalPropertyName } from "./parser-token-values.js";
+import { objectLiteralName } from "./parser-object-properties.js";
 import {
     parseDeclarationList,
     declarationLoopAudit,
@@ -2366,19 +2367,7 @@ export class Parser {
                     this.expect("]");
                 } else {
                     const token = this.take();
-                    if (
-                        token.kind !== "word" &&
-                        token.kind !== "string" &&
-                        token.kind !== "number" &&
-                        token.kind !== "bigint"
-                    ) {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
-                            "expected literal property name",
-                            token.loc,
-                        );
-                    }
-                    name = literalPropertyName(token);
+                    name = objectLiteralName(this, token);
                     key = { kind: "literal", loc: token.loc, value: name };
                     legacyLiteral = token.legacyNumeric === true || token.legacyEscape === true;
                     shorthand = this.labelIdentifier(token);
@@ -2419,10 +2408,10 @@ export class Parser {
                     cover.entries.push({ kind: "method", key, value });
                 } else {
                     if (generator || asynchronous || kind !== "data") {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
+                        this.grammarFailure(
                             "expected accessor parameter list",
                             first.loc,
+                            "parse.object-key",
                         );
                     }
                     let value: Expr;
@@ -2443,15 +2432,7 @@ export class Parser {
                             kind = "prototype";
                         }
                     } else {
-                        if (!shorthand) {
-                            this.referenceFailure(
-                                first,
-                                "parse.object-key",
-                                "expected property value",
-                            );
-                        }
-                        this.recordAwaitIdentifier(name, first.loc);
-                        value = { kind: "identifier", loc: first.loc, name };
+                        value = this.objectShorthand(first, name, shorthand);
                         if (this.at("=")) {
                             cover.unsupported ??= {
                                 reason: {
@@ -2485,6 +2466,18 @@ export class Parser {
         }
         this.expect("}");
         return this.retainObjectCover({ kind: "object", loc, properties }, cover);
+    }
+    private objectShorthand(first: Token, name: string, valid: boolean): Expr {
+        if (!valid) {
+            if (first.kind === "word") {
+                this.referenceFailure(first, "parse.object-key", "expected property value");
+            } else {
+                this.grammarFailure("expected property value", first.loc, "parse.object-key");
+                return { kind: "literal", loc: first.loc, value: null };
+            }
+        }
+        this.recordAwaitIdentifier(name, first.loc);
+        return { kind: "identifier", loc: first.loc, name };
     }
     private objectSeparator(cover: ObjectCover): boolean {
         if (this.eat(",")) {

@@ -130,6 +130,18 @@ for (const text of [
 ]) {
     if (text === "for(let [k] in {}){}") {
         passes(text + "typeof k==='undefined';");
+    } else if (text === "for(var k=1 in {}){}") {
+        passes(text + "k===1;");
+        const strict = prepareBoundedScript(
+            { id: "strict-initializer", text: "'use strict';" + text },
+            fresh(),
+        );
+        check(
+            strict.kind === "blocked" &&
+                strict.rejection.kind === "syntax-error" &&
+                strict.rejection.ruleCode === "grammar-syntax",
+            "strict initializer rejected",
+        );
     } else {
         check(
             prepareBoundedScript({ id: "unsupported", text }, fresh()).kind !== "ready",
