@@ -432,6 +432,39 @@ test("loop context errors distinguish for-of and for-await-of grammar", async ()
     }
 });
 
+test("for-in initializers execute only in sloppy code", async () => {
+    for (const source of [
+        "'use strict';print('must not run');for(var x=1 in{}){}",
+        "print('must not run');class C{m(){for(var x=1 in{}){}}}",
+    ]) {
+        for (const row of await prepare(
+            "strict-for-in-initializer",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "sloppy-for-in-initializer",
+        "flags: [noStrict]",
+        "var seen='';for(var x=(seen+='i',7) in(seen+=x,{a:1}))seen+=x;assert.sameValue(seen,'i7a');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+    for (const row of await prepare(
+        "for-in-initializer-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "'use strict';for(var x=import('x') in{}){}",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",

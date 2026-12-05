@@ -1,4 +1,5 @@
 import { literalPropertyName } from "./parser-token-values.js";
+import { declarationStatement } from "./parser-declarations.js";
 import { operatorPrecedence } from "./parser-operators.js";
 export {
     auditBoundedScriptNumericSeparators,
@@ -125,6 +126,7 @@ export class Parser {
     readonly returnCandidates: ReturnCandidate[] = [];
     readonly earlyErrorCandidates: Location[] = [];
     readonly callTargetCandidates: Location[] = [];
+    readonly forInInitializerCandidates: Location[] = [];
     regexpError: Diagnostic | null = null;
     constructor(
         public tokens: Token[],
@@ -1087,7 +1089,7 @@ export class Parser {
                 if (
                     loopHead &&
                     declarations.length === 0 &&
-                    binding.init === null &&
+                    (binding.init === null || (kind === "var" && this.at("in"))) &&
                     (this.at("in") || this.at("of"))
                 ) {
                     const head: ForEachStmt["head"] =
@@ -1095,10 +1097,13 @@ export class Parser {
                             ? {
                                   kind: "var",
                                   loc: keyword.loc,
-                                  declarations: [{ name: binding.site.name, init: null }],
+                                  declarations: [{ name: binding.site.name, init: binding.init }],
                               }
                             : { kind: "lexical", declarationKind: kind, site: binding.site };
                     this.bindings.set(keyword.start, bindings);
+                    if (binding.init !== null) {
+                        this.forInInitializerCandidates.push(keyword.loc);
+                    }
                     return { declarationKind: kind, statement: null, bindings, head };
                 }
                 if (kind === "const") {
@@ -1139,32 +1144,10 @@ export class Parser {
             this.bindings.set(token.start, bindings);
             allBindings.push(...bindings);
         } while (this.error === null && this.eat(","));
-        let statement: DeclarationStmt;
         if (kind === "var" && !hasPattern) {
             this.bindings.set(keyword.start, allBindings);
-            statement = {
-                kind: "var",
-                loc: keyword.loc,
-                declarations: allBindings.map((binding) => ({
-                    name: binding.site.name,
-                    init: binding.init,
-                })),
-            };
-        } else {
-            const first = declarations[0];
-            if (
-                first.kind !== "let" &&
-                first.kind !== "const" &&
-                first.kind !== "var" &&
-                first.kind !== "pattern-declaration"
-            ) {
-                throw new Error("invalid declaration node");
-            }
-            statement =
-                declarations.length === 1
-                    ? first
-                    : { kind: "declaration-list", loc: keyword.loc, declarations };
         }
+        const statement = declarationStatement(keyword, allBindings, declarations, hasPattern);
         return { declarationKind: kind, statement, bindings: allBindings, head: null };
     }
     varDeclaration(allowIn: boolean): VarStmt {
@@ -2968,12 +2951,13 @@ export class Parser {
         }
         return { kind: "regexp", loc: token.loc, pattern, flags };
     }
-    private generatorYield(keyword: Token): GeneratorYieldStmt {
+    private generatorYield(keyword: Token, allowIn = true): GeneratorYieldStmt {
         const loc = keyword.loc;
         const newline = lineTerminatorBetween(this.source.text, keyword, this.current());
         const delegate = !newline && this.eat("*");
         const empty =
             (!delegate && newline) ||
+            (!delegate && !allowIn && this.at("in")) ||
             [";", "}", ")", "]", ","].includes(this.current().text) ||
             this.current().kind === "eof";
         if (delegate && empty) {
@@ -2983,7 +2967,7 @@ export class Parser {
                 loc,
             );
         }
-        const value = empty ? null : this.expression(1);
+        const value = empty ? null : this.expression(1, allowIn);
         const expression: GeneratorYieldStmt = {
             kind: "yield",
             loc,
@@ -3136,7 +3120,7 @@ export class Parser {
             return expression;
         }
         if (this.generatorContext && t.text === "yield") {
-            return this.generatorYield(t);
+            return this.generatorYield(t, allowIn);
         }
         if (this.structuralPlan() && t.kind === "punct" && (t.text === "/" || t.text === "/=")) {
             return this.regexpLiteral(t);

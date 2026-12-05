@@ -26,8 +26,7 @@ export function parseStructuralSource(
     if (audit !== "none" && (!bounded || nodes !== null)) {
         throw new Error("invalid structural audit purpose");
     }
-    const separatorAudit = audit === "separator";
-    const lexer = createLexer(source.text, true, separatorAudit, audit === "token");
+    const lexer = createLexer(source.text, true, audit === "separator", audit === "token");
     const parserSource: SourceText = { text: source.text };
     const parser = new Parser(
         lexer.result().tokens,
@@ -113,6 +112,7 @@ export function parseStructuralSource(
         returnCandidates: parser.returnCandidates,
         earlyErrorCandidates: [...lexical.errorCandidates, ...parser.earlyErrorCandidates],
         callTargetCandidates: parser.callTargetCandidates,
+        forInInitializerCandidates: parser.forInInitializerCandidates,
     };
 }
 

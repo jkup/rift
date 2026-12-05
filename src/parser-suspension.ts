@@ -211,7 +211,13 @@ export function admitPattern(pattern: DestructuringPattern, supported: Set<Stmt 
 }
 
 export function admitLoopHead(head: ForEachStmt["head"], supported: Set<Stmt | Expr>): void {
-    if (head.kind === "pattern" || head.kind === "assignment-pattern") {
+    if (head.kind === "var") {
+        for (const declaration of head.declarations) {
+            if (declaration.init !== null) {
+                admitGeneratorExpression(declaration.init, supported);
+            }
+        }
+    } else if (head.kind === "pattern" || head.kind === "assignment-pattern") {
         admitPattern(head.pattern, supported);
     } else if (head.kind === "call") {
         admitGeneratorExpression(head, supported);

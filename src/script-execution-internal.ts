@@ -1,6 +1,7 @@
+import { dynamicFunctionName, type DynamicFunctionKind } from "./dynamic-function-kind.js";
 import { copyDeclarationPlan } from "./script-plan-snapshot.js";
 import type { PreparedFunctionBody, FunctionPreparation } from "./script-internal-types.js";
-import type { Callable } from "./runtime.js";
+import type { Callable, PrivateElement } from "./runtime.js";
 import type {
     FunctionExecution,
     ClassInitializerRecord,
@@ -67,7 +68,8 @@ import {
     privateMethodOrAccessorAdd,
     privateHas,
 } from "./private-elements.js";
-import type { PrivateElement, PropertyDescriptorUpdate } from "./runtime.js";
+import { definitionDescriptor } from "./property-descriptor.js";
+import { patternInferredName, forInInitializer } from "./syntax-initializers.js";
 import { toNumeric } from "./numeric.js";
 import { bigintOperation } from "./bigint-arithmetic.js";
 import { appendArrayElement, finishArrayLiteral } from "./array-literal.js";
@@ -191,27 +193,6 @@ import {
     type ScriptStatementCompletion,
     type ScriptStatementPayload,
 } from "./script-completion.js";
-
-function definitionDescriptor(
-    kind: string,
-    value: Value,
-    enumerable: boolean,
-): PropertyDescriptorUpdate {
-    if (kind === "get") {
-        return { get: value, enumerable, configurable: true };
-    }
-    if (kind === "set") {
-        return { set: value, enumerable, configurable: true };
-    }
-    return { value, writable: true, enumerable, configurable: true };
-}
-
-function patternInferredName(pattern: DestructuringPattern): string | null {
-    if (pattern.kind === "target") {
-        return pattern.inferredName;
-    }
-    return pattern.kind === "binding" ? pattern.site.name : null;
-}
 
 class ActivationKey {}
 export type { EvalCallable };
@@ -2374,21 +2355,7 @@ export function prepareStrictScript(unit: ScriptSourceUnit, realm: Realm): Scrip
 export function prepareBoundedScript(unit: ScriptSourceUnit, realm: Realm): ScriptPreparation {
     return ExecutableScript.prepare(unit, realm, true);
 }
-export type DynamicFunctionKind = "ordinary" | "generator" | "async" | "async-generator";
-function dynamicFunctionName(
-    kind: DynamicFunctionKind,
-): "Function" | "GeneratorFunction" | "AsyncFunction" | "AsyncGeneratorFunction" {
-    switch (kind) {
-        case "async-generator":
-            return "AsyncGeneratorFunction";
-        case "async":
-            return "AsyncFunction";
-        case "generator":
-            return "GeneratorFunction";
-        case "ordinary":
-            return "Function";
-    }
-}
+export type { DynamicFunctionKind } from "./dynamic-function-kind.js";
 function dynamicFunctionRecord(
     source: string,
     parametersOnly: boolean,
@@ -5940,6 +5907,77 @@ class ExecutionEngine {
             }
         }
     }
+    #forEachStatement(
+        stmt: ForEachStmt,
+        labels: readonly string[] | null,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        const saved = this.#active();
+        const initializer = forInInitializer(stmt);
+        const lexical = lexicalLoopBindings(stmt) !== null;
+        const scopeId = lexical
+            ? ExecutableScript.scopeOfNode(saved.record, stmt, executionKey)
+            : saved.scopeId;
+        let sourceFrame = saved;
+        if (lexical) {
+            const created = ExecutableScript.activateLoop(
+                saved.record,
+                stmt,
+                saved.lexical,
+                null,
+                this.context,
+                executionKey,
+            );
+            if (created.type === "throw") {
+                return created;
+            }
+            sourceFrame = { ...saved, scopeId, lexical: created.environment };
+        }
+        if (
+            sequences !== null &&
+            (initializer !== null || isSuspendingGeneratorExpression(stmt.iterable))
+        ) {
+            sequences.push({
+                kind: "for-source",
+                frame: sourceFrame,
+                outer: saved,
+                statement: stmt,
+                lexical,
+                scopeId,
+                depth: sequences[sequences.length - 1].depth + 1,
+                labels,
+            });
+            if (initializer !== null) {
+                sequences.push({
+                    kind: "sequence",
+                    frame: saved,
+                    body: [initializer],
+                    nextStatement: 0,
+                    depth: sequences[sequences.length - 1].depth,
+                });
+            }
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        if (initializer !== null) {
+            const initialized = this.#statement(initializer);
+            if (initialized.type !== "normal") {
+                return initialized;
+            }
+        }
+        let iterable: ValueCompletion;
+        this.#frame = sourceFrame;
+        try {
+            iterable = this.#value(stmt.iterable);
+        } finally {
+            this.#frame = saved;
+        }
+        if (iterable.type === "throw") {
+            // ScriptC needs an explicit single-arm local when widening this completion.
+            const abrupt: ThrowCompletion = iterable;
+            return abrupt;
+        }
+        return this.#forEachBody(stmt, iterable.value, saved, scopeId, lexical, labels, sequences);
+    }
     #scriptStatement(
         stmt: Stmt,
         labels: readonly string[] | null,
@@ -6426,61 +6464,8 @@ class ExecutionEngine {
                 return updateScriptEmpty(result, { kind: "value", value: UNDEFINED });
             }
             case "for-of":
-            case "for-in": {
-                const saved = this.#active();
-                const lexical = lexicalLoopBindings(stmt) !== null;
-                const scopeId = lexical
-                    ? ExecutableScript.scopeOfNode(saved.record, stmt, executionKey)
-                    : saved.scopeId;
-                let sourceFrame = saved;
-                if (lexical) {
-                    const created = ExecutableScript.activateLoop(
-                        saved.record,
-                        stmt,
-                        saved.lexical,
-                        null,
-                        this.context,
-                        executionKey,
-                    );
-                    if (created.type === "throw") {
-                        return created;
-                    }
-                    sourceFrame = { ...saved, scopeId, lexical: created.environment };
-                }
-                if (sequences !== null && isSuspendingGeneratorExpression(stmt.iterable)) {
-                    sequences.push({
-                        kind: "for-source",
-                        frame: sourceFrame,
-                        outer: saved,
-                        statement: stmt,
-                        lexical,
-                        scopeId,
-                        depth: sequences[sequences.length - 1].depth + 1,
-                        labels,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                let iterable: ValueCompletion;
-                this.#frame = sourceFrame;
-                try {
-                    iterable = this.#value(stmt.iterable);
-                } finally {
-                    this.#frame = saved;
-                }
-                if (iterable.type === "throw") {
-                    const abrupt: ThrowCompletion = iterable;
-                    return abrupt;
-                }
-                return this.#forEachBody(
-                    stmt,
-                    iterable.value,
-                    saved,
-                    scopeId,
-                    lexical,
-                    labels,
-                    sequences,
-                );
-            }
+            case "for-in":
+                return this.#forEachStatement(stmt, labels, sequences);
             case "for": {
                 if (stmt.initializer !== null) {
                     const initializer = stmt.initializer;

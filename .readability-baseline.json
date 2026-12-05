@@ -329,7 +329,7 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 3549
+            "value": 3533
         },
         {
             "filename": "src/parser.ts",
@@ -347,7 +347,7 @@
             "filename": "src/parser.ts",
             "name": "Parser.declarationList.callback",
             "rule": "functionLines",
-            "value": 149
+            "value": 130
         },
         {
             "filename": "src/parser.ts",
@@ -509,7 +509,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11488
+            "value": 11474
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -569,7 +569,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.scriptStatement.callback",
             "rule": "functionLines",
-            "value": 741
+            "value": 688
         },
         {
             "filename": "src/script-execution-internal.ts",
