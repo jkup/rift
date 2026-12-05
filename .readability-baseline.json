@@ -305,13 +305,13 @@
             "filename": "src/lexer.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 711
+            "value": 708
         },
         {
             "filename": "src/lexer.ts",
             "name": "createLexer",
             "rule": "functionLines",
-            "value": 655
+            "value": 652
         },
         {
             "filename": "src/lexer.ts",

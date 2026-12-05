@@ -1,7 +1,14 @@
 import { identifierContinue } from "../identifier-scan.js";
 
 export type RegExpLiteralScan =
-    | { kind: "ready"; pattern: string; flags: string; start: number; end: number }
+    | {
+          kind: "ready";
+          pattern: string;
+          flags: string;
+          start: number;
+          end: number;
+          invalidOffset?: number;
+      }
     | { kind: "syntax-error" | "unsupported"; message: string; offset: number }
     | { kind: "resource-limit"; count: number; limit: number };
 
@@ -9,7 +16,7 @@ function lineTerminator(unit: string): boolean {
     return unit === "\n" || unit === "\r" || unit === "\u2028" || unit === "\u2029";
 }
 
-export function scanRegExpLiteral(source: string, start: number): RegExpLiteralScan {
+export function scanRegExpLiteral(source: string, start: number, audit = false): RegExpLiteralScan {
     if (!Number.isInteger(start) || start < 0 || source.charAt(start) !== "/") {
         throw new Error("RegExp scan requires a slash offset");
     }
@@ -18,6 +25,7 @@ export function scanRegExpLiteral(source: string, start: number): RegExpLiteralS
     }
     let position = start + 1,
         inClass = false;
+    let invalidOffset: number | undefined;
     if (source.charAt(position) === "/" || source.charAt(position) === "*") {
         return {
             kind: "syntax-error",
@@ -27,21 +35,27 @@ export function scanRegExpLiteral(source: string, start: number): RegExpLiteralS
     }
     while (position < source.length) {
         const unit = source.charAt(position);
-        if (lineTerminator(unit)) {
+        if (lineTerminator(unit) && !audit) {
             return {
                 kind: "syntax-error",
                 message: "line terminator in regular expression literal",
                 offset: position,
             };
         }
+        if (lineTerminator(unit)) {
+            invalidOffset ??= position;
+        }
         if (unit === "\\") {
             position++;
-            if (position === source.length || lineTerminator(source.charAt(position))) {
+            if (position === source.length || (!audit && lineTerminator(source.charAt(position)))) {
                 return {
                     kind: "syntax-error",
                     message: "unterminated regular expression escape",
                     offset: position,
                 };
+            }
+            if (lineTerminator(source.charAt(position))) {
+                invalidOffset ??= position;
             }
             position++;
             continue;
@@ -62,6 +76,7 @@ export function scanRegExpLiteral(source: string, start: number): RegExpLiteralS
                 flags: source.slice(flagsStart, position),
                 start,
                 end: position,
+                ...(invalidOffset === undefined ? {} : { invalidOffset }),
             };
         }
         if (unit === "[") {

@@ -9,5 +9,6 @@ export function recoverableTokenError(code: SyntaxCapability): boolean {
         "lex.indeterminate-string-end",
         "lex.indeterminate-string-newline",
         "lex.indeterminate-comment",
+        "lex.regexp-literal",
     ].includes(code);
 }

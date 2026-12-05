@@ -58,6 +58,20 @@ for (const comment of ["/*", "/* *", "/* text\n", "/* // still a block", "/* 'no
         negative(prefix + comment);
     }
 }
+for (const newline of ["\n", "\r", "\r\n", "\u2028", "\u2029"]) {
+    const lexer = createLexer("/a" + newline + "b/g;next", true, false, true);
+    const literal = lexer.rescanRegExp(lexer.next());
+    check(literal.kind === "regexp", "audit RegExp token");
+    lexer.next();
+    const following = lexer.next();
+    check(following.loc.line === 2 && following.loc.column === 5, "location after recovered line");
+    for (const body of ["aEb", "[aEb]", "\\E", "[\\E]"]) {
+        const literal = "/" + body.replace("E", newline) + "/g";
+        for (const context of ["E;", "var x=E;", "function f(){return E;}", "[E];"]) {
+            negative(context.replace("E", literal));
+        }
+    }
+}
 for (const source of [
     "'''",
     '"""',
@@ -114,6 +128,14 @@ for (const other of ["import('x');", "with({}){}", "var q=;", "let q;let q;"]) {
 for (const text of [
     "function f(){/*",
     "var x=`unfinished",
+    "/a",
+    "/[a/",
+    "/a\\",
+    "/a\n/v;",
+    "/a\n/;import('x');",
+    "with({}){} /a\n/;",
+    "/a\n/;let x;let x;",
+    "/a\n/;var x=;",
     "`x${import('x')}",
     "/*" + "x".repeat(100001),
 ]) {

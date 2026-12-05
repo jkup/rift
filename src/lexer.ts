@@ -5,7 +5,7 @@ import {
 } from "./lexer-number-boundary.js";
 import { recoverableTokenError } from "./lexer-token-audit.js";
 import { scanIdentifierToken } from "./lexer-identifier.js";
-import { scanHexEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
+import { scanHexEscape, scanOctalEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
 import { scanRegExpLiteral } from "./regexp/regexp-literal.js";
 import { commentEnd, lineTerminator } from "./lexer-comments.js";
 import { isStringWhitespace } from "./strings.js";
@@ -289,19 +289,11 @@ export function createLexer(
         );
     }
     function octalEscape(unit: string): string {
-        if (unit >= "8") {
-            return unit;
+        const result = scanOctalEscape(source, i, unit);
+        while (i < result.end) {
+            advance();
         }
-        let value = unit.charCodeAt(0) - 48;
-        const limit = value < 4 ? 3 : 2;
-        for (
-            let count = 1;
-            count < limit && digit(source.charAt(i)) && source.charAt(i) < "8";
-            count++
-        ) {
-            value = value * 8 + advance().charCodeAt(0) - 48;
-        }
-        return String.fromCharCode(value);
+        return result.text;
     }
     function stringToken(start: number, loc: Location): void {
         const quote = advance();
@@ -682,7 +674,7 @@ export function createLexer(
         ) {
             throw new Error("RegExp rescan requires the current slash token without lookahead");
         }
-        const result = scanRegExpLiteral(source, token.start);
+        const result = scanRegExpLiteral(source, token.start, lexicalAudit);
         if (result.kind === "resource-limit") {
             throw new Error("lexer source guard invariant");
         }
@@ -693,11 +685,16 @@ export function createLexer(
                 { kind: "unsupported-syntax", capabilityCode: "lex.regexp-literal" },
                 result.message,
                 { line, column },
+                false,
             );
             return token;
         }
-        column += result.end - i;
-        i = result.end;
+        while (i < result.end) {
+            if (i === result.invalidOffset) {
+                errorCandidates.push({ line, column });
+            }
+            advance();
+        }
         const literal: Token = {
             kind: "regexp",
             text: source.slice(token.start, i),

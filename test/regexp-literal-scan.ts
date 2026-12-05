@@ -49,6 +49,15 @@ for (const line of ["\n", "\r", "\u2028", "\u2029"]) {
             result.kind === "syntax-error" && result.offset === prefix.length,
             "line terminator rejected inside body/escape/class",
         );
+        const closed = prefix + line + (prefix.startsWith("/[") ? "]" : "") + "/g;";
+        const recovered = scanRegExpLiteral(closed, 0, true);
+        check(
+            recovered.kind === "ready" &&
+                recovered.invalidOffset === prefix.length &&
+                recovered.flags === "g" &&
+                recovered.end === closed.length - 1,
+            "rejection audit retains closing delimiter and flags",
+        );
     }
 }
 for (const suffix of ["é", "\u0300", "\u200c", "\u200d", "\u{10400}", "\u{1d7ce}"]) {

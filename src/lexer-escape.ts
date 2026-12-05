@@ -32,6 +32,23 @@ export function scanHexEscape(
     return { text: String.fromCodePoint(value), end: braced ? end + 1 : end };
 }
 
+export function scanOctalEscape(
+    source: string,
+    start: number,
+    unit: string,
+): { text: string; end: number } {
+    if (unit >= "8") {
+        return { text: unit, end: start };
+    }
+    let value = unit.charCodeAt(0) - 48;
+    const limit = value < 4 ? 3 : 2;
+    let end = start;
+    while (end - start < limit - 1 && source.charAt(end) >= "0" && source.charAt(end) < "8") {
+        value = value * 8 + source.charCodeAt(end++) - 48;
+    }
+    return { text: String.fromCharCode(value), end };
+}
+
 export function hexDigitValue(c: string): number {
     const code = c.charCodeAt(0);
     if (code >= 48 && code <= 57) {
