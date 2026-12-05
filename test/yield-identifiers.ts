@@ -92,7 +92,7 @@ for (const text of [
 for (const [text, certified] of [
     ["function* f(yield){}", "syntax-error"],
     ["function* f({yield}){}", "syntax-error"],
-    ["function* f(x=yield){}", "unsupported-syntax"],
+    ["function* f(x=yield){}", "syntax-error"],
     ["function* f(){var yield=1}", "syntax-error"],
     ["(function* yield(){});", "syntax-error"],
     ["function* f(){function yield(){}}", "syntax-error"],

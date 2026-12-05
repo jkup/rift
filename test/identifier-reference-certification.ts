@@ -77,6 +77,8 @@ for (const name of reserved) {
         "({" + name + "});",
         "({" + escaped + "});",
         "function f(){return " + escaped + ";}",
+        name + ":;",
+        escaped + ":;",
     ]) {
         rejected(text);
         rejected('"use strict";' + text);
@@ -91,11 +93,19 @@ for (const text of [
     "async function f(){return {await};}",
     "function* f(){return {yield};}",
     "class C { static { void \\u0061wait; } }",
+    "async function f(){void await;}",
+    "function* f(){void yield;}",
+    "async function f(x=await){}",
+    "function* f(x=yield){}",
+    "async function f(){await:;} ",
+    "function* f(){yield:;}",
+    "async function f(){\\u0061wait:;}",
+    "function* f(){\\u0079ield:;}",
 ]) {
     rejected(text);
     negatives++;
 }
-check(negatives === 295, "negative denominator");
+check(negatives === 447, "negative denominator");
 
 for (const invalid of ["enum;", "void \\u0074rue;", "({false});"]) {
     for (const unsupported of [
@@ -131,6 +141,13 @@ const positives = [
     "function* f(){return {yield:7}};f().next().value.yield===7",
     "async function f(){function g(){var await=7;return {await}}return g()};true",
     "function* f(){function g(){var yield=7;return {yield}}return g()}f().next().value.yield===7",
+    "async function f(){await 7;return await 8}true",
+    "async function f(){await\n7}true",
+    "function* f(){yield;}f().next().done===false",
+    "function* f(){yield 7}f().next().value===7",
+    "async function f(){function g(){await:;}g()}true",
+    "function* f(){function g(){yield:;}g()}f().next().done",
+    "async function f(){var g=()=>{await:;};g()}true",
 ];
 for (const text of positives) {
     const prepared = prepareBoundedScript(

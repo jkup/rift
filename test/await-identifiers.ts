@@ -66,7 +66,7 @@ for (const text of executions) {
 for (const [text, certified] of [
     ["async function f(await){}", "syntax-error"],
     ["async function f({await}){}", "syntax-error"],
-    ["async function f(x=await){}", "unsupported-syntax"],
+    ["async function f(x=await){}", "syntax-error"],
     ["async function f(){var await=1}", "syntax-error"],
     ["(async function await(){});", "syntax-error"],
     ["async function f(){function await(){}}", "syntax-error"],
@@ -78,9 +78,9 @@ for (const [text, certified] of [
     ["async(x=(await)=>1)=>x;", "syntax-error"],
     ["async(x=class extends await{})=>x;", "syntax-error"],
     ["async(x=class{[await](){}})=>x;", "syntax-error"],
-    ["async function f(){var g=(await)=>1}", "unsupported-syntax"],
+    ["async function f(){var g=(await)=>1}", "syntax-error"],
     ["class C{static{var await=1}}", "syntax-error"],
-    ["class C{static{await:while(false){}}}", "unsupported-syntax"],
+    ["class C{static{await:while(false){}}}", "syntax-error"],
 ]) {
     let effects = 0;
     const realm = new Realm((_line: string) => {

@@ -904,18 +904,9 @@ class Parser {
     name(): string {
         const t = this.take();
         if (
-            t.kind !== "word" ||
-            (RESERVED.includes(" " + t.text + " ") &&
-                !(
-                    this.structuralPlan() &&
-                    (t.text === "arguments" ||
-                        t.text === "eval" ||
-                        t.text === "async" ||
-                        this.awaitIdentifierAllowed(t.text) ||
-                        this.yieldIdentifierAllowed(t.text) ||
-                        (this.boundedPlan() &&
-                            (t.text === "let" || isStrictReservedIdentifier(t.text))))
-                ))
+            this.structuralPlan()
+                ? !this.labelIdentifier(t)
+                : t.kind !== "word" || RESERVED.includes(" " + t.text + " ")
         ) {
             this.bindingFailure("expected binding identifier", t.loc, t.kind === "word");
         }
@@ -1134,7 +1125,7 @@ class Parser {
         const start = this.current().start;
         const loc = this.current().loc;
         if (this.structuralPlan() && this.labelAhead(this.index)) {
-            const name = this.take().text;
+            const name = this.labelName();
             this.expect(":");
             for (const label of this.labels) {
                 if (label.name === name) {
@@ -1596,10 +1587,19 @@ class Parser {
     }
     private labelAhead(index: number): boolean {
         return (
-            this.labelIdentifier(this.token(index)) &&
+            (this.boundedPlan()
+                ? this.token(index).kind === "word"
+                : this.labelIdentifier(this.token(index))) &&
             this.token(index + 1)?.kind === "punct" &&
             this.token(index + 1)?.text === ":"
         );
+    }
+    private labelName(): string {
+        const token = this.take();
+        if (!this.labelIdentifier(token)) {
+            this.referenceFailure(token, "parse.unexpected", "reserved label: " + token.text);
+        }
+        return token.text;
     }
     finishTry(loc: Location, body: TryFinallyStmt["body"]): Stmt {
         if (!this.eat("finally")) {
@@ -3450,16 +3450,7 @@ class Parser {
                     name = this.literalPropertyName(token);
                     key = { kind: "literal", loc: token.loc, value: name };
                     legacyLiteral = token.legacyNumeric === true || token.legacyEscape === true;
-                    shorthand =
-                        token.kind === "word" &&
-                        (!RESERVED.includes(" " + name + " ") ||
-                            name === "arguments" ||
-                            name === "eval" ||
-                            name === "async" ||
-                            this.awaitIdentifierAllowed(name) ||
-                            this.yieldIdentifierAllowed(name) ||
-                            (this.boundedPlan() &&
-                                (name === "let" || isStrictReservedIdentifier(name))));
+                    shorthand = this.labelIdentifier(token);
                 }
                 if (this.at("(")) {
                     const fn = this.functionTail(
@@ -3962,13 +3953,34 @@ class Parser {
         this.generatorYields.push(expression);
         return expression;
     }
+    private forbiddenReference(token: Token, allowArrow: boolean): boolean {
+        if (token.kind !== "word") {
+            return false;
+        }
+        if (token.escaped === true && !this.labelIdentifier(token)) {
+            return true;
+        }
+        if (token.text === "yield" && this.generatorContext && !allowArrow) {
+            return true;
+        }
+        if (!this.boundedPlan()) {
+            return false;
+        }
+        if (token.text === "yield") {
+            return this.yieldIdentifierReserved && (!this.generatorContext || !allowArrow);
+        }
+        if (token.text === "await") {
+            return (
+                this.awaitIdentifierReserved &&
+                (!this.asyncContext || [";", ")", "]", "}", ","].includes(this.current().text))
+            );
+        }
+        return token.text === "enum";
+    }
     primary(allowIn: boolean, allowArrow = false): Expr {
         const t = this.take();
         const loc = t.loc;
-        if (
-            (t.escaped === true && !this.labelIdentifier(t)) ||
-            (this.boundedPlan() && t.kind === "word" && t.text === "enum")
-        ) {
+        if (this.forbiddenReference(t, allowArrow)) {
             this.referenceFailure(t, "parse.unexpected", "reserved identifier: " + t.text);
             return { kind: "identifier", loc, name: t.text };
         }
@@ -4020,13 +4032,6 @@ class Parser {
             return expression;
         }
         if (this.generatorContext && t.text === "yield") {
-            if (!allowArrow) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "yield requires an assignment-expression position",
-                    t.loc,
-                );
-            }
             return this.generatorYield(t);
         }
         if (this.structuralPlan() && t.kind === "punct" && (t.text === "/" || t.text === "/=")) {
@@ -4471,16 +4476,9 @@ class Parser {
             return { kind: "object", loc, properties };
         }
         if (
-            t.kind === "word" &&
-            (!RESERVED.includes(" " + t.text + " ") ||
-                (this.structuralPlan() &&
-                    (t.text === "arguments" ||
-                        t.text === "eval" ||
-                        t.text === "async" ||
-                        this.awaitIdentifierAllowed(t.text) ||
-                        this.yieldIdentifierAllowed(t.text) ||
-                        (this.boundedPlan() &&
-                            (t.text === "let" || isStrictReservedIdentifier(t.text))))))
+            this.structuralPlan()
+                ? this.labelIdentifier(t)
+                : t.kind === "word" && !RESERVED.includes(" " + t.text + " ")
         ) {
             this.recordAwaitIdentifier(t.text, loc);
             return { kind: "identifier", loc, name: t.text };
