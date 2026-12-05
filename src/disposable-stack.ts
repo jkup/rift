@@ -1,53 +1,11 @@
-import {
-    GuestObject,
-    languageFailure,
-    normal,
-    UNDEFINED,
-    type OperationContext,
-    type Value,
-    type ValueCompletion,
-} from "./runtime.js";
+import { GuestObject, normal, type OperationContext, type ValueCompletion } from "./runtime.js";
 import { ResourceDisposal, type DisposableResource } from "./disposable-resource.js";
-export { addDisposableResource } from "./disposable-resource.js";
+export { addDisposableResource, addDisposalCallback } from "./disposable-resource.js";
 import type { Location } from "./syntax.js";
 
 export class GuestDisposableStack extends GuestObject {
     disposed = false;
     resources: DisposableResource[] = [];
-}
-
-export function addDisposalCallback(
-    stack: GuestDisposableStack,
-    value: Value,
-    callback: Value,
-    adopt: boolean,
-    context: OperationContext,
-    loc: Location,
-): ValueCompletion {
-    if (callback.kind !== "object" || callback.object.callable === null) {
-        return languageFailure(
-            context.realm,
-            "TypeError",
-            "disposal callback must be callable",
-            loc,
-        );
-    }
-    const allocation = context.tick(loc);
-    if (allocation.type === "throw") {
-        return allocation;
-    }
-    let method = callback;
-    if (adopt) {
-        const wrapper = context.realm.createBuiltin(
-            "",
-            0,
-            (_receiver, _args, innerContext, innerLoc) =>
-                innerContext.call(callback, UNDEFINED, [value], innerLoc),
-        );
-        method = { kind: "object", object: wrapper };
-    }
-    stack.resources.push({ receiver: UNDEFINED, method, kind: "sync" });
-    return normal(adopt ? value : UNDEFINED);
 }
 
 export function disposeStack(

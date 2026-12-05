@@ -3,6 +3,7 @@ import { registerDate } from "./builtins/date.js";
 import { registerTemporal } from "./builtins/temporal/temporal.js";
 import { registerBigInt } from "./builtins/bigint.js";
 import { registerDisposableStack } from "./builtins/disposable-stack.js";
+import { registerAsyncDisposableStack } from "./builtins/async-disposable-stack.js";
 import { registerBinary } from "./builtins/binary.js";
 import { BinaryIntrinsics } from "./binary-intrinsics.js";
 import { createTemplateObject } from "./template-object.js";
@@ -156,6 +157,7 @@ export class Realm {
     readonly weakMapPrototype: GuestObject;
     readonly weakSetPrototype: GuestObject;
     readonly disposableStackPrototype: GuestObject;
+    readonly asyncDisposableStackPrototype: GuestObject;
     readonly binary: BinaryIntrinsics;
     readonly mapIteratorPrototype: GuestObject;
     readonly setPrototype: GuestObject;
@@ -241,6 +243,7 @@ export class Realm {
         this.weakMapPrototype = new GuestObject(this.objectPrototype);
         this.weakSetPrototype = new GuestObject(this.objectPrototype);
         this.disposableStackPrototype = new GuestObject(this.objectPrototype);
+        this.asyncDisposableStackPrototype = new GuestObject(this.objectPrototype);
         this.binary = new BinaryIntrinsics(this.objectPrototype);
         this.mapIteratorPrototype = new GuestObject(this.iteratorPrototype);
         this.setPrototype = new GuestObject(this.objectPrototype);
@@ -323,10 +326,7 @@ export class Realm {
             registerBigInt(this);
         }
         if (profile === "script") {
-            for (const name of errorNames) {
-                this.errorConstructors.set(name, createErrorConstructor(this, name));
-            }
-            registerErrors(this);
+            this.installErrors();
             registerString(this);
             registerBoolean(this);
             registerObject(this);
@@ -342,6 +342,7 @@ export class Realm {
             registerStringSearch(this);
             this.installMaps();
             registerDisposableStack(this);
+            registerAsyncDisposableStack(this);
             registerBinary(this);
             registerMapIterators(this);
             registerSet(this);
@@ -354,6 +355,12 @@ export class Realm {
         registerMap(this);
         registerWeakMap(this);
         registerWeakSet(this);
+    }
+    private installErrors(): void {
+        for (const name of errorNames) {
+            this.errorConstructors.set(name, createErrorConstructor(this, name));
+        }
+        registerErrors(this);
     }
     get global(): Environment {
         if (this.legacyGlobal === null) {

@@ -52,7 +52,7 @@ function invokeStackMethod(
             return addDisposableResource(stack.resources, value, context, loc);
         case "adopt":
             return addDisposalCallback(
-                stack,
+                stack.resources,
                 value,
                 args.length < 2 ? UNDEFINED : args[1],
                 true,
@@ -60,7 +60,7 @@ function invokeStackMethod(
                 loc,
             );
         case "defer":
-            return addDisposalCallback(stack, UNDEFINED, value, false, context, loc);
+            return addDisposalCallback(stack.resources, UNDEFINED, value, false, context, loc);
         case "move":
             return moveStack(stack, context, loc);
     }

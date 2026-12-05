@@ -211,3 +211,38 @@ export class ResourceDisposal {
         }
     }
 }
+
+export function addDisposalCallback(
+    resources: DisposableResource[],
+    value: Value,
+    callback: Value,
+    adopt: boolean,
+    context: OperationContext,
+    loc: Location,
+    kind: DisposalKind = "sync",
+): ValueCompletion {
+    if (callback.kind !== "object" || callback.object.callable === null) {
+        return languageFailure(
+            context.realm,
+            "TypeError",
+            "disposal callback must be callable",
+            loc,
+        );
+    }
+    const allocation = context.tick(loc);
+    if (allocation.type === "throw") {
+        return allocation;
+    }
+    let method = callback;
+    if (adopt) {
+        const wrapper = context.realm.createBuiltin(
+            "",
+            0,
+            (_receiver, _args, innerContext, innerLoc) =>
+                innerContext.call(callback, UNDEFINED, [value], innerLoc),
+        );
+        method = { kind: "object", object: wrapper };
+    }
+    resources.push({ receiver: UNDEFINED, method, kind });
+    return normal(adopt ? value : UNDEFINED);
+}

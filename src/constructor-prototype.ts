@@ -11,6 +11,7 @@ export type ConstructorPrototype =
     | "DataView"
     | "Iterator"
     | "DisposableStack"
+    | "AsyncDisposableStack"
     | "Temporal.ZonedDateTime"
     | "Date"
     | "Temporal.PlainMonthDay"
@@ -85,6 +86,8 @@ function intrinsicPrototype(realm: Realm, intrinsic: ConstructorPrototype): Obje
             return { type: "normal", value: realm.binary.dataViewPrototype };
         case "DisposableStack":
             return { type: "normal", value: realm.disposableStackPrototype };
+        case "AsyncDisposableStack":
+            return { type: "normal", value: realm.asyncDisposableStackPrototype };
         case "Iterator":
             return { type: "normal", value: realm.iteratorPrototype };
         case "Temporal.ZonedDateTime":
