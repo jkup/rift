@@ -2946,11 +2946,7 @@ class Parser {
                 (kind === "get" && fn.parameters.length !== 0) ||
                 (kind === "set" && (fn.parameters.length !== 1 || fn.source.rest === true))
             ) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
-                    "invalid class accessor parameters",
-                    first.loc,
-                );
+                this.classFailure("invalid class accessor parameters", first.loc);
             }
             if (new Set(fn.params).size !== fn.params.length) {
                 this.fail(

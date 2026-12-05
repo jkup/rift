@@ -10,6 +10,18 @@ function check(condition: boolean, message: string): void {
 }
 
 const bodies = [
+    "get x(a){}",
+    "get x(...args){}",
+    "get x({a}){}",
+    "set x(){}",
+    "set x(a,b){}",
+    "set x(...args){}",
+    "static get x(a){}",
+    "static set x(a,b){}",
+    "get #x(a){}",
+    "set #x(){}",
+    "get ['x'](a){}",
+    "set ['x'](...args){}",
     "constructor(){} constructor(){}",
     "constructor(){} 'constructor'(){}",
     "constructor(){} c\\u006fnstructor(){}",
@@ -57,9 +69,14 @@ for (const body of bodies) {
         negatives++;
     }
 }
-check(negatives === 84, "class negative denominator");
+check(negatives === 132, "class negative denominator");
 
-for (const invalid of ["class C {constructor;}", "class C {constructor(){} constructor(){}} "]) {
+for (const invalid of [
+    "class C {constructor;}",
+    "class C {constructor(){} constructor(){}} ",
+    "class C {get x(a){}}",
+    "class C {set x(){}} ",
+]) {
     for (const unsupported of [
         'import x from "x";',
         "with({}){}",
@@ -81,6 +98,9 @@ for (const invalid of ["class C {constructor;}", "class C {constructor(){} const
 }
 
 const positives = [
+    "class C {set x(value=7){this.y=value}}var c=new C();c.x=undefined;c.y===7",
+    "class C {set x([value]){this.y=value}}var c=new C();c.x=[7];c.y===7",
+    "class C {set x({value}){this.y=value}}var c=new C();c.x={value:7};c.y===7",
     "class C {constructor(){this.x=7}}new C().x===7",
     "class C {constructor(){} static constructor(){return 7}}C.constructor()===7",
     "class C {prototype=7}new C().prototype===7",
