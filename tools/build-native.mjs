@@ -526,6 +526,7 @@ const entries = [
     ["test/script-assignment-target-dispatch.ts", "script-assignment-target-dispatch"],
     ["test/script-lexical-statement-audit.ts", "script-lexical-statement-audit"],
     ["test/script-lexical-statement-dispatch.ts", "script-lexical-statement-dispatch"],
+    ["test/with-environment.ts", "with-environment"],
 ];
 validateNativeEntries(entries);
 const started = Date.now();
