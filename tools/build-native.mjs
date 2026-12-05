@@ -147,6 +147,7 @@ const entries = [
     ["test/disposable-stack.ts", "disposable-stack"],
     ["test/disposable-resource.ts", "disposable-resource"],
     ["test/async-disposable-stack.ts", "async-disposable-stack"],
+    ["test/resource-declarations.ts", "resource-declarations"],
     ["test/array-buffer.ts", "array-buffer"],
     ["test/data-view.ts", "data-view"],
     ["test/typed-array.ts", "typed-array"],

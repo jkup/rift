@@ -384,7 +384,7 @@ test("grammar boundaries retain ASI and resource-declaration distinctions", asyn
     for (const row of await prepare(
         "grammar-resource-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "x y; using r=null;",
+        "x y; import('resource');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }

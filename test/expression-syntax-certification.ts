@@ -102,7 +102,7 @@ for (const text of [
 ]) {
     for (const unsupported of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "(".repeat(300) + "0" + ")".repeat(300),
         "{function g(){}function g(){}}",
@@ -123,11 +123,11 @@ for (const source of [
     "a?.`x${import('x')}y`;",
     "a?.b`x${import('x')}y`;",
     "(x=import('x'))\n=>x;",
-    "x\n=>{using veto=null;};",
+    "x\n=>{import('veto');};",
     "a?.b`x${function(){let x;let x;}}y`;",
     "(...import('x'));",
     "(import('x'),);",
-    "var f=...x=>{using veto=null;};",
+    "var f=...x=>{import('veto');};",
     "(...function(){let q;let q;});",
 ]) {
     const result = prepareBoundedScript(

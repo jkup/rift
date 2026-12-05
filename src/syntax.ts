@@ -358,6 +358,7 @@ export type ForLexicalStmt = {
     body: Stmt;
 };
 export type ForLexicalBinding = {
+    disposal?: "sync" | "async";
     kind: "lexical";
     declarationKind: "let" | "const";
     site: DeclarationSite;
@@ -402,7 +403,7 @@ export type Stmt =
     | { kind: "expression"; loc: Location; expression: Expr }
     | { kind: "labelled"; loc: Location; name: string; body: Stmt }
     | { kind: "let"; loc: Location; name: string; init: Expr | null }
-    | { kind: "const"; loc: Location; name: string; init: Expr }
+    | { kind: "const"; loc: Location; name: string; init: Expr; disposal?: "sync" | "async" }
     | {
           kind: "function";
           loc: Location;

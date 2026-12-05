@@ -1,3 +1,4 @@
+import type { ResourceDisposal } from "./disposable-resource.js";
 import type { ScriptFrameSnapshot, ScriptSourceSnapshot } from "./script-execution-internal.js";
 import type {
     Expr,
@@ -30,6 +31,7 @@ import type { AsyncDelegate } from "./async-generator-delegate.js";
 
 // Mutable continuation arrays keep identical element types across the engine and helpers.
 export type GeneratorSequence = {
+    resourceScope?: true;
     kind: "sequence";
     frame: ScriptFrameSnapshot;
     body: Stmt[];
@@ -193,7 +195,18 @@ export type GeneratorPatternResume = {
     expressions: GeneratorExpressionFrame[];
     receiver: GeneratorYieldReceiver | null;
 };
+export type GeneratorResourceScope = {
+    kind: "resources";
+    frame: ScriptFrameSnapshot;
+    depth: number;
+    loc: Location;
+    pending: GeneratorPending;
+    disposal: ResourceDisposal | null;
+    abrupt: ThrowCompletion | null;
+    source: ScriptSourceSnapshot | null;
+};
 export type GeneratorFrame =
+    | GeneratorResourceScope
     | GeneratorPatternResume
     | GeneratorPattern
     | GeneratorForSource

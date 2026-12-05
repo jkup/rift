@@ -74,7 +74,7 @@ for (const invalid of [
 ]) {
     for (const other of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "let q;let q;",
         "(".repeat(300) + "0" + ")".repeat(300),

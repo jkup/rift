@@ -1,7 +1,10 @@
+import { parseFunctionDeclaration } from "./parser-function-declaration.js";
+import { parseResourceDeclarationList, containsResourceDeclaration } from "./parser-resources.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import { optionalChain } from "./parser-optional-chain.js";
 import { objectLiteralName, objectMethodValue } from "./parser-object-properties.js";
 import {
+    parseLetExpressionStatement,
     parseDeclarationList,
     declarationLoopAudit,
     resourceDeclarationAhead,
@@ -301,6 +304,11 @@ export class Parser {
     }
     program(): ParseResult {
         const body = this.list(false, []);
+        for (const statement of body) {
+            if (containsResourceDeclaration(statement)) {
+                this.grammarFailure("resource declarations require a local scope", statement.loc);
+            }
+        }
         for (const cover of this.objectCovers.values()) {
             if (cover.unsupported !== null) {
                 this.expressionFailure(
@@ -390,7 +398,7 @@ export class Parser {
     }
     branch(context: LexicalStatementContext): Stmt {
         const keyword = this.current();
-        const letExpression = this.letExpressionStatement();
+        const letExpression = parseLetExpressionStatement(this, this.boundedPlan());
         if (letExpression !== null) {
             return letExpression;
         }
@@ -421,6 +429,9 @@ export class Parser {
         const auditAsync = this.auditAsyncDeclarationStatement();
         const auditLet =
             this.purpose === "bounded-lexical-statement-audit" && this.letDeclarationAhead();
+        if (this.boundedPlan() && resourceDeclarationAhead(this)) {
+            this.grammarFailure("resource declarations require a block", keyword.loc);
+        }
         if (this.at("const")) {
             this.statementFailure(
                 "unsupported or unexpected syntax: const",
@@ -466,21 +477,6 @@ export class Parser {
         }
         return result;
     }
-    private letExpressionStatement(): Stmt | null {
-        if (!this.boundedPlan() || !this.at("let")) {
-            return null;
-        }
-        const keyword = this.current(),
-            next = this.token(this.index + 1);
-        // A Statement slot admits `let` as an expression across a newline.
-        // Only `let [` is excluded by ExpressionStatement's lookahead rule.
-        if (next.text === "[" || !lineTerminatorBetween(this.source.text, keyword, next)) {
-            return null;
-        }
-        const expression = this.expression(0);
-        this.statementTerminator();
-        return { kind: "expression", loc: keyword.loc, expression };
-    }
     private labelledStatement(loc: Location): Stmt {
         const name = this.labelName();
         this.expect(":");
@@ -499,7 +495,7 @@ export class Parser {
             token.escaped !== true &&
             (token.text === "for" || token.text === "while" || token.text === "do");
         this.labels.push({ name, iteration });
-        const letExpression = this.letExpressionStatement();
+        const letExpression = parseLetExpressionStatement(this, this.boundedPlan());
         if (letExpression !== null) {
             this.labels.pop();
             return { kind: "labelled", loc, name, body: letExpression };
@@ -514,6 +510,9 @@ export class Parser {
         ) {
             this.statementFailure("labelled declarations are unsupported", this.current().loc);
         }
+        if (this.boundedPlan() && resourceDeclarationAhead(this)) {
+            this.grammarFailure("resource declarations cannot be labelled", this.current().loc);
+        }
         const body = this.statement();
         this.labels.pop();
         return { kind: "labelled", loc, name, body };
@@ -521,13 +520,8 @@ export class Parser {
     statementInner(): Stmt {
         const start = this.current().start;
         const loc = this.current().loc;
-        if (auditsGrammar(this.purpose) && resourceDeclarationAhead(this)) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                "resource declarations are unsupported",
-                loc,
-            );
-            return { kind: "empty", loc };
+        if (this.boundedPlan() && resourceDeclarationAhead(this)) {
+            return this.standaloneDeclaration();
         }
         if (this.structuralPlan() && this.labelAhead(this.index)) {
             return this.labelledStatement(loc);
@@ -580,29 +574,14 @@ export class Parser {
             this.take();
         }
         if (this.eat("function")) {
-            const generator = this.structuralPlan() && this.eat("*");
-            const token = this.current();
-            const name = this.name();
-            if (this.structuralPlan()) {
-                this.bindings.set(start, [
-                    {
-                        site: { name, start: token.start, end: token.end, loc: token.loc },
-                        init: null,
-                        initializer: null,
-                    },
-                ]);
-            }
-            const fn = this.functionTail(loc, start, "none", generator, asynchronous);
-            const source: FunctionSource = asynchronous ? { ...fn.source, async: true } : fn.source;
-            return {
-                kind: "function",
+            return parseFunctionDeclaration(
+                this,
                 loc,
-                name,
-                params: fn.params,
-                parameters: fn.parameters,
-                body: fn.body,
-                source,
-            };
+                start,
+                asynchronous,
+                this.structuralPlan(),
+                this.boundedPlan(),
+            );
         }
         if (this.eat("if")) {
             this.expect("(");
@@ -631,7 +610,12 @@ export class Parser {
                 initializer: DeclarationStmt;
             } | null = null;
             let initializer: ForStmt["initializer"] = null;
-            if (this.letDeclarationAhead() || this.at("const") || this.at("var")) {
+            if (
+                this.letDeclarationAhead() ||
+                this.at("const") ||
+                this.at("var") ||
+                (this.boundedPlan() && resourceDeclarationAhead(this, true))
+            ) {
                 const declaration = this.declarationList(false, true);
                 if (declaration.head !== null) {
                     const kind = this.take().text === "in" ? "for-in" : "for-of";
@@ -882,6 +866,12 @@ export class Parser {
                 !this.at("}")
             ) {
                 const statement = this.statement();
+                if (containsResourceDeclaration(statement)) {
+                    this.grammarFailure(
+                        "resource declarations require a block in switch clauses",
+                        statement.loc,
+                    );
+                }
                 statements.push(statement);
                 body.push(statement);
             }
@@ -1094,7 +1084,14 @@ export class Parser {
         return result.statement ?? { kind: "empty", loc: this.current().loc };
     }
     declarationList(allowIn: boolean, loopHead: boolean): ParsedDeclarationList {
-        return parseDeclarationList(this, allowIn, loopHead);
+        return this.boundedPlan() && resourceDeclarationAhead(this, loopHead)
+            ? parseResourceDeclarationList(
+                  this,
+                  allowIn,
+                  loopHead,
+                  this.asyncContext && this.functions !== 0,
+              )
+            : parseDeclarationList(this, allowIn, loopHead);
     }
     varDeclaration(allowIn: boolean): VarStmt {
         const token = this.take();

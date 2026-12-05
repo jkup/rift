@@ -42,7 +42,7 @@ function ready(text: string): void {
     );
     check(plan.kind === "complete" && result.kind === "ready", "sloppy call target: " + text);
 }
-expect("function strict(){'use strict';f()=1;} using veto=null;", false);
+expect("function strict(){'use strict';f()=1;} import('veto');", false);
 const targets = [
     "f()=1;",
     "f()+=1;",

@@ -36,4 +36,10 @@ export type GeneratorYieldReceiver =
           loc: Location;
       }
     | { kind: "binding"; reference: ScriptBindingReference }
-    | { kind: "initialization"; environment: ScriptEnvironment; name: string; loc: Location };
+    | {
+          kind: "initialization";
+          environment: ScriptEnvironment;
+          name: string;
+          loc: Location;
+          disposal?: "sync" | "async";
+      };

@@ -329,13 +329,13 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 3230
+            "value": 3229
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.statementInner.callback",
             "rule": "functionLines",
-            "value": 279
+            "value": 264
         },
         {
             "filename": "src/parser.ts",
@@ -473,7 +473,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11412
+            "value": 11403
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -515,19 +515,19 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.initializeClassElements.callback",
             "rule": "functionLines",
-            "value": 133
+            "value": 114
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.forEachBody.callback",
             "rule": "functionLines",
-            "value": 151
+            "value": 140
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.scriptStatement.callback",
             "rule": "functionLines",
-            "value": 664
+            "value": 634
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -581,13 +581,13 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.receiveSuspension.callback",
             "rule": "functionLines",
-            "value": 283
+            "value": 272
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.unwindContinuation.callback",
             "rule": "functionLines",
-            "value": 271
+            "value": 246
         },
         {
             "filename": "src/script-execution-internal.ts",

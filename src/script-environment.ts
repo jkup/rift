@@ -1,3 +1,4 @@
+import type { DisposableResource } from "./disposable-resource.js";
 import { GlobalEnvironment } from "./global-environment.js";
 import { WithEnvironmentRecord } from "./with-environment.js";
 import {
@@ -66,6 +67,7 @@ export type ScriptBindingCell = {
     value: Value;
 };
 class ScriptLocalBindings {
+    readonly resources: DisposableResource[] = [];
     private readonly bindings: Map<string, ScriptBindingCell> = new Map();
     private readonly deletableNames: Set<string> = new Set();
     constructor(readonly outer: ScriptEnvironment) {}

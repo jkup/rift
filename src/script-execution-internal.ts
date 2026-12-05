@@ -1,3 +1,10 @@
+import { ScriptGuestCallable } from "./script-guest-callable.js";
+import { BlockActivation, CatchActivation } from "./script-scope-activation.js";
+import {
+    beginScopeDisposal,
+    initializeResourceBinding,
+    resumeBindingInitialization,
+} from "./script-resources.js";
 import { ActivationKey, FunctionActivation } from "./script-function-activation.js";
 import { dynamicFunctionName, type DynamicFunctionKind } from "./dynamic-function-kind.js";
 import { copyDeclarationPlan } from "./script-plan-snapshot.js";
@@ -42,6 +49,7 @@ export type {
     ScriptSessionSnapshot,
 } from "./script-execution-types.js";
 import type {
+    GeneratorResourceScope,
     GeneratorAbrupt,
     GeneratorPending,
     GeneratorFinally,
@@ -239,195 +247,14 @@ export function createEvalIntrinsic(realm: Realm): GuestObject {
     return object;
 }
 
-// Both initializer arrays use this union: scriptc copies arrays when widening their element type.
-type CallableState = {
-    async: boolean;
-    generator: boolean;
-    homeObject: GuestObject | null;
-    classConstructor: {
-        scope: number;
-        bodyScope: number | null;
-        derived: boolean;
-        instanceFields: ClassInitializerRecord[];
-        staticElements: ClassInitializerRecord[];
-        instanceMethods: Map<PrivateName, PrivateMethodRecord>;
-        staticMethods: Map<PrivateName, PrivateMethodRecord>;
-    } | null;
-    strict: boolean;
-    lexicalThis: boolean;
-    key: ActivationKey;
-    record: ExecutableScript;
-    realm: Realm;
-    scopeId: number;
-    environment: ScriptEnvironment;
-    privateEnvironment: PrivateEnvironment | null;
-    unit: ScriptSourceUnit;
-    start: number;
-    end: number;
-    text: string;
-    formals: string[];
-};
 export type { ScriptGuestCallable };
-class ScriptGuestCallable {
-    #state: CallableState;
-    private constructor(state: CallableState) {
-        this.#state = state;
-    }
-    static create(state: CallableState): ScriptGuestCallable {
-        return new ScriptGuestCallable(state);
-    }
-    static check(
-        callable: ScriptGuestCallable,
-        key: ActivationKey,
-        record: ExecutableScript,
-    ): CallableState {
-        if (
-            !(callable instanceof ScriptGuestCallable) ||
-            callable.#state.key !== key ||
-            callable.#state.record !== record
-        ) {
-            throw new Error("invalid Script callable brand");
-        }
-        return callable.#state;
-    }
-    get homeObject(): GuestObject | null {
-        return this.#state.homeObject;
-    }
-    get isAsync(): boolean {
-        return this.#state.async;
-    }
-    get isGenerator(): boolean {
-        return this.#state.generator;
-    }
-    get isClassConstructor(): boolean {
-        return this.#state.classConstructor !== null;
-    }
-    get isDerivedClassConstructor(): boolean {
-        return this.#state.classConstructor !== null && this.#state.classConstructor.derived;
-    }
-    get isDefaultClassConstructor(): boolean {
-        return (
-            this.#state.classConstructor !== null && this.#state.classConstructor.bodyScope === null
-        );
-    }
-    get kind(): "script-guest" {
-        return "script-guest";
-    }
-    get realm(): Realm {
-        return this.#state.realm;
-    }
-    get record(): ExecutableScript {
-        return this.#state.record;
-    }
-    get scopeId(): number {
-        return this.#state.scopeId;
-    }
-    get environment(): ScriptEnvironment {
-        return this.#state.environment;
-    }
-    get strict(): boolean {
-        return this.#state.strict;
-    }
-    get thisMode(): "lexical" | "strict" | "global" {
-        if (this.#state.lexicalThis) {
-            return "lexical";
-        } else if (this.#state.strict) {
-            return "strict";
-        } else {
-            return "global";
-        }
-    }
-    get privateEnvironment(): PrivateEnvironment | null {
-        return this.#state.privateEnvironment;
-    }
-    sourceText(): string {
-        return this.#state.text;
-    }
-    inspectFormals(): string[] {
-        return this.#state.formals.slice();
-    }
-}
 export type ScriptFunctionEnvironmentCompletion =
     | { type: "normal"; environment: ScriptFunctionEnvironment }
     | ThrowCompletion;
-class BlockActivation extends ScriptDeclarativeEnvironment {
-    #ownerKey: ActivationKey;
-    #scopeId: number;
-    #originalOuter: ScriptEnvironment;
-    #phase: "fresh" | "started" | "complete" = "fresh";
-    constructor(key: ActivationKey, scopeId: number, outer: ScriptEnvironment) {
-        super(outer);
-        this.#ownerKey = key;
-        this.#scopeId = scopeId;
-        this.#originalOuter = outer;
-    }
-    checkFresh(key: ActivationKey, scopeId: number): void {
-        if (
-            key !== this.#ownerKey ||
-            scopeId !== this.#scopeId ||
-            this.outer !== this.#originalOuter ||
-            this.#phase !== "fresh"
-        ) {
-            throw new Error("invalid fresh Script block activation");
-        }
-    }
-    begin(key: ActivationKey, scopeId: number): void {
-        this.checkFresh(key, scopeId);
-        this.#phase = "started";
-    }
-    complete(key: ActivationKey, scopeId: number): void {
-        if (key !== this.#ownerKey || scopeId !== this.#scopeId || this.#phase !== "started") {
-            throw new Error("invalid started Script block activation");
-        }
-        this.#phase = "complete";
-    }
-}
 export type ScriptBlockEnvironmentCompletion =
     | { type: "normal"; environment: ScriptDeclarativeEnvironment }
     | ThrowCompletion;
 // A distinct private activation prevents ordinary block setup from consuming it.
-class CatchActivation extends ScriptDeclarativeEnvironment {
-    readonly simpleParameter: boolean;
-    #key: ActivationKey;
-    #scope: number;
-    #outer: ScriptEnvironment;
-    #phase: "fresh" | "started" | "complete" = "fresh";
-    constructor(
-        key: ActivationKey,
-        scope: number,
-        outer: ScriptEnvironment,
-        simpleParameter: boolean,
-    ) {
-        super(outer);
-        this.#key = key;
-        this.#scope = scope;
-        this.#outer = outer;
-        this.simpleParameter = simpleParameter;
-    }
-    begin(key: ActivationKey, scope: number): void {
-        if (
-            key !== this.#key ||
-            scope !== this.#scope ||
-            this.outer !== this.#outer ||
-            this.#phase !== "fresh"
-        ) {
-            throw new Error("invalid fresh catch activation");
-        }
-        this.#phase = "started";
-    }
-    complete(key: ActivationKey, scope: number): void {
-        if (
-            key !== this.#key ||
-            scope !== this.#scope ||
-            this.outer !== this.#outer ||
-            this.#phase !== "started"
-        ) {
-            throw new Error("invalid started catch activation");
-        }
-        this.#phase = "complete";
-    }
-}
-
 export type ScriptPreparation =
     | { readonly kind: "ready"; readonly record: ExecutableScript }
     | { readonly kind: "profile-rejected"; readonly reason: "realm" | "strict" }
@@ -620,7 +447,14 @@ class ExecutableScript {
                 const abrupt: ThrowCompletion = initialization;
                 return abrupt;
             }
-            const initialized = environment.initializeBinding(site.name, value, context, site.loc);
+            const initialized = initializeResourceBinding(
+                environment,
+                site.name,
+                value,
+                context,
+                site.loc,
+                node.head.kind === "lexical" ? node.head.disposal : undefined,
+            );
             if (initialized.type === "throw") {
                 const abrupt: ThrowCompletion = initialized;
                 return abrupt;
@@ -2494,6 +2328,7 @@ class GuestGenerator extends GuestObject {
                     kind: "sequence",
                     frame: activation.frame,
                     body: activation.body,
+                    resourceScope: true,
                     nextStatement: 0,
                     depth: 0,
                 },
@@ -2561,6 +2396,7 @@ class AsyncActivation {
                     kind: "sequence",
                     frame: activation.frame,
                     body: activation.body,
+                    resourceScope: true,
                     nextStatement: 0,
                     depth: 0,
                 },
@@ -2672,6 +2508,7 @@ class GuestAsyncGenerator extends GuestObject {
                         kind: "sequence",
                         frame: activation.frame,
                         body: activation.body,
+                        resourceScope: true,
                         nextStatement: 0,
                         depth: 0,
                     },
@@ -4891,6 +4728,35 @@ class ExecutionEngine {
                   element.value.loc,
               );
     }
+    #executeStaticBlock(
+        field: Extract<ClassInitializerRecord, { kind: "static-block" }>,
+        environment: ScriptClassInitializationEnvironment,
+    ): ThrowCompletion | null {
+        const frame = this.#active();
+        this.#frame = { ...frame, phase: "instantiation" };
+        const setup = ExecutableScript.instantiateStaticBlock(
+            frame.record,
+            field.initializer,
+            environment,
+            frame.privateEnvironment,
+            this.context,
+            executionKey,
+        );
+        if (setup.type === "throw") {
+            this.#capture(setup);
+            return setup;
+        }
+        this.#frame = { ...frame, phase: "body" };
+        const result = this.#disposeScope(this.#list(field.initializer.body), field.loc);
+        if (result.type === "throw") {
+            this.#capture(result);
+            return result;
+        }
+        if (result.type !== "normal") {
+            throw new Error("invalid static block completion");
+        }
+        return null;
+    }
     #initializeClassElements(
         constructor: GuestObject,
         receiver: GuestObject,
@@ -4938,28 +4804,9 @@ class ExecutionEngine {
                     if (!isStatic || this.#frame.lexical.kind !== "class-initializer") {
                         throw new Error("invalid static block receiver");
                     }
-                    const environment = this.#frame.lexical;
-                    this.#frame = { ...this.#frame, phase: "instantiation" };
-                    const setup = ExecutableScript.instantiateStaticBlock(
-                        this.#frame.record,
-                        field.initializer,
-                        environment,
-                        this.#frame.privateEnvironment,
-                        this.context,
-                        executionKey,
-                    );
-                    if (setup.type === "throw") {
-                        this.#capture(setup);
-                        return setup;
-                    }
-                    this.#frame = { ...this.#frame, phase: "body" };
-                    const result = this.#list(field.initializer.body);
-                    if (result.type === "throw") {
-                        this.#capture(result);
+                    const result = this.#executeStaticBlock(field, this.#frame.lexical);
+                    if (result !== null) {
                         return result;
-                    }
-                    if (result.type !== "normal") {
-                        throw new Error("invalid static block completion");
                     }
                     continue;
                 }
@@ -5245,6 +5092,119 @@ class ExecutionEngine {
         }
         throw new Error("invalid Script expression completion");
     }
+    #disposeScope(result: ScriptStatementCompletion, loc: Location): ScriptStatementCompletion {
+        const disposal = beginScopeDisposal(
+            this.#active().lexical,
+            result.type === "throw" ? result : null,
+        );
+        if (disposal === null) {
+            return result;
+        }
+        const abrupt = this.#abrupt,
+            source = this.#lastAbrupt;
+        const step = disposal.advance(this.context, loc);
+        if (step.kind !== "done") {
+            throw new Error("asynchronous disposal requires a continuation");
+        }
+        if (step.failure !== null && step.failure !== result) {
+            this.#capture(step.failure);
+            return step.failure;
+        }
+        this.#abrupt = abrupt;
+        this.#lastAbrupt = source;
+        return result;
+    }
+    #resourceBoundary(
+        frame: ScriptFrameSnapshot,
+        depth: number,
+        loc: Location,
+        pending: GeneratorPending,
+    ): GeneratorResourceScope {
+        return {
+            kind: "resources",
+            frame,
+            depth,
+            loc,
+            pending,
+            disposal: null,
+            abrupt: this.#abrupt,
+            source: this.#lastAbrupt,
+        };
+    }
+    #advanceResourceScope(
+        continuation: ExecutionContinuation,
+        boundary: GeneratorResourceScope,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        this.#frame = boundary.frame;
+        this.depth = callerDepth + boundary.depth;
+        const pending = boundary.pending;
+        if (boundary.disposal === null) {
+            boundary.disposal = beginScopeDisposal(
+                boundary.frame.lexical,
+                pending.type === "throw" ? pending : null,
+            );
+        }
+        const step =
+            boundary.disposal === null
+                ? { kind: "done" as const, failure: null }
+                : boundary.disposal.advance(this.context, boundary.loc);
+        if (step.kind === "await") {
+            continuation.sequences.push(boundary);
+            continuation.yieldLoc = boundary.loc;
+            return { type: "await", value: step.value, loc: boundary.loc, depth: boundary.depth };
+        }
+        if (step.failure !== null && step.failure !== pending) {
+            this.#capture(step.failure);
+            return this.#unwindContinuation(continuation, step.failure, callerDepth);
+        }
+        this.#abrupt = boundary.abrupt;
+        this.#lastAbrupt = boundary.source;
+        return pending.type === "normal"
+            ? null
+            : this.#unwindContinuation(continuation, pending, callerDepth);
+    }
+    #lexicalDeclaration(
+        stmt: Extract<Stmt, { kind: "let" | "const" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        const disposal = stmt.kind === "const" ? stmt.disposal : undefined;
+        if (
+            stmt.init !== null &&
+            isSuspendingGeneratorExpression(stmt.init) &&
+            sequences !== null
+        ) {
+            return this.#suspendingExpression(
+                stmt.init,
+                {
+                    kind: "initialization",
+                    environment: this.#active().lexical,
+                    name: stmt.name,
+                    loc: stmt.loc,
+                    disposal,
+                },
+                stmt.name,
+            );
+        }
+        const result = stmt.init === null ? normal() : this.#value(stmt.init, stmt.name);
+        if (result.type === "throw") {
+            const abrupt: ThrowCompletion = result;
+            return abrupt;
+        }
+        const initialized = initializeResourceBinding(
+            this.#active().lexical,
+            stmt.name,
+            result.value,
+            this.context,
+            stmt.loc,
+            disposal,
+        );
+        if (initialized.type === "throw") {
+            const abrupt: ThrowCompletion = initialized;
+            return abrupt;
+        }
+        return { type: "normal", payload: { kind: "empty" } };
+    }
     #list(body: Stmt[]): ScriptStatementCompletion {
         let previous: ScriptStatementPayload = { kind: "empty" };
         for (const statement of body) {
@@ -5411,6 +5371,7 @@ class ExecutionEngine {
             kind: "sequence",
             frame: this.#active(),
             body: [loop.statement.body],
+            ...(loop.lexical ? { resourceScope: true as const } : {}),
             nextStatement: 0,
             depth: loop.depth,
         });
@@ -5693,6 +5654,38 @@ class ExecutionEngine {
     #continueTarget(target: string | undefined, labels: readonly string[] | null): boolean {
         return target === undefined || (labels !== null && labels.includes(target));
     }
+    #executeForEachIteration(
+        stmt: ForEachStmt,
+        saved: ScriptFrameSnapshot,
+        scopeId: number,
+        lexical: boolean,
+        target: Expr | null,
+        value: Value,
+    ): ScriptStatementCompletion {
+        let result: ScriptStatementCompletion;
+        try {
+            const initialized = this.#initializeForEach(
+                stmt,
+                saved,
+                scopeId,
+                lexical,
+                target,
+                value,
+            );
+            if (initialized.type === "throw") {
+                const abrupt: ThrowCompletion = initialized;
+                result = abrupt;
+            } else {
+                result = this.#statement(stmt.body);
+                if (lexical) {
+                    result = this.#disposeScope(result, stmt.loc);
+                }
+            }
+        } finally {
+            this.#frame = saved;
+        }
+        return result;
+    }
     #forEachBody(
         stmt: ForEachStmt,
         iterable: Value,
@@ -5787,25 +5780,14 @@ class ExecutionEngine {
             if (next.done) {
                 return { type: "normal", payload: value };
             }
-            let result: ScriptStatementCompletion;
-            try {
-                const initialized = this.#initializeForEach(
-                    stmt,
-                    saved,
-                    scopeId,
-                    lexical,
-                    target,
-                    next.value,
-                );
-                if (initialized.type === "throw") {
-                    const abrupt: ThrowCompletion = initialized;
-                    result = abrupt;
-                } else {
-                    result = this.#statement(stmt.body);
-                }
-            } finally {
-                this.#frame = saved;
-            }
+            const result = this.#executeForEachIteration(
+                stmt,
+                saved,
+                scopeId,
+                lexical,
+                target,
+                next.value,
+            );
             if (result.type === "throw") {
                 const abrupt: ThrowCompletion = result;
                 return iterator === null
@@ -6262,42 +6244,8 @@ class ExecutionEngine {
                 return { type: "normal", payload: { kind: "empty" } };
             }
             case "let":
-            case "const": {
-                if (
-                    stmt.init !== null &&
-                    isSuspendingGeneratorExpression(stmt.init) &&
-                    sequences !== null
-                ) {
-                    return this.#suspendingExpression(
-                        stmt.init,
-                        {
-                            kind: "initialization",
-                            environment: this.#active().lexical,
-                            name: stmt.name,
-                            loc: stmt.loc,
-                        },
-                        stmt.name,
-                    );
-                }
-                const result = stmt.init === null ? normal() : this.#value(stmt.init, stmt.name);
-                if (result.type === "throw") {
-                    const abrupt: ThrowCompletion = result;
-                    return abrupt;
-                }
-                const env = this.#active().lexical;
-                const initialized = initializeScriptBinding(
-                    env,
-                    stmt.name,
-                    result.value,
-                    this.context,
-                    stmt.loc,
-                );
-                if (initialized.type === "throw") {
-                    const abrupt: ThrowCompletion = initialized;
-                    return abrupt;
-                }
-                return { type: "normal", payload: { kind: "empty" } };
-            }
+            case "const":
+                return this.#lexicalDeclaration(stmt, sequences);
             case "var": {
                 if (
                     sequences !== null &&
@@ -6379,12 +6327,13 @@ class ExecutionEngine {
                             kind: "sequence",
                             frame: this.#active(),
                             body: stmt.body,
+                            resourceScope: true,
                             nextStatement: 0,
                             depth: sequences[sequences.length - 1].depth + 1,
                         });
                         return { type: "normal", payload: { kind: "empty" } };
                     }
-                    return this.#list(stmt.body);
+                    return this.#disposeScope(this.#list(stmt.body), stmt.loc);
                 } finally {
                     this.#frame = saved;
                 }
@@ -6507,6 +6456,9 @@ class ExecutionEngine {
                     if (sequences !== null) {
                         const frame = this.#active(),
                             depth = sequences[sequences.length - 1].depth + 1;
+                        sequences.push(
+                            this.#resourceBoundary(frame, depth, stmt.loc, { type: "normal" }),
+                        );
                         sequences.push({
                             kind: "for",
                             frame,
@@ -6528,9 +6480,9 @@ class ExecutionEngine {
                     }
                     const initialized = this.#statement(stmt.initializer);
                     if (initialized.type !== "normal") {
-                        return initialized;
+                        return this.#disposeScope(initialized, stmt.loc);
                     }
-                    return this.#forBody(stmt, saved.lexical, labels);
+                    return this.#disposeScope(this.#forBody(stmt, saved.lexical, labels), stmt.loc);
                 } finally {
                     this.#frame = saved;
                 }
@@ -7143,7 +7095,10 @@ class ExecutionEngine {
             }
             this.#frame = activation.frame;
             this.activeContext.realm = activation.frame.realm;
-            const result = this.#list(activation.body);
+            const result = this.#disposeScope(
+                this.#list(activation.body),
+                activation.body[0]?.loc ?? { line: 1, column: 1 },
+            );
             if (result.type === "throw") {
                 this.#capture(result);
                 return result;
@@ -10402,18 +10357,7 @@ class ExecutionEngine {
             }
             return null;
         }
-        let written: ValueCompletion;
-        if (receiver.kind === "binding") {
-            written = putScriptBinding(receiver.reference, value, this.context);
-        } else {
-            written = initializeScriptBinding(
-                receiver.environment,
-                receiver.name,
-                value,
-                this.context,
-                receiver.loc,
-            );
-        }
+        const written = resumeBindingInitialization(receiver, value, this.context);
         if (written.type === "throw") {
             this.#capture(written);
             return this.#unwindContinuation(continuation, written, callerDepth);
@@ -10442,6 +10386,30 @@ class ExecutionEngine {
         });
         this.#abrupt = null;
     }
+    #closeIterator(
+        iterator: IteratorRecord,
+        pending: GeneratorAbrupt,
+        loc: Location,
+    ): GeneratorAbrupt {
+        if (pending.type === "throw") {
+            const abrupt = this.#abrupt,
+                source = this.#lastAbrupt;
+            const closed = iteratorCloseOnThrow(iterator, pending, this.context, loc);
+            if (closed === pending) {
+                this.#abrupt = abrupt;
+                this.#lastAbrupt = source;
+            } else {
+                this.#capture(closed);
+            }
+            return closed;
+        }
+        const closed = iteratorCloseNormally(iterator, this.context, loc);
+        if (closed.type === "throw") {
+            this.#capture(closed);
+            return closed;
+        }
+        return pending;
+    }
     #unwindContinuation(
         continuation: ExecutionContinuation,
         completion: GeneratorAbrupt,
@@ -10466,6 +10434,24 @@ class ExecutionEngine {
         const sequences = continuation.sequences;
         while (sequences.length !== 0) {
             const boundary = sequences.pop()!;
+            if (
+                boundary.kind === "resources" ||
+                (boundary.kind === "sequence" && boundary.resourceScope)
+            ) {
+                const resource =
+                    boundary.kind === "resources"
+                        ? boundary
+                        : this.#resourceBoundary(
+                              boundary.frame,
+                              boundary.depth,
+                              boundary.body[0]?.loc ?? { line: 1, column: 1 },
+                              completion,
+                          );
+                resource.pending = completion;
+                resource.abrupt = this.#abrupt;
+                resource.source = this.#lastAbrupt;
+                return this.#advanceResourceScope(continuation, resource, callerDepth);
+            }
             if (boundary.kind === "pattern-resume") {
                 for (let i = boundary.expressions.length - 1; i >= 0; i--) {
                     const scope = boundary.expressions[i];
@@ -10479,33 +10465,11 @@ class ExecutionEngine {
                 this.#frame = boundary.frame;
                 this.depth = callerDepth + boundary.depth;
                 if (!boundary.iterator.done) {
-                    if (completion.type === "throw") {
-                        const pending = completion,
-                            abrupt = this.#abrupt,
-                            source = this.#lastAbrupt;
-                        completion = iteratorCloseOnThrow(
-                            boundary.iterator,
-                            pending,
-                            this.context,
-                            boundary.pattern.loc,
-                        );
-                        if (completion === pending) {
-                            this.#abrupt = abrupt;
-                            this.#lastAbrupt = source;
-                        } else {
-                            this.#capture(completion);
-                        }
-                    } else {
-                        const closed = iteratorCloseNormally(
-                            boundary.iterator,
-                            this.context,
-                            boundary.pattern.loc,
-                        );
-                        if (closed.type === "throw") {
-                            this.#capture(closed);
-                            completion = closed;
-                        }
-                    }
+                    completion = this.#closeIterator(
+                        boundary.iterator,
+                        completion,
+                        boundary.pattern.loc,
+                    );
                 }
                 if (completion.type === "throw" && fatalPromiseCompletion(completion)) {
                     return completion;
@@ -10571,34 +10535,13 @@ class ExecutionEngine {
                         depth: close.depth,
                     };
                 }
-                if (completion.type === "throw") {
-                    const pending = completion,
-                        abrupt = this.#abrupt,
-                        source = this.#lastAbrupt;
-                    completion = iteratorCloseOnThrow(
-                        boundary.iterator,
-                        pending,
-                        this.context,
-                        boundary.statement.loc,
-                    );
-                    if (completion === pending) {
-                        this.#abrupt = abrupt;
-                        this.#lastAbrupt = source;
-                    } else {
-                        this.#capture(completion);
-                    }
-                } else {
-                    const closed = iteratorCloseNormally(
-                        boundary.iterator,
-                        this.context,
-                        boundary.statement.loc,
-                    );
-                    if (closed.type === "throw") {
-                        this.#capture(closed);
-                        completion = closed;
-                    } else if (completion.type === "break" && completion.target === undefined) {
-                        return null;
-                    }
+                completion = this.#closeIterator(
+                    boundary.iterator,
+                    completion,
+                    boundary.statement.loc,
+                );
+                if (completion.type === "break" && completion.target === undefined) {
+                    return null;
                 }
                 if (
                     completion.type === "throw" &&
@@ -10807,6 +10750,52 @@ class ExecutionEngine {
         }
         return fallback;
     }
+    #receiveAwaitedContinuation(
+        continuation: ExecutionContinuation,
+        active: GeneratorFrame,
+        mode: GeneratorResumeMode,
+        value: Value,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        const sequences = continuation.sequences;
+        if (active.kind === "resources") {
+            if (active.disposal === null) {
+                throw new Error("missing suspended disposal");
+            }
+            sequences.pop();
+            this.depth = callerDepth + active.depth;
+            active.disposal.resume(
+                mode === "throw" ? guestThrow(value, active.loc) : normal(value),
+                this.context,
+                active.loc,
+            );
+            const received = this.#advanceResourceScope(continuation, active, callerDepth);
+            if (received !== null) {
+                return received;
+            }
+        }
+        if (active.kind === "async-close" || (active.kind === "iterator" && active.awaiting)) {
+            this.depth = callerDepth + active.depth;
+            const input =
+                mode === "throw"
+                    ? guestThrow(
+                          value,
+                          active.kind === "async-close" ? active.loc : active.statement.loc,
+                      )
+                    : normal(value);
+            let received: ContinuationResult | null;
+            if (active.kind === "async-close") {
+                sequences.pop();
+                received = this.#finishAsyncIteratorClose(continuation, active, input, callerDepth);
+            } else {
+                received = this.#receiveAsyncIteratorStep(continuation, active, input, callerDepth);
+            }
+            if (received !== null) {
+                return received;
+            }
+        }
+        return null;
+    }
     #runContinuation(
         continuation: ExecutionContinuation,
         mode: GeneratorResumeMode,
@@ -10822,42 +10811,18 @@ class ExecutionEngine {
         this.activeContext.realm = active.frame.realm;
         this.#inspectionSource = null;
         try {
-            if (active.kind === "async-close" || (active.kind === "iterator" && active.awaiting)) {
-                this.depth = callerDepth + active.depth;
-                const input: ValueCompletion =
-                    mode === "throw"
-                        ? {
-                              type: "throw",
-                              origin: { kind: "guest" },
-                              value,
-                              diagnostic: {
-                                  phase: "runtime",
-                                  name: "Uncaught",
-                                  message: "guest throw",
-                                  loc:
-                                      active.kind === "async-close"
-                                          ? active.loc
-                                          : active.statement.loc,
-                              },
-                          }
-                        : normal(value);
-                let received: ContinuationResult | null;
-                if (active.kind === "async-close") {
-                    sequences.pop();
-                    received = this.#finishAsyncIteratorClose(
-                        continuation,
-                        active,
-                        input,
-                        callerDepth,
-                    );
-                } else {
-                    received = this.#receiveAsyncIteratorStep(
-                        continuation,
-                        active,
-                        input,
-                        callerDepth,
-                    );
-                }
+            if (
+                active.kind === "resources" ||
+                active.kind === "async-close" ||
+                (active.kind === "iterator" && active.awaiting)
+            ) {
+                const received = this.#receiveAwaitedContinuation(
+                    continuation,
+                    active,
+                    mode,
+                    value,
+                    callerDepth,
+                );
                 if (received !== null) {
                     return received;
                 }
@@ -10998,6 +10963,14 @@ class ExecutionEngine {
                 const sequence = sequences[sequences.length - 1];
                 this.#frame = sequence.frame;
                 this.depth = callerDepth + sequence.depth;
+                if (sequence.kind === "resources") {
+                    sequences.pop();
+                    const result = this.#advanceResourceScope(continuation, sequence, callerDepth);
+                    if (result !== null) {
+                        return result;
+                    }
+                    continue;
+                }
                 if (sequence.kind === "pattern-resume") {
                     sequences.pop();
                     continuation.expressionFrames = sequence.expressions;
@@ -11327,6 +11300,22 @@ class ExecutionEngine {
                 }
                 if (sequence.nextStatement === sequence.body.length) {
                     sequences.pop();
+                    if (sequence.resourceScope) {
+                        const boundary = this.#resourceBoundary(
+                            sequence.frame,
+                            sequence.depth,
+                            sequence.body[0]?.loc ?? { line: 1, column: 1 },
+                            { type: "normal" },
+                        );
+                        const result = this.#advanceResourceScope(
+                            continuation,
+                            boundary,
+                            callerDepth,
+                        );
+                        if (result !== null) {
+                            return result;
+                        }
+                    }
                     continue;
                 }
                 const statement = sequence.body[sequence.nextStatement++];

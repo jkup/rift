@@ -121,7 +121,7 @@ for (const text of [
 for (const invalid of ["var [...x,]=[];", "function f(...x,){}", "({...x,y}={});"]) {
     for (const unsupported of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
@@ -149,7 +149,7 @@ for (const text of [
     "({a:x?.y=function(){let q;let q;}}={});",
     "for([x?.y=import('x')] of []){}",
     "for([x?.y=1] of import('x')){}",
-    "for([x?.y=1] of []){using veto=null;}",
+    "for([x?.y=1] of []){import('veto');}",
 ]) {
     const result = prepareBoundedScript(
         { id: "tail-veto", text },

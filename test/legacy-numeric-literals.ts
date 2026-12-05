@@ -115,7 +115,7 @@ for (const text of [
 for (const text of [
     '"use strict";077;import x from "x";',
     '"use strict";077;@',
-    '"use strict";077;using veto=null;',
+    '"use strict";077;import("veto");',
 ]) {
     const prepared = prepareBoundedScript(
         { id: "unsupported-precedence", text },

@@ -83,7 +83,7 @@ for (const gap of [" ", "\t", "\n", "\r\n", "\u2028", "\u2029", "\uFEFF"]) {
 for (const invalid of ["var \\u0000;", "class C{# x;}"]) {
     for (const other of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "let x;let x;",
         "class D{m(){return this.#missing}}",

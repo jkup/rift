@@ -88,7 +88,7 @@ negative("3instanceof Object;", true);
 for (const expression of ["'\\x'", "1abc", "`\\u`"]) {
     for (const suffix of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "let q;let q;",
         "(".repeat(300) + "0" + ")".repeat(300),

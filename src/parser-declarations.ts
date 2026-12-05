@@ -4,7 +4,7 @@ import type { ParsedBinding } from "./script-declarations.js";
 import type { DeclarationStmt, Expr, ForEachStmt, Location, Stmt } from "./syntax.js";
 import { lineTerminatorBetween } from "./script-prologue.js";
 
-export function resourceDeclarationAhead(parser: Parser): boolean {
+export function resourceDeclarationAhead(parser: Parser, loopHead = false): boolean {
     let index = parser.index;
     if (parser.at("await")) {
         index++;
@@ -19,7 +19,23 @@ export function resourceDeclarationAhead(parser: Parser): boolean {
         return false;
     }
     const name = parser.token(index + 1);
-    return name.kind === "word" && !lineTerminatorBetween(parser.source.text, keyword, name);
+    if (name.text === "in" || name.text === "instanceof") {
+        return false;
+    }
+    if (
+        loopHead &&
+        parser.at("using") &&
+        name.text === "of" &&
+        parser.token(index + 2).text !== "="
+    ) {
+        return false;
+    }
+    return (
+        (name.kind === "word" ||
+            name.text === "{" ||
+            (name.text === "[" && parser.token(index + 2).text === "]")) &&
+        !lineTerminatorBetween(parser.source.text, keyword, name)
+    );
 }
 
 export type ParsedDeclarationList = {
@@ -189,7 +205,7 @@ export function parseDeclarationList(
     return { declarationKind: kind, statement, bindings: allBindings, head: null };
 }
 
-function patternDeclaration(
+export function patternDeclaration(
     parser: Parser,
     kind: "let" | "const" | "var",
     token: Token,
@@ -248,4 +264,20 @@ function patternDeclaration(
             init,
         },
     };
+}
+
+export function parseLetExpressionStatement(parser: Parser, bounded: boolean): Stmt | null {
+    if (!bounded || !parser.at("let")) {
+        return null;
+    }
+    const keyword = parser.current(),
+        next = parser.token(parser.index + 1);
+    // A Statement slot admits `let` as an expression across a newline.
+    // Only `let [` is excluded by ExpressionStatement's lookahead rule.
+    if (next.text === "[" || !lineTerminatorBetween(parser.source.text, keyword, next)) {
+        return null;
+    }
+    const expression = parser.expression(0);
+    parser.statementTerminator();
+    return { kind: "expression", loc: keyword.loc, expression };
 }

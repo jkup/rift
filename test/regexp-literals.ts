@@ -148,7 +148,7 @@ for (const text of [
     "/(/; @",
     "/a/gg; let = ;",
     "/a/gé; import('x');",
-    "using veto=null; /a/\u200c;",
+    "import('veto'); /a/\u200c;",
     "/a/g😀;",
     "/a/\\u0067;",
 ]) {

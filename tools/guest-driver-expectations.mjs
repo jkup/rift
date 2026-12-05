@@ -2,6 +2,7 @@
 export const guestDriverExpectations = {
     "disposable-resource": { stdout: "Disposable resources passed\n" },
     "async-disposable-stack": { stdout: "AsyncDisposableStack passed\n" },
+    "resource-declarations": { stdout: "Resource declarations passed\n" },
     "with-environment": { stdout: "With environment passed\n" },
     "with-statements": { stdout: "With statements passed\n" },
     "string-methods": { stdout: "string methods passed\n" },

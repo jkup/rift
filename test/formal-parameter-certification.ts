@@ -73,7 +73,7 @@ for (const text of [
 for (const invalid of ["(x,x)=>{};", "function f(x=1){'use strict';}", "({get x(a){}});"]) {
     for (const unsupported of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var x=;",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {

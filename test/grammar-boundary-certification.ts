@@ -81,10 +81,10 @@ for (const invalid of [
     "function* f(){let\nyield 0;}",
 ]) {
     for (const other of [
-        "using r=null;",
-        "async function f(){await using r=null;}",
+        "import('resource');",
+        "async function f(){await import('resource');}",
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "({a:1 [key]:2});",
         "let q;let q;",
@@ -115,8 +115,10 @@ for (const text of [
         new Realm((_line: string) => {}, "script"),
     );
     check(
-        prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax",
-        "resource grammar remains unsupported: " + text,
+        text.startsWith("using")
+            ? prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error"
+            : prepared.kind === "ready",
+        "resource declaration context: " + text,
     );
 }
 for (const text of [

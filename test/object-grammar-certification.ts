@@ -97,7 +97,7 @@ for (const text of [
 for (const object of ["({#x(){}});", "({1});", "({get x:1});"]) {
     for (const other of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "let q;let q;",
         "(".repeat(300) + "0" + ")".repeat(300),

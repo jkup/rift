@@ -76,7 +76,7 @@ for (const text of [
 for (const invalid of ["super.x;", "class C{constructor(){super()}}", "new.target;"]) {
     for (const unsupported of [
         "import('x');",
-        "using veto=null;",
+        "import('veto');",
         "var q=;",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
