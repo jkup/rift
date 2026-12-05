@@ -2763,11 +2763,7 @@ export class Parser {
             };
         }
         if (values.length === 0 || rest || trailingComma) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                "invalid parenthesized expression",
-                first.loc,
-            );
+            this.expressionFailure("invalid parenthesized expression", first.loc);
         }
         let value: Expr =
             values.length === 0
@@ -2927,9 +2923,40 @@ export class Parser {
         }
         return literal;
     }
+    private functionExpression(first: Token, asynchronous: boolean): Expr {
+        const generator = this.structuralPlan() && this.eat("*");
+        let name: DeclarationSite | undefined;
+        if (this.structuralPlan() && !this.at("(")) {
+            const savedYieldReserved = this.yieldIdentifierReserved;
+            const savedAwaitReserved = this.awaitIdentifierReserved,
+                savedAwaitCover = this.awaitCoverIdentifiers;
+            this.yieldIdentifierReserved = generator;
+            this.awaitIdentifierReserved = asynchronous;
+            this.awaitCoverIdentifiers = null;
+            const token = this.current();
+            name = { name: this.name(), start: token.start, end: token.end, loc: token.loc };
+            this.yieldIdentifierReserved = savedYieldReserved;
+            this.awaitIdentifierReserved = savedAwaitReserved;
+            this.awaitCoverIdentifiers = savedAwaitCover;
+        }
+        const fn = this.functionTail(first.loc, first.start, "none", generator, asynchronous);
+        const source: FunctionSource = asynchronous ? { ...fn.source, async: true } : fn.source;
+        return {
+            kind: "function",
+            loc: first.loc,
+            params: fn.params,
+            parameters: fn.parameters,
+            body: fn.body,
+            source: name === undefined ? source : { ...source, name },
+        };
+    }
     primary(allowIn: boolean, allowArrow = false): Expr {
         const t = this.take();
         const loc = t.loc;
+        if (t.text === "...") {
+            this.expressionFailure("spread is not an expression", loc);
+            return this.expression(1, allowIn);
+        }
         if (this.forbiddenReference(t, allowArrow)) {
             this.referenceFailure(t, "parse.unexpected", "reserved identifier: " + t.text);
             return { kind: "identifier", loc, name: t.text };
@@ -3125,31 +3152,7 @@ export class Parser {
             this.take();
         }
         if (t.text === "function" || asynchronous) {
-            const generator = this.structuralPlan() && this.eat("*");
-            let name: DeclarationSite | undefined;
-            if (this.structuralPlan() && !this.at("(")) {
-                const savedYieldReserved = this.yieldIdentifierReserved;
-                const savedAwaitReserved = this.awaitIdentifierReserved,
-                    savedAwaitCover = this.awaitCoverIdentifiers;
-                this.yieldIdentifierReserved = generator;
-                this.awaitIdentifierReserved = asynchronous;
-                this.awaitCoverIdentifiers = null;
-                const token = this.current();
-                name = { name: this.name(), start: token.start, end: token.end, loc: token.loc };
-                this.yieldIdentifierReserved = savedYieldReserved;
-                this.awaitIdentifierReserved = savedAwaitReserved;
-                this.awaitCoverIdentifiers = savedAwaitCover;
-            }
-            const fn = this.functionTail(loc, t.start, "none", generator, asynchronous);
-            const source: FunctionSource = asynchronous ? { ...fn.source, async: true } : fn.source;
-            return {
-                kind: "function",
-                loc,
-                params: fn.params,
-                parameters: fn.parameters,
-                body: fn.body,
-                source: name === undefined ? source : { ...source, name },
-            };
+            return this.functionExpression(t, asynchronous);
         }
         if (t.text === "(") {
             if (this.structuralPlan()) {
@@ -3157,9 +3160,6 @@ export class Parser {
             }
             const expr = this.expression(0);
             this.expect(")");
-            if (this.structuralPlan()) {
-                this.parenthesized.set(expr, true);
-            }
             return expr;
         }
         if (t.kind === "punct" && (t.text === "++" || t.text === "--") && this.structuralPlan()) {

@@ -65,6 +65,13 @@ for (const text of [
     "a?.[f()]`x${g()}y`;",
     "a?.()``;",
     "a++``;",
+    "();",
+    "(a,);",
+    "(...a);",
+    "var x=...a;",
+    "var f=...x=>x;",
+    "f((...x));",
+    "var x=[...(a,)];",
 ]) {
     negative(text);
     negative(text, true);
@@ -118,6 +125,10 @@ for (const source of [
     "(x=import('x'))\n=>x;",
     "x\n=>{with({}){}};",
     "a?.b`x${function(){let x;let x;}}y`;",
+    "(...import('x'));",
+    "(import('x'),);",
+    "var f=...x=>{with({}){}};",
+    "(...function(){let q;let q;});",
 ]) {
     const result = prepareBoundedScript(
         { id: "expression-retained-content", text: source },
@@ -158,6 +169,11 @@ for (const text of [
     "var o={f(){return this===o}};(o?.f)``===true",
     "var o=null;o?.f===undefined",
     "var x=1;x++\n`tag`;x===2",
+    "var f=(...x)=>x.length;f(1,2)===2",
+    "var f=()=>2;f()===2",
+    "var f=(x,)=>x;f(2)===2",
+    "function f(...x){return x.length}f(...[1,2])===2",
+    "var x=[...[1,2]];x.length===2",
     "var f=({x=2})=>x;f({})===2",
     "var f=({__proto__:x,__proto__:y})=>x+y;f({['__proto__']:2})===4",
     "'use strict';var ok=false;try{eval('delete x')}catch(e){ok=e instanceof SyntaxError}ok",
