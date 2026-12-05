@@ -7,6 +7,7 @@ export function checkScriptSyntaxRule(ruleCode: SyntaxRule): void {
         ruleCode !== "expression-syntax" &&
         ruleCode !== "pattern-syntax" &&
         ruleCode !== "token-syntax" &&
+        ruleCode !== "grammar-syntax" &&
         ruleCode !== "control-flow" &&
         ruleCode !== "formal-parameters" &&
         ruleCode !== "class-definition" &&

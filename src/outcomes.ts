@@ -50,6 +50,7 @@ export type SyntaxRule =
     | "expression-syntax"
     | "pattern-syntax"
     | "token-syntax"
+    | "grammar-syntax"
     | "control-flow"
     | "formal-parameters"
     | "class-definition"

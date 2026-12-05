@@ -184,7 +184,7 @@ test("approved closure: exactly the reviewed C predicates and D2/D4 rules and ar
         "need((b.action==='execute' || op.stage==='harness') && op.phase!=='parse' && ['resource-limit','unsupported-operation'].includes(o.kind));";
     const ruleFrom = "ruleCode:one(['return-outside-function'])";
     const ruleTo =
-        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','declaration-conflict','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape','class-definition','formal-parameters','declaration-statement','expression-syntax','pattern-syntax','token-syntax','control-flow'])";
+        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','declaration-conflict','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape','class-definition','formal-parameters','declaration-statement','expression-syntax','pattern-syntax','token-syntax','grammar-syntax','control-flow'])";
     const runtimeFrom = "'runtime.map-species']",
         runtimeTo =
             "'runtime.map-species','runtime.splice-species','runtime.json-reviver','runtime.slice-species','runtime.concat-species','runtime.filter-species','runtime.flat-species','runtime.flatmap-species','runtime.dynamic-function-source','runtime.eval-source','runtime.regexp-pattern','runtime.temporal-time-zone','runtime.weak-symbol-key']";

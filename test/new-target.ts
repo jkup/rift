@@ -64,7 +64,8 @@ for (const text of [
     "function F(){return (0,eval)('new.target')}new F()",
     "function F(){this.v=Function('return ()=>new.target')()()}new F().v",
 ]) {
-    const r = run(text);
+    const realm = new Realm((_line: string) => {}, "script");
+    const r = run(text, realm);
     if (text.includes("Function(")) {
         check(
             r.type === "normal" && r.value.kind === "undefined",
@@ -72,7 +73,10 @@ for (const text of [
         );
     } else {
         check(
-            r.type === "throw" && r.origin.kind === "unsupported-operation",
+            r.type === "throw" &&
+                r.origin.kind === "engine-diagnostic" &&
+                r.value.kind === "object" &&
+                r.value.object.getPrototypeOf() === realm.getErrorPrototype("SyntaxError"),
             "eval does not inherit an unavailable function context",
         );
     }

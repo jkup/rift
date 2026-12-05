@@ -39,6 +39,7 @@ const entries = [
     ["test/contextual-expression-certification.ts", "contextual-expression-certification"],
     ["test/token-syntax-certification.ts", "token-syntax-certification"],
     ["test/identifier-token-certification.ts", "identifier-token-certification"],
+    ["test/grammar-boundary-certification.ts", "grammar-boundary-certification"],
     ["test/async-statement-certification.ts", "async-statement-certification"],
     ["test/script-return-certification.ts", "script-return-certification"],
     ["test/number-constructor.ts", "number-constructor"],

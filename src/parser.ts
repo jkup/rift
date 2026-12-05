@@ -20,7 +20,7 @@ import { isStrictReservedIdentifier } from "./identifier-names.js";
 import { PrivateSyntaxScope, type PrivateSyntaxIssue } from "./private-syntax.js";
 import type { PrivateNameSyntax } from "./syntax.js";
 import type { TemplateObjectExpr } from "./syntax.js";
-import { isSuspendingPattern, isSuspendingGeneratorExpression } from "./generator-expression.js";
+import { admitGeneratorExpression, admitPattern, admitLoopHead } from "./parser-suspension.js";
 import type { GeneratorYieldStmt, AwaitExpr } from "./syntax.js";
 import { validateRegExpLiteral } from "./regexp/regexp-literal-validation.js";
 import type { SuperContext } from "./syntax.js";
@@ -204,7 +204,36 @@ export class Parser {
         ) {
             return;
         }
-        this.expect(";");
+        this.grammarFailure(
+            "expected ';', found '" + this.current().text + "'",
+            this.current().loc,
+        );
+    }
+    private grammarFailure(
+        message: string,
+        loc: Location,
+        capabilityCode: SyntaxCapability = "parse.expected-token",
+    ): void {
+        if (this.purpose === "bounded-grammar-audit") {
+            this.earlyErrorCandidates.push(loc);
+            return;
+        }
+        this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
+    }
+    private resourceDeclarationAhead(): boolean {
+        let index = this.index;
+        if (this.at("await")) {
+            index++;
+            if (lineTerminatorBetween(this.source.text, this.token(index - 1), this.token(index))) {
+                return false;
+            }
+        }
+        const keyword = this.token(index);
+        if (keyword.kind !== "word" || keyword.text !== "using" || keyword.escaped === true) {
+            return false;
+        }
+        const name = this.token(index + 1);
+        return name.kind === "word" && !lineTerminatorBetween(this.source.text, keyword, name);
     }
     private bindingFailure(message: string, loc: Location, resumable = true): void {
         if (resumable && this.purpose === "bounded-binding-audit" && this.error === null) {
@@ -429,40 +458,51 @@ export class Parser {
         }
         return result;
     }
+    private labelledStatement(loc: Location): Stmt {
+        const name = this.labelName();
+        this.expect(":");
+        for (const label of this.labels) {
+            if (label.name === name) {
+                this.controlFailure("duplicate label: " + name, loc, "parse.loop-context");
+            }
+        }
+        let index = this.index;
+        while (this.labelAhead(index)) {
+            index += 2;
+        }
+        const token = this.token(index);
+        const iteration =
+            token.kind === "word" &&
+            token.escaped !== true &&
+            (token.text === "for" || token.text === "while" || token.text === "do");
+        this.labels.push({ name, iteration });
+        const auditAsync = this.auditAsyncDeclarationStatement();
+        if (
+            this.letDeclarationAhead() ||
+            this.at("const") ||
+            (this.at("function") && this.token(this.index + 1).text === "*") ||
+            (this.asyncFunctionAhead() && !auditAsync) ||
+            this.at("class")
+        ) {
+            this.statementFailure("labelled declarations are unsupported", this.current().loc);
+        }
+        const body = this.statement();
+        this.labels.pop();
+        return { kind: "labelled", loc, name, body };
+    }
     statementInner(): Stmt {
         const start = this.current().start;
         const loc = this.current().loc;
+        if (this.purpose === "bounded-grammar-audit" && this.resourceDeclarationAhead()) {
+            this.fail(
+                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                "resource declarations are unsupported",
+                loc,
+            );
+            return { kind: "empty", loc };
+        }
         if (this.structuralPlan() && this.labelAhead(this.index)) {
-            const name = this.labelName();
-            this.expect(":");
-            for (const label of this.labels) {
-                if (label.name === name) {
-                    this.controlFailure("duplicate label: " + name, loc, "parse.loop-context");
-                }
-            }
-            let index = this.index;
-            while (this.labelAhead(index)) {
-                index += 2;
-            }
-            const token = this.token(index);
-            const iteration =
-                token.kind === "word" &&
-                token.escaped !== true &&
-                (token.text === "for" || token.text === "while" || token.text === "do");
-            this.labels.push({ name, iteration });
-            const auditAsync = this.auditAsyncDeclarationStatement();
-            if (
-                this.letDeclarationAhead() ||
-                this.at("const") ||
-                (this.at("function") && this.token(this.index + 1).text === "*") ||
-                (this.asyncFunctionAhead() && !auditAsync) ||
-                this.at("class")
-            ) {
-                this.statementFailure("labelled declarations are unsupported", this.current().loc);
-            }
-            const body = this.statement();
-            this.labels.pop();
-            return { kind: "labelled", loc, name, body };
+            return this.labelledStatement(loc);
         }
         if (this.structuralPlan() && this.at("class")) {
             this.take();
@@ -1410,318 +1450,6 @@ export class Parser {
             );
         }
     }
-    private admitGeneratorExpression(expression: Expr, supported: Set<Stmt | Expr>): void {
-        const pending: { expression: Expr; visited: boolean }[] = [{ expression, visited: false }];
-        while (pending.length !== 0) {
-            const entry = pending.pop()!,
-                node = entry.expression;
-            if (node.kind === "yield" || node.kind === "await") {
-                supported.add(node);
-                if (node.value !== null) {
-                    pending.push({ expression: node.value, visited: false });
-                }
-                continue;
-            }
-            if (
-                node.kind !== "private-in" &&
-                node.kind !== "class" &&
-                node.kind !== "chain" &&
-                node.kind !== "destructure" &&
-                node.kind !== "super-call" &&
-                node.kind !== "binary" &&
-                node.kind !== "conditional" &&
-                node.kind !== "unary" &&
-                node.kind !== "member" &&
-                node.kind !== "call" &&
-                node.kind !== "array" &&
-                node.kind !== "new" &&
-                node.kind !== "template" &&
-                node.kind !== "object" &&
-                node.kind !== "assign" &&
-                node.kind !== "compound" &&
-                node.kind !== "update" &&
-                node.kind !== "super-member"
-            ) {
-                continue;
-            }
-            if (!entry.visited) {
-                pending.push({ expression: node, visited: true });
-                if (node.kind === "class") {
-                    if (node.heritage !== null) {
-                        pending.push({ expression: node.heritage, visited: false });
-                    }
-                    for (const element of node.elements) {
-                        if (element.kind !== "static-block") {
-                            pending.push({ expression: element.key, visited: false });
-                        }
-                    }
-                } else if (node.kind === "chain") {
-                    pending.push({ expression: node.base, visited: false });
-                    for (const link of node.links) {
-                        if (link.kind === "member") {
-                            pending.push({ expression: link.key, visited: false });
-                        } else {
-                            for (const arg of link.args) {
-                                pending.push({
-                                    expression: arg.kind === "spread" ? arg.expression : arg,
-                                    visited: false,
-                                });
-                            }
-                        }
-                    }
-                } else if (node.kind === "destructure") {
-                    pending.push({ expression: node.value, visited: false });
-                    this.admitPattern(node.pattern, supported);
-                } else if (node.kind === "super-call") {
-                    for (let i = node.args.length - 1; i >= 0; i--) {
-                        const arg = node.args[i];
-                        pending.push({
-                            expression: arg.kind === "spread" ? arg.expression : arg,
-                            visited: false,
-                        });
-                    }
-                } else if (node.kind === "super-member") {
-                    pending.push({ expression: node.key, visited: false });
-                } else if (node.kind === "update") {
-                    pending.push({ expression: node.target, visited: false });
-                } else if (node.kind === "assign" || node.kind === "compound") {
-                    pending.push({ expression: node.value, visited: false });
-                    pending.push({ expression: node.target, visited: false });
-                } else if (node.kind === "object") {
-                    for (let i = node.properties.length - 1; i >= 0; i--) {
-                        const property = node.properties[i];
-                        pending.push({ expression: property.value, visited: false });
-                        if (property.kind !== "spread" && typeof property.key !== "string") {
-                            pending.push({ expression: property.key, visited: false });
-                        }
-                    }
-                } else if (node.kind === "template") {
-                    for (let i = node.expressions.length - 1; i >= 0; i--) {
-                        pending.push({ expression: node.expressions[i], visited: false });
-                    }
-                } else if (node.kind === "array") {
-                    for (let i = node.elements.length - 1; i >= 0; i--) {
-                        const element = node.elements[i];
-                        if (element !== null) {
-                            pending.push({
-                                expression:
-                                    element.kind === "spread" ? element.expression : element,
-                                visited: false,
-                            });
-                        }
-                    }
-                } else if (node.kind === "call" || node.kind === "new") {
-                    pending.push({ expression: node.callee, visited: false });
-                    for (let i = node.args.length - 1; i >= 0; i--) {
-                        const arg = node.args[i];
-                        pending.push({
-                            expression: arg.kind === "spread" ? arg.expression : arg,
-                            visited: false,
-                        });
-                    }
-                } else if (node.kind === "member") {
-                    pending.push(
-                        { expression: node.key, visited: false },
-                        { expression: node.base, visited: false },
-                    );
-                } else if (node.kind === "unary") {
-                    pending.push({ expression: node.operand, visited: false });
-                } else if (node.kind === "private-in") {
-                    pending.push({ expression: node.right, visited: false });
-                } else if (node.kind === "binary") {
-                    pending.push(
-                        { expression: node.right, visited: false },
-                        { expression: node.left, visited: false },
-                    );
-                } else {
-                    pending.push(
-                        { expression: node.alternate, visited: false },
-                        { expression: node.consequent, visited: false },
-                        { expression: node.test, visited: false },
-                    );
-                }
-            } else if (node.kind === "private-in") {
-                if (isSuspendingGeneratorExpression(node.right)) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "class") {
-                if (
-                    isSuspendingGeneratorExpression(node.heritage) ||
-                    node.elements.some(
-                        (element) =>
-                            element.kind !== "static-block" &&
-                            isSuspendingGeneratorExpression(element.key),
-                    )
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "chain") {
-                if (
-                    isSuspendingGeneratorExpression(node.base) ||
-                    node.links.some((link) =>
-                        link.kind === "member"
-                            ? isSuspendingGeneratorExpression(link.key)
-                            : link.args.some((arg) =>
-                                  isSuspendingGeneratorExpression(
-                                      arg.kind === "spread" ? arg.expression : arg,
-                                  ),
-                              ),
-                    )
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "destructure") {
-                if (
-                    isSuspendingGeneratorExpression(node.value) ||
-                    isSuspendingPattern(node.pattern)
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "super-call") {
-                if (
-                    node.args.some((arg) =>
-                        isSuspendingGeneratorExpression(
-                            arg.kind === "spread" ? arg.expression : arg,
-                        ),
-                    )
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "super-member") {
-                if (isSuspendingGeneratorExpression(node.key)) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "update") {
-                if (isSuspendingGeneratorExpression(node.target)) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "assign" || node.kind === "compound") {
-                if (
-                    isSuspendingGeneratorExpression(node.value) ||
-                    isSuspendingGeneratorExpression(node.target)
-                ) {
-                    if (node.kind === "assign") {
-                        node.suspends = true;
-                    } else {
-                        node.suspends = true;
-                    }
-                }
-            } else if (node.kind === "object") {
-                if (
-                    node.properties.some(
-                        (property) =>
-                            isSuspendingGeneratorExpression(property.value) ||
-                            (property.kind !== "spread" &&
-                                typeof property.key !== "string" &&
-                                isSuspendingGeneratorExpression(property.key)),
-                    )
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "template") {
-                if (
-                    node.expressions.some((expression) =>
-                        isSuspendingGeneratorExpression(expression),
-                    )
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "array") {
-                if (
-                    node.elements.some(
-                        (element) =>
-                            element !== null &&
-                            isSuspendingGeneratorExpression(
-                                element.kind === "spread" ? element.expression : element,
-                            ),
-                    )
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "call" || node.kind === "new") {
-                if (
-                    isSuspendingGeneratorExpression(node.callee) ||
-                    node.args.some((arg) =>
-                        isSuspendingGeneratorExpression(
-                            arg.kind === "spread" ? arg.expression : arg,
-                        ),
-                    )
-                ) {
-                    // ScriptC requires a single union variant for this property write.
-                    if (node.kind === "call") {
-                        node.suspends = true;
-                    } else {
-                        node.suspends = true;
-                    }
-                }
-            } else if (node.kind === "member") {
-                if (
-                    isSuspendingGeneratorExpression(node.base) ||
-                    isSuspendingGeneratorExpression(node.key)
-                ) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "unary") {
-                if (isSuspendingGeneratorExpression(node.operand)) {
-                    node.suspends = true;
-                }
-            } else if (node.kind === "binary") {
-                if (
-                    isSuspendingGeneratorExpression(node.left) ||
-                    isSuspendingGeneratorExpression(node.right)
-                ) {
-                    node.suspends = true;
-                }
-            } else if (
-                isSuspendingGeneratorExpression(node.test) ||
-                isSuspendingGeneratorExpression(node.consequent) ||
-                isSuspendingGeneratorExpression(node.alternate)
-            ) {
-                node.suspends = true;
-            }
-        }
-    }
-    private admitLoopHead(head: ForEachStmt["head"], supported: Set<Stmt | Expr>): void {
-        if (head.kind === "pattern" || head.kind === "assignment-pattern") {
-            this.admitPattern(head.pattern, supported);
-        } else if (head.kind === "call") {
-            this.admitGeneratorExpression(head, supported);
-        }
-    }
-    private admitPattern(pattern: DestructuringPattern, supported: Set<Stmt | Expr>): void {
-        const pending: DestructuringPattern[] = [pattern];
-        while (pending.length !== 0) {
-            const current = pending.pop()!;
-            if (current.kind === "target") {
-                this.admitGeneratorExpression(current.target, supported);
-            }
-            if (current.kind === "array-pattern") {
-                for (const element of current.elements) {
-                    if (element === null) {
-                        continue;
-                    }
-                    pending.push(element.pattern);
-                    if (element.initializer !== null) {
-                        this.admitGeneratorExpression(element.initializer, supported);
-                    }
-                }
-                if (current.rest !== null) {
-                    pending.push(current.rest);
-                }
-            } else if (current.kind === "object-pattern") {
-                for (const property of current.properties) {
-                    this.admitGeneratorExpression(property.key, supported);
-                    pending.push(property.element.pattern);
-                    if (property.element.initializer !== null) {
-                        this.admitGeneratorExpression(property.element.initializer, supported);
-                    }
-                }
-                if (current.rest !== null) {
-                    pending.push(current.rest);
-                }
-            }
-        }
-    }
     private admitSuspendingBody(body: Stmt[]): void {
         if (this.generatorYields.length !== 0 || this.awaits.length !== 0) {
             const supported = new Set<Stmt | Expr>();
@@ -1730,9 +1458,9 @@ export class Parser {
                 const statement = pending.pop()!;
                 supported.add(statement);
                 if (statement.kind === "class-declaration") {
-                    this.admitGeneratorExpression(statement.value, supported);
+                    admitGeneratorExpression(statement.value, supported);
                 } else if (statement.kind === "yield") {
-                    this.admitGeneratorExpression(statement, supported);
+                    admitGeneratorExpression(statement, supported);
                 } else if (statement.kind === "block") {
                     pending.push(...statement.body);
                 } else if (statement.kind === "declaration-list") {
@@ -1740,15 +1468,15 @@ export class Parser {
                 } else if (statement.kind === "labelled") {
                     pending.push(statement.body);
                 } else if (statement.kind === "switch") {
-                    this.admitGeneratorExpression(statement.discriminant, supported);
+                    admitGeneratorExpression(statement.discriminant, supported);
                     for (const clause of statement.caseBlock.clauses) {
                         if (clause.test !== null) {
-                            this.admitGeneratorExpression(clause.test, supported);
+                            admitGeneratorExpression(clause.test, supported);
                         }
                         pending.push(...clause.body);
                     }
                 } else if (statement.kind === "while" || statement.kind === "do-while") {
-                    this.admitGeneratorExpression(statement.test, supported);
+                    admitGeneratorExpression(statement.test, supported);
                     pending.push(statement.body);
                 } else if (statement.kind === "for" || statement.kind === "for-lexical") {
                     if (statement.kind === "for-lexical") {
@@ -1762,29 +1490,29 @@ export class Parser {
                         ) {
                             pending.push(statement.initializer);
                         } else {
-                            this.admitGeneratorExpression(statement.initializer, supported);
+                            admitGeneratorExpression(statement.initializer, supported);
                         }
                     }
                     if (statement.test !== null) {
-                        this.admitGeneratorExpression(statement.test, supported);
+                        admitGeneratorExpression(statement.test, supported);
                     }
                     if (statement.update !== null) {
-                        this.admitGeneratorExpression(statement.update, supported);
+                        admitGeneratorExpression(statement.update, supported);
                     }
                     pending.push(statement.body);
                 } else if (statement.kind === "for-of" || statement.kind === "for-in") {
-                    this.admitGeneratorExpression(statement.iterable, supported);
-                    this.admitLoopHead(statement.head, supported);
+                    admitGeneratorExpression(statement.iterable, supported);
+                    admitLoopHead(statement.head, supported);
                     pending.push(statement.body);
                 } else if (statement.kind === "try-finally") {
                     pending.push(statement.body, statement.finalizer);
                 } else if (statement.kind === "try-catch") {
                     pending.push(statement.block, statement.handler);
                     if (statement.parameter !== null && "pattern" in statement.parameter) {
-                        this.admitPattern(statement.parameter.pattern, supported);
+                        admitPattern(statement.parameter.pattern, supported);
                     }
                 } else if (statement.kind === "if") {
-                    this.admitGeneratorExpression(statement.test, supported);
+                    admitGeneratorExpression(statement.test, supported);
                     pending.push(statement.consequent);
                     if (statement.alternate !== null) {
                         pending.push(statement.alternate);
@@ -1793,24 +1521,24 @@ export class Parser {
                     (statement.kind === "return" || statement.kind === "throw") &&
                     statement.value !== null
                 ) {
-                    this.admitGeneratorExpression(statement.value, supported);
+                    admitGeneratorExpression(statement.value, supported);
                 } else if (statement.kind === "pattern-declaration") {
-                    this.admitGeneratorExpression(statement.init, supported);
-                    this.admitPattern(statement.pattern, supported);
+                    admitGeneratorExpression(statement.init, supported);
+                    admitPattern(statement.pattern, supported);
                 } else if (
                     (statement.kind === "let" || statement.kind === "const") &&
                     statement.init !== null
                 ) {
-                    this.admitGeneratorExpression(statement.init, supported);
+                    admitGeneratorExpression(statement.init, supported);
                 } else if (statement.kind === "var") {
                     for (const declaration of statement.declarations) {
                         if (declaration.init !== null) {
-                            this.admitGeneratorExpression(declaration.init, supported);
+                            admitGeneratorExpression(declaration.init, supported);
                         }
                     }
                 } else if (statement.kind === "expression") {
                     const expression = statement.expression;
-                    this.admitGeneratorExpression(expression, supported);
+                    admitGeneratorExpression(expression, supported);
                 }
             }
             for (const expression of this.awaits) {
@@ -2863,13 +2591,31 @@ export class Parser {
                     });
                 }
             }
-            if (!this.eat(",")) {
+            if (!this.objectSeparator(cover)) {
                 break;
             }
-            cover.trailingComma = this.at("}");
         }
         this.expect("}");
         return this.retainObjectCover({ kind: "object", loc, properties }, cover);
+    }
+    private objectSeparator(cover: ObjectCover): boolean {
+        if (this.eat(",")) {
+            cover.trailingComma = this.at("}");
+            return true;
+        }
+        if (
+            this.purpose === "bounded-grammar-audit" &&
+            !this.at("}") &&
+            this.current().kind !== "eof" &&
+            this.error === null
+        ) {
+            this.grammarFailure(
+                "expected '}', found '" + this.current().text + "'",
+                this.current().loc,
+            );
+            return true;
+        }
+        return false;
     }
     // Keep the collection key at its declared Expr type for scriptc (TS-152 reduction).
     private isParenthesized(expr: Expr): boolean {
@@ -3299,10 +3045,10 @@ export class Parser {
             if (this.eat(".")) {
                 const token = this.take();
                 if (token.kind !== "word") {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.property-name" },
+                    this.grammarFailure(
                         "expected super property name",
                         token.loc,
+                        "parse.property-name",
                     );
                 }
                 key = { kind: "literal", loc: token.loc, value: token.text };

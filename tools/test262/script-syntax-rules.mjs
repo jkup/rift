@@ -20,5 +20,6 @@ export const scriptSyntaxRules = Object.freeze([
     "expression-syntax",
     "pattern-syntax",
     "token-syntax",
+    "grammar-syntax",
     "control-flow",
 ]);

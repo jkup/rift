@@ -13,6 +13,7 @@ import type { Stmt, Location, Diagnostic } from "./syntax.js";
 export type StructuralAudit =
     | "none"
     | "token"
+    | "grammar"
     | "statement"
     | "expression"
     | "pattern"
@@ -34,6 +35,7 @@ export type ParserPurpose =
     | "declaration-plan"
     | "bounded-plan"
     | "bounded-token-audit"
+    | "bounded-grammar-audit"
     | "bounded-statement-audit"
     | "bounded-expression-audit"
     | "bounded-pattern-audit"
@@ -52,6 +54,8 @@ export type ParserPurpose =
 
 export function structuralParserPurpose(audit: StructuralAudit, bounded: boolean): ParserPurpose {
     switch (audit) {
+        case "grammar":
+            return "bounded-grammar-audit";
         case "token":
             return "bounded-token-audit";
         case "statement":

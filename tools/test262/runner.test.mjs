@@ -359,6 +359,44 @@ test("malformed identifier tokens cannot execute and retain unrelated scope veto
     }
 });
 
+test("grammar boundaries retain ASI and resource-declaration distinctions", async () => {
+    for (const [index, source] of [
+        "x y;",
+        "/x/ y;",
+        "async function f(){await /x/ y;}",
+        "class C{x y}",
+        "({a:1 b:2});",
+        "({g\\u0065t m(){}});",
+        "class C{m(){super.#x}}",
+    ].entries()) {
+        for (const row of await prepare(
+            "grammar-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "grammar-resource-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "x y; using r=null;",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+    for (const row of await prepare(
+        "grammar-asi",
+        "",
+        "var using=1;using\nusing=2;assert.sameValue(using,2);",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",

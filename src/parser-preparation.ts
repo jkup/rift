@@ -1,3 +1,4 @@
+import { certifyGrammarSyntax } from "./parser-grammar-audit.js";
 import { certifyControlFlow } from "./parser-control-audit.js";
 import { certifyStatementPlacement } from "./parser-statement-audit.js";
 import { certifyExpressionSyntax } from "./parser-expression-audit.js";
@@ -70,8 +71,15 @@ export function parseBoundedScriptPreparation(
         superContext,
         privateNames,
     );
-    return certifyTokenSyntax(
+    const token = certifyTokenSyntax(
         pattern,
+        inheritedStrict,
+        newTargetAllowed,
+        superContext,
+        privateNames,
+    );
+    return certifyGrammarSyntax(
+        token,
         inheritedStrict,
         newTargetAllowed,
         superContext,
