@@ -54,6 +54,17 @@ for (const text of [
     "var o={x=1,y};",
     "f({x=1});",
     "[{x=1}];",
+    "x\n=>x;",
+    "(x)\r\n=>{return x};",
+    "(x=1)/*\n*/=>x;",
+    "async(x)\n=>x;",
+    "a?.b``;",
+    "a?.b`x${1}y`;",
+    "a?.``;",
+    "a?.`x${1}y`;",
+    "a?.[f()]`x${g()}y`;",
+    "a?.()``;",
+    "a++``;",
 ]) {
     negative(text);
     negative(text, true);
@@ -101,6 +112,19 @@ for (const text of [
         }
     }
 }
+for (const source of [
+    "a?.`x${import('x')}y`;",
+    "a?.b`x${import('x')}y`;",
+    "(x=import('x'))\n=>x;",
+    "x\n=>{with({}){}};",
+    "a?.b`x${function(){let x;let x;}}y`;",
+]) {
+    const result = prepareBoundedScript(
+        { id: "expression-retained-content", text: source },
+        new Realm((_line: string) => {}, "script"),
+    );
+    check(result.kind === "blocked" && result.rejection.kind !== "syntax-error", source);
+}
 for (const text of ["(null??0)||2", "null??(0||2)", "(1&&null)??2", "null??(1&&2)"]) {
     const prepared = prepareBoundedScript(
         { id: "grouping", text },
@@ -129,6 +153,11 @@ for (const text of [
     "var o={__proto__:null,__proto__(){return 2}};o.__proto__()===2",
     "var x,y;({__proto__:x,__proto__:y}={['__proto__']:2});x===2&&y===2",
     "var x;({x=2}={});x===2",
+    "var f=x=>x;f(2)===2",
+    "var f=(x/*\n*/)=>x;f(2)===2",
+    "var o={f(){return this===o}};(o?.f)``===true",
+    "var o=null;o?.f===undefined",
+    "var x=1;x++\n`tag`;x===2",
     "var f=({x=2})=>x;f({})===2",
     "var f=({__proto__:x,__proto__:y})=>x+y;f({['__proto__']:2})===4",
     "'use strict';var ok=false;try{eval('delete x')}catch(e){ok=e instanceof SyntaxError}ok",

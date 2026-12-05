@@ -1,4 +1,5 @@
 import { literalPropertyName } from "./parser-token-values.js";
+import { optionalChain } from "./parser-optional-chain.js";
 import { objectLiteralName, objectMethodValue } from "./parser-object-properties.js";
 import {
     parseDeclarationList,
@@ -97,7 +98,7 @@ export class Parser {
             this.privateScope.allowOuterName(name);
         }
     }
-    private privateName(token: Token, use: boolean): PrivateNameSyntax {
+    privateName(token: Token, use: boolean): PrivateNameSyntax {
         const site = { name: token.text, start: token.start, end: token.end, loc: token.loc };
         // A rejection-only replacement is not evidence of a real private use.
         if (use && token.invalidIdentifier !== true) {
@@ -897,7 +898,7 @@ export class Parser {
         }
         this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
     }
-    private expressionFailure(
+    expressionFailure(
         message: string,
         loc: Location,
         rejection: Rejection = { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
@@ -905,9 +906,12 @@ export class Parser {
         if (
             this.purpose === "bounded-expression-audit" &&
             rejection.kind === "unsupported-syntax" &&
-            ["parse.unexpected", "parse.expected-token", "parse.prototype-literal"].includes(
-                rejection.capabilityCode,
-            )
+            [
+                "parse.unexpected",
+                "parse.expected-token",
+                "parse.prototype-literal",
+                "parse.property-name",
+            ].includes(rejection.capabilityCode)
         ) {
             this.earlyErrorCandidates.push(loc);
             return;
@@ -1545,11 +1549,7 @@ export class Parser {
         this.generatorContext = false;
         this.generatorYields = [];
         if (this.current().loc.line !== this.token(this.index - 1).loc.line) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                "line terminator before arrow",
-                this.current().loc,
-            );
+            this.expressionFailure("line terminator before arrow", this.current().loc);
         }
         this.expect("=>");
         const loops = this.loops,
@@ -1761,66 +1761,30 @@ export class Parser {
             }
             if (this.current().kind === "template" || this.current().kind === "template-head") {
                 if (
+                    updated &&
+                    lineTerminatorBetween(
+                        this.source.text,
+                        this.token(this.index - 1),
+                        this.current(),
+                    )
+                ) {
+                    break;
+                }
+                if (
                     updated ||
                     !this.structuralPlan() ||
                     (left.kind === "chain" && !this.parenthesized.has(left))
                 ) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                        "invalid template tag",
-                        this.current().loc,
-                    );
-                    break;
+                    this.expressionFailure("invalid template tag", this.current().loc);
+                    if (this.error !== null) {
+                        break;
+                    }
                 }
                 left = this.taggedTemplate(left);
                 continue;
             }
             if (!updated && this.structuralPlan() && this.eat("?.")) {
-                const linkLoc = this.token(this.index - 1).loc;
-                if (this.eat("(")) {
-                    const args: Argument[] = [];
-                    if (!this.at(")")) {
-                        do {
-                            args.push(this.argument());
-                        } while (this.error === null && this.eat(",") && !this.at(")"));
-                    }
-                    this.expect(")");
-                    left = this.chainLink(left, {
-                        kind: "call",
-                        loc: linkLoc,
-                        optional: true,
-                        args,
-                    });
-                } else {
-                    let key: Expr;
-                    if (this.eat("[")) {
-                        key = this.expression(0);
-                        this.expect("]");
-                    } else {
-                        const token = this.take();
-                        if (this.privateSyntaxEnabled && token.kind === "private-identifier") {
-                            key = this.privateName(token, true);
-                        } else {
-                            if (token.kind !== "word") {
-                                this.fail(
-                                    {
-                                        kind: "unsupported-syntax",
-                                        capabilityCode: "parse.property-name",
-                                    },
-                                    "expected optional property name",
-                                    token.loc,
-                                );
-                            }
-                            key = { kind: "literal", loc: token.loc, value: token.text };
-                        }
-                    }
-                    left = this.chainLink(left, {
-                        kind: "member",
-                        loc: linkLoc,
-                        optional: true,
-                        key,
-                    });
-                }
+                left = optionalChain(this, left, this.token(this.index - 1).loc);
                 continue;
             }
             if (!updated && this.eat(".")) {

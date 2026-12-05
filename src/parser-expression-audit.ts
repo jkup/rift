@@ -20,6 +20,7 @@ export function certifyExpressionSyntax(
             "parse.expected-token",
             "parse.prototype-literal",
             "parse.delete-identifier",
+            "parse.property-name",
         ].includes(original.rejection.capabilityCode)
     ) {
         return original;
