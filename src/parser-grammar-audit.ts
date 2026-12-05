@@ -21,6 +21,9 @@ export function certifyGrammarSyntax(
             "parse.expected-token",
             "parse.object-key",
             "parse.unexpected",
+            "parse.assignment-target",
+            "parse.declaration-statement",
+            "parse.loop-context",
         ].includes(original.rejection.capabilityCode)
     ) {
         return original;

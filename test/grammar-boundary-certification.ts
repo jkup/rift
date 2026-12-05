@@ -152,9 +152,48 @@ for (const text of [
     "true ? : false",
     "true ? 1 :",
     "function* g(){yield ? yield : yield;}",
+    "({};)*1;",
+    "(a;b);",
+    "async(a;b);",
+    "(a;b)=>a;",
+    "???(invalid)",
+    "function(){}();",
+    "if(true)const x;",
+    "label:const x;",
+    "for(1 in [];1;){}",
+    "for(true?0:0 in {};false;);",
+    "function* g(){yield 3+yield 4;}",
+    "function f(){new.t\\u0061rget;}",
+    "function f(){new.other;}",
+    'x."";',
+    'new x."";',
+    "class C{#x;m(){const {#x:y}=this;}}",
+    "a??b||c;var x=;",
 ]) {
     negative(text, false);
     negative(text, true);
+}
+// A missing first operand has no preceding token. Exercise the raw source as
+// well as the effect-checking prefix used by negative() above.
+for (const text of ["*", "=", ".", "??", ">", "...", "???(invalid)"]) {
+    const prepared = prepareBoundedScript(
+        { id: "first-token-operand", text },
+        new Realm((_line: string) => {}, "script"),
+    );
+    check(
+        prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error",
+        "raw missing operand: " + text,
+    );
+}
+for (const text of [")", "]", ":", ".}", "x.}", "(.})", "({x:.}})", "function f(){new..};}"]) {
+    const prepared = prepareBoundedScript(
+        { id: "unconsumed-delimiter", text },
+        new Realm((_line: string) => {}, "script"),
+    );
+    check(
+        prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax",
+        "unconsumed delimiter stays blocked: " + text,
+    );
 }
 for (const keyword of [
     "break",
@@ -213,6 +252,10 @@ for (const invalid of [
     "var x=;",
     "x+;",
     "for=1;",
+    "(a;b);",
+    'x."";',
+    "for(1 in [];1;){}",
+    "function* g(){yield 3+yield 4;}",
 ]) {
     for (const other of [
         "import('resource');",
@@ -265,6 +308,10 @@ for (const text of [
     "f(,import('veto'));",
     "({a:const,b:import('veto')});",
     "var x=;var q=import('veto');",
+    "(a;import('veto'));",
+    "(a;function(){let q;let q;});",
+    "x.\"\";import('veto');",
+    "class C{#x;m(){const {#x:y}=import('veto');}}",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "loop-header-veto", text },
@@ -342,6 +389,11 @@ for (const text of [
     "var let=1;let=2;let===2",
     "var yield=1;yield=2;yield===2",
     "var await=1;await=2;await===2",
+    "var x=(1,2);x===2",
+    "var x=((a,b)=>a+b)(1,2);x===3",
+    "function F(){this.ok=new.target===F}new F().ok",
+    "class C{#x=2;m(){const {x}= {x:this.#x};return x}}new C().m()===2",
+    "var x={'}':1};x['}']===1",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "grammar-valid", text },

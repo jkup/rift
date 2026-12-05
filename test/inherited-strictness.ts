@@ -117,15 +117,10 @@ rejection("var x;delete x;", true, "syntax-error", "expression-syntax");
 // Retry audits must apply the same inherited scope restrictions as preparation.
 rejection("42=1;", true, "syntax-error", "assignment-target");
 rejection("42=1;var arguments;", false, "syntax-error", "assignment-target");
-rejection("42=1;var arguments;", true, "unsupported-syntax", "parse.assignment-target");
+rejection("42=1;var arguments;", true, "syntax-error", "grammar-syntax");
 rejection("if(false)let x;", true, "syntax-error", "lexical-declaration-statement");
 rejection("if(false)let x;var arguments;", false, "syntax-error", "lexical-declaration-statement");
-rejection(
-    "if(false)let x;var arguments;",
-    true,
-    "unsupported-syntax",
-    "parse.declaration-statement",
-);
+rejection("if(false)let x;var arguments;", true, "syntax-error", "grammar-syntax");
 const legacy = "{function f(){}}";
 const sloppy = prepare(legacy).plan,
     strict = prepare(legacy, true).plan;

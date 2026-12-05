@@ -60,6 +60,12 @@ export function auditsGrammar(purpose: ParserPurpose): boolean {
     );
 }
 
+// The preparation-only grammar audit can combine covered rules. Public,
+// specialized audits retain their narrower eligibility contracts.
+export function auditsRule(purpose: ParserPurpose, specialized: ParserPurpose): boolean {
+    return purpose === specialized || purpose === "bounded-grammar-audit";
+}
+
 export function structuralParserPurpose(audit: StructuralAudit, bounded: boolean): ParserPurpose {
     switch (audit) {
         case "grammar":

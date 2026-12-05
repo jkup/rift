@@ -115,7 +115,7 @@ for (const text of [
 for (const text of [
     "while(false)async function f(){};import x from 'x'",
     "while(false)async function f(){};import('veto');",
-    "while(false)async function f(){};var x=;",
+    "while(false)async function f(){};import('uncovered-expression');",
     "while(false)async function f(){};class C{#x;#x;}",
     "while(false)async function f(){};" + "(".repeat(300) + "0" + ")".repeat(300),
     "while(false)async function f(){};return;",

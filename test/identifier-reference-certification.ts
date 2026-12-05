@@ -112,7 +112,7 @@ for (const invalid of ["enum;", "void \\u0074rue;", "({false});"]) {
         'import x from "x";',
         'import("x");',
         "import('veto');",
-        "var x=;",
+        "import('uncovered-expression');",
         "(".repeat(300) + "0" + ")".repeat(300) + ";",
     ]) {
         for (const text of [invalid + unsupported, unsupported + invalid]) {

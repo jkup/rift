@@ -103,7 +103,7 @@ for (const text of [
     for (const unsupported of [
         "import('x');",
         "import('veto');",
-        "var q=;",
+        "import('uncovered-expression');",
         "(".repeat(300) + "0" + ")".repeat(300),
         "{function g(){}function g(){}}",
     ]) {

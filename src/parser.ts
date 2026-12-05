@@ -3,7 +3,11 @@ import { parseStatementBoundary, parseStatement } from "./parser-statement-bound
 import { parseTryStatement } from "./parser-try-statement.js";
 import { finishLoopHeader } from "./parser-loop-grammar.js";
 import {
+    propertyNameFailure,
+    canInsertSemicolon,
     expectGrammarToken,
+    expectGrammarWord,
+    groupSeparator,
     parseRequiredOperand,
     parseStatementCondition,
 } from "./parser-grammar-boundaries.js";
@@ -31,6 +35,7 @@ export {
 export { parseStructuralPlan } from "./parser-plan.js";
 import {
     auditsGrammar,
+    auditsRule,
     type ObjectCover,
     type ReturnCandidate,
     type ParserPurpose,
@@ -217,12 +222,7 @@ export class Parser {
         if (this.eat(";")) {
             return;
         }
-        if (
-            this.structuralPlan() &&
-            (this.current().kind === "eof" ||
-                this.at("}") ||
-                lineTerminatorBetween(this.source.text, this.token(this.index - 1), this.current()))
-        ) {
+        if (this.structuralPlan() && canInsertSemicolon(this)) {
             return;
         }
         this.grammarFailure(
@@ -304,7 +304,7 @@ export class Parser {
         capabilityCode: SyntaxCapability,
         message: string,
     ): void {
-        if (this.purpose === "bounded-reference-audit" && token.kind === "word") {
+        if (auditsRule(this.purpose, "bounded-reference-audit") && token.kind === "word") {
             this.earlyErrorCandidates.push(token.loc);
             return;
         }
@@ -739,7 +739,7 @@ export class Parser {
                 this.boundedPlan() &&
                 (this.at("}") ||
                     this.current().kind === "eof" ||
-                    (newline && this.purpose === "bounded-control-audit"));
+                    (newline && auditsRule(this.purpose, "bounded-control-audit")));
             const value = this.at(";") || emptyReturn || emptyThrow ? null : this.expression(0);
             if (kind === "throw" && value === null) {
                 this.controlFailure("throw requires an expression", loc, "parse.throw-expression");
@@ -780,7 +780,7 @@ export class Parser {
         return { kind: "expression", loc, expression };
     }
     controlFailure(message: string, loc: Location, capabilityCode: SyntaxCapability): void {
-        if (this.purpose === "bounded-control-audit") {
+        if (auditsRule(this.purpose, "bounded-control-audit")) {
             this.earlyErrorCandidates.push(loc);
             return;
         }
@@ -791,7 +791,7 @@ export class Parser {
         loc: Location,
         capabilityCode: SyntaxCapability = "parse.declaration-statement",
     ): void {
-        if (this.purpose === "bounded-statement-audit") {
+        if (auditsRule(this.purpose, "bounded-statement-audit")) {
             this.earlyErrorCandidates.push(loc);
             return;
         }
@@ -803,7 +803,7 @@ export class Parser {
         rejection: Rejection = { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
     ): void {
         if (
-            this.purpose === "bounded-expression-audit" &&
+            auditsRule(this.purpose, "bounded-expression-audit") &&
             rejection.kind === "unsupported-syntax" &&
             [
                 "parse.unexpected",
@@ -1073,11 +1073,7 @@ export class Parser {
                     token.kind !== "number" &&
                     token.kind !== "bigint"
                 ) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.object-key" },
-                        "expected property name",
-                        token.loc,
-                    );
+                    propertyNameFailure(this, token, "parse.object-key");
                 }
                 const name = literalPropertyName(token);
                 key = { kind: "literal", loc: token.loc, value: name };
@@ -1555,7 +1551,7 @@ export class Parser {
                 !this.parenthesized.has(left));
         // A unary operand may already have consumed the postfix token. Its
         // enclosing expression must not reopen the member/call suffix chain.
-        const lastPrimaryToken = this.token(this.index - 1);
+        const lastPrimaryToken = this.token(Math.max(0, this.index - 1));
         let updated =
             privateIn ||
             (lastPrimaryToken.kind === "punct" &&
@@ -1598,11 +1594,7 @@ export class Parser {
                     key.kind !== "word" &&
                     !(this.privateSyntaxEnabled && key.kind === "private-identifier")
                 ) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.property-name" },
-                        "expected property name",
-                        key.loc,
-                    );
+                    propertyNameFailure(this, key, "parse.property-name");
                 }
                 const property: Expr =
                     key.kind === "private-identifier"
@@ -1702,7 +1694,7 @@ export class Parser {
                 // Both arms are AssignmentExpressions. Parsing them at assignment
                 // precedence also makes nested conditionals associate to the right.
                 const consequent = this.expression(1);
-                this.expect(":");
+                expectGrammarToken(this, ":");
                 const alternate = this.expression(1, allowIn);
                 left = { kind: "conditional", loc, test: left, consequent, alternate };
                 continue;
@@ -2467,7 +2459,7 @@ export class Parser {
             rest = this.eat("...");
             const token = this.current();
             values.push({ value: this.expression(1), token, spread: rest });
-            if ((rest && asyncPrefix === null && !this.auditRestTail()) || !this.eat(",")) {
+            if ((rest && asyncPrefix === null && !this.auditRestTail()) || !groupSeparator(this)) {
                 break;
             }
             trailingComma = this.at(")");
@@ -2825,7 +2817,7 @@ export class Parser {
             return this.superExpression(loc);
         }
         if (t.kind === "word" && t.text === "new" && this.boundedPlan() && this.eat(".")) {
-            this.expect("target");
+            expectGrammarWord(this, "target");
             if (!this.newTargetAllowed) {
                 this.expressionFailure("new.target requires a function context", loc);
             }
@@ -2858,11 +2850,7 @@ export class Parser {
                         key.kind !== "word" &&
                         !(this.privateSyntaxEnabled && key.kind === "private-identifier")
                     ) {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.property-name" },
-                            "expected property name",
-                            key.loc,
-                        );
+                        propertyNameFailure(this, key, "parse.property-name");
                     }
                     callee = {
                         kind: "member",

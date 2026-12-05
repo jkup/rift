@@ -97,7 +97,7 @@ for (const text of ["a:let x;", "while(false)function f(){}", "if(0)const x=1;"]
     for (const unsupported of [
         "import('x');",
         "import('veto');",
-        "var q=;",
+        "import('uncovered-expression');",
         "(".repeat(300) + "0" + ")".repeat(300),
         "{function g(){} function g(){}}",
     ]) {

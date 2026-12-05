@@ -147,14 +147,19 @@ check(
     caught.type === "normal" && caught.value.kind === "boolean" && !caught.value.value,
     "fatal limits bypass catch",
 );
-for (const text of ["1=2;({x=1});", "if(false)let a;({x=1});", "0x_F;({x=1});"]) {
+for (const [text, kind] of [
+    ["1=2;({x=1});", "syntax-error"],
+    ["if(false)let a;({x=1});", "syntax-error"],
+    ["0x_F;({x=1});", "unsupported-syntax"],
+    ["1=2;({x=1});import('veto');", "unsupported-syntax"],
+]) {
     const prepared = prepareBoundedScript(
         { id: "cover-veto", text },
         new Realm((_line: string) => {}, "script"),
     );
     check(
-        prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax",
-        "unconsumed cover vetoes certification: " + text,
+        prepared.kind === "blocked" && prepared.rejection.kind === kind,
+        "complete-source cover certification: " + text,
     );
 }
 check(

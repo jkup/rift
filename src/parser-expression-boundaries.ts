@@ -88,6 +88,7 @@ export function auditTarget(purpose: ParserPurpose, target: Expr, candidates: Lo
     if (
         purpose === "bounded-assignment-audit" ||
         purpose === "bounded-pattern-audit" ||
+        purpose === "bounded-grammar-audit" ||
         (auditsGrammar(purpose) && isMissingTarget(target, candidates))
     ) {
         candidates.push(target.loc);

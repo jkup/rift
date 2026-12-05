@@ -71,7 +71,7 @@ for (const text of ["break;", "a:a:;", "throw\n1;", "switch(0){default:;default:
     for (const unsupported of [
         "import('x');",
         "import('veto');",
-        "var x=;",
+        "import('uncovered-expression');",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const source of [text + unsupported, unsupported + text]) {
