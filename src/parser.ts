@@ -10,13 +10,10 @@ export {
 } from "./parser-audits.js";
 export { parseStructuralPlan } from "./parser-plan.js";
 import {
-    structuralParserPurpose,
-    type StructuralAudit,
     type ObjectCover,
     type PrivateClassSyntaxResult,
     type ReturnCandidate,
     type ReturnCoverage,
-    type StructuralSource,
     type ParserPurpose,
 } from "./parser-structural-types.js";
 import { recordNumericAssignment } from "./parser-assignment-audit.js";
@@ -40,7 +37,6 @@ import {
     type LexicalStatementCandidate,
     type LexicalStatementContext,
     type NumericAssignmentCandidate,
-    type DeclarationNodes,
     type ParsedBinding,
 } from "./script-declarations.js";
 export type {
@@ -55,7 +51,6 @@ export type {
     BlockFunctionAudit,
     BlockFunctionCandidate,
 } from "./script-declarations.js";
-import type { ScriptSourceUnit } from "./script-metadata.js";
 import { scriptPrologue, lineTerminatorBetween } from "./script-prologue.js";
 import type { SyntaxCapability, Rejection } from "./outcomes.js";
 import { lex, createLexer, type Lexer, type Token } from "./lexer.js";
@@ -127,109 +122,9 @@ export function auditScriptReturns(source: string): ReturnCoverage {
 }
 export { parseDeclarationPlan, parseBoundedScriptDeclarationPlan } from "./parser-plan.js";
 export { parseBoundedScriptPreparation } from "./parser-preparation.js";
-// One lexical/parser path for both public plans and non-emitting audit evidence.
-export function parseStructuralSource(
-    source: ScriptSourceUnit,
-    nodes: DeclarationNodes | null,
-    bounded: boolean,
-    audit: StructuralAudit = "none",
-    newTargetAllowed = false,
-    superContext: SuperContext = "none",
-    privateNames: readonly string[] = [],
-): StructuralSource {
-    if (audit !== "none" && (!bounded || nodes !== null)) {
-        throw new Error("invalid structural audit purpose");
-    }
-    const separatorAudit = audit === "separator";
-    const lexer = createLexer(source.text, true, separatorAudit);
-    const parserSource: SourceText = { text: source.text };
-    const parser = new Parser(
-        lexer.result().tokens,
-        parserSource,
-        structuralParserPurpose(audit, bounded),
-        newTargetAllowed,
-        superContext,
-        lexer,
-    );
-    parser.allowOuterPrivateNames(privateNames);
-    parser.privateSyntaxEnabled = bounded;
-    const parsed = parser.program();
-    // Public audits retain whole-source lexical failure precedence.
-    while (lexer.next().kind !== "eof") {}
-    const lexical = lexer.result();
-    if (lexical.error !== null) {
-        if (lexical.rejection === null) {
-            throw new Error("missing lexer rejection");
-        }
-        return {
-            kind: "blocked",
-            goal: "Script",
-            unit: source,
-            rejection: lexical.rejection,
-            diagnostic: lexical.error,
-        };
-    }
-    if (nodes !== null) {
-        nodes.source = parserSource;
-    }
-    if (parsed.error !== null) {
-        if (parsed.rejection === null) {
-            throw new Error("missing parser rejection");
-        }
-        return {
-            kind: "blocked",
-            goal: "Script",
-            unit: source,
-            rejection: parsed.rejection,
-            diagnostic: parsed.error,
-        };
-    }
-    if (
-        parser.current().kind !== "eof" ||
-        parser.current().start !== source.text.length ||
-        parser.current().end !== source.text.length
-    ) {
-        throw new Error("declaration plan did not reach EOF");
-    }
-    if (parser.regexpError !== null) {
-        return {
-            kind: "blocked",
-            goal: "Script",
-            unit: source,
-            rejection: { kind: "syntax-error", ruleCode: "regexp-literal" },
-            diagnostic: parser.regexpError,
-        };
-    }
-    if (parser.privateIssue !== null) {
-        return {
-            kind: "blocked",
-            goal: "Script",
-            unit: source,
-            rejection: { kind: "syntax-error", ruleCode: "private-name" },
-            diagnostic: {
-                phase: "parse",
-                name: "SyntaxError",
-                message: parser.privateIssue.message,
-                loc: parser.privateIssue.site.loc,
-            },
-        };
-    }
-    if (nodes !== null) {
-        nodes.assignmentNameEligible = parser.assignmentNameEligible;
-    }
-    return {
-        kind: "parsed",
-        body: parsed.body,
-        tokens: lexical.tokens,
-        bindings: parser.bindings,
-        numericCandidates: parser.numericCandidates,
-        lexicalCandidates: parser.lexicalCandidates,
-        returnCandidates: parser.returnCandidates,
-        earlyErrorCandidates: parser.earlyErrorCandidates,
-        callTargetCandidates: parser.callTargetCandidates,
-    };
-}
-class Parser {
+export { parseStructuralSource } from "./parser-source.js";
+// Internal parser implementation; execution still requires a freshly prepared Script record.
+export class Parser {
     privateSyntaxEnabled = false;
     private privateScope = new PrivateSyntaxScope(null);
     private readonly privateScopes: PrivateSyntaxScope[] = [this.privateScope];
@@ -3420,6 +3315,52 @@ class Parser {
         }
         return token.text === "enum";
     }
+    private superExpression(loc: Location): Expr {
+        const member = this.at(".") || this.at("[");
+        const invalid = member ? this.superContext === "none" : this.superContext !== "derived";
+        if (invalid || (!member && !this.at("("))) {
+            if (member || this.at("(")) {
+                this.expressionFailure("super call requires a derived constructor", loc);
+            } else {
+                this.fail(
+                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                    "super call requires a derived constructor",
+                    loc,
+                );
+            }
+            if (this.error !== null) {
+                return { kind: "literal", loc, value: null };
+            }
+        }
+        if (member) {
+            let key: Expr;
+            if (this.eat(".")) {
+                const token = this.take();
+                if (token.kind !== "word") {
+                    this.fail(
+                        { kind: "unsupported-syntax", capabilityCode: "parse.property-name" },
+                        "expected super property name",
+                        token.loc,
+                    );
+                }
+                key = { kind: "literal", loc: token.loc, value: token.text };
+            } else {
+                this.take();
+                key = this.expression(0);
+                this.expect("]");
+            }
+            return { kind: "super-member", loc, key };
+        }
+        this.take();
+        const args: Argument[] = [];
+        if (!this.at(")")) {
+            do {
+                args.push(this.argument());
+            } while (this.error === null && this.eat(",") && !this.at(")"));
+        }
+        this.expect(")");
+        return { kind: "super-call", loc, args };
+    }
     primary(allowIn: boolean, allowArrow = false): Expr {
         const t = this.take();
         const loc = t.loc;
@@ -3481,51 +3422,12 @@ class Parser {
             return this.regexpLiteral(t);
         }
         if (t.kind === "word" && t.text === "super" && this.boundedPlan()) {
-            if (this.superContext !== "none" && (this.at(".") || this.at("["))) {
-                let key: Expr;
-                if (this.eat(".")) {
-                    const token = this.take();
-                    if (token.kind !== "word") {
-                        this.fail(
-                            { kind: "unsupported-syntax", capabilityCode: "parse.property-name" },
-                            "expected super property name",
-                            token.loc,
-                        );
-                    }
-                    key = { kind: "literal", loc: token.loc, value: token.text };
-                } else {
-                    this.take();
-                    key = this.expression(0);
-                    this.expect("]");
-                }
-                return { kind: "super-member", loc, key };
-            }
-            if (this.superContext !== "derived" || !this.at("(")) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "super call requires a derived constructor",
-                    loc,
-                );
-                return { kind: "literal", loc, value: null };
-            }
-            this.take();
-            const args: Argument[] = [];
-            if (!this.at(")")) {
-                do {
-                    args.push(this.argument());
-                } while (this.error === null && this.eat(",") && !this.at(")"));
-            }
-            this.expect(")");
-            return { kind: "super-call", loc, args };
+            return this.superExpression(loc);
         }
         if (t.kind === "word" && t.text === "new" && this.boundedPlan() && this.eat(".")) {
             this.expect("target");
             if (!this.newTargetAllowed) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "new.target requires a function context",
-                    loc,
-                );
+                this.expressionFailure("new.target requires a function context", loc);
             }
             return { kind: "new-target", loc };
         }
@@ -3547,11 +3449,7 @@ class Parser {
             }
             let callee = this.primary(allowIn);
             if (callee.kind === "super-call" && !this.isParenthesized(callee)) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "super call is not a constructor operand",
-                    first.loc,
-                );
+                this.expressionFailure("super call is not a constructor operand", first.loc);
             }
             while (this.error === null) {
                 if (this.eat(".")) {

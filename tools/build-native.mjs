@@ -36,6 +36,7 @@ const entries = [
     ["test/statement-placement-certification.ts", "statement-placement-certification"],
     ["test/expression-syntax-certification.ts", "expression-syntax-certification"],
     ["test/pattern-syntax-certification.ts", "pattern-syntax-certification"],
+    ["test/contextual-expression-certification.ts", "contextual-expression-certification"],
     ["test/async-statement-certification.ts", "async-statement-certification"],
     ["test/script-return-certification.ts", "script-return-certification"],
     ["test/number-constructor.ts", "number-constructor"],

@@ -263,6 +263,37 @@ test("expression grammar errors are certified before executing the body", async 
     }
 });
 
+test("super and new.target context errors preserve whole-source certification", async () => {
+    for (const [index, source] of [
+        "super.x;",
+        "function f(){super()}",
+        "class C{constructor(){super()}}",
+        "class C extends B{constructor(){new super()}}",
+        "({m(){function f(){super.x}}});",
+        "()=>new.target;",
+        "class C{[new.target](){}}",
+    ].entries()) {
+        for (const row of await prepare(
+            "context-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "expression-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "context-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "super.x; import('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
 test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const [index, source] of [
         "var [...x=[]]=[];",
