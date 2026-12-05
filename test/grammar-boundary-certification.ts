@@ -8,7 +8,11 @@ function check(ok: boolean, label: string): void {
         throw new Error(label);
     }
 }
-function negative(text: string, strict: boolean): void {
+function negative(
+    text: string,
+    strict: boolean,
+    rule: "grammar-syntax" | "restricted-identifier" = "grammar-syntax",
+): void {
     let effects = 0;
     const unit = {
         id: "grammar-boundary",
@@ -23,7 +27,7 @@ function negative(text: string, strict: boolean): void {
     check(
         prepared.kind === "blocked" &&
             prepared.rejection.kind === "syntax-error" &&
-            prepared.rejection.ruleCode === "grammar-syntax",
+            prepared.rejection.ruleCode === rule,
         "certified: " + unit.text,
     );
     check(effects === 0, "no effects");
@@ -63,7 +67,19 @@ for (const text of [
     negative(text, false);
     negative(text, true);
 }
-for (const invalid of ["x y;", "({a b});", "class C{x y}"]) {
+for (const text of ["async function f(){let\nawait 0;}", "function* f(){let\nyield 0;}"]) {
+    negative(text, false, "restricted-identifier");
+    negative(text, true, "restricted-identifier");
+}
+negative("function f(){let\nyield 0;}", false);
+negative("function f(){let\nyield 0;}", true);
+for (const invalid of [
+    "x y;",
+    "({a b});",
+    "class C{x y}",
+    "async function f(){let\nawait 0;}",
+    "function* f(){let\nyield 0;}",
+]) {
     for (const other of [
         "using r=null;",
         "async function f(){await using r=null;}",
@@ -107,6 +123,10 @@ for (const text of [
     "var x=1\nvar y=2\nx+y===3",
     "var x=1;var y=2;x+y===3",
     "var using=1;using\nusing=2;using===2",
+    "let\nawait=2;await===2",
+    "function f(){let\nyield=3;return yield}f()===3",
+    "function* f(){var let=1;if(true)let\nyield 3;}f().next().value===3",
+    "async function f(){var let=1;if(true)let\nawait 0;}typeof f==='function'",
     "class C{x=1\ny=2}new C().x+new C().y===3",
     "class C{g\\u0065t\nm(){return 2}}new C().get===undefined&&new C().m()===2",
     "class C{a\\u0073ync\nm(){return 2}}new C().async===undefined&&new C().m()===2",

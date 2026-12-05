@@ -53,7 +53,11 @@ export type ParserPurpose =
     | "bounded-binding-audit";
 
 export function auditsGrammar(purpose: ParserPurpose): boolean {
-    return purpose === "bounded-grammar-audit" || purpose === "bounded-token-audit";
+    return (
+        purpose === "bounded-grammar-audit" ||
+        purpose === "bounded-token-audit" ||
+        purpose === "bounded-binding-audit"
+    );
 }
 
 export function structuralParserPurpose(audit: StructuralAudit, bounded: boolean): ParserPurpose {

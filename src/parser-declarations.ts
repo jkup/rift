@@ -2,6 +2,25 @@ import type { Parser } from "./parser.js";
 import type { Token } from "./lexer.js";
 import type { ParsedBinding } from "./script-declarations.js";
 import type { DeclarationStmt, Expr, ForEachStmt, Location, Stmt } from "./syntax.js";
+import { lineTerminatorBetween } from "./script-prologue.js";
+
+export function resourceDeclarationAhead(parser: Parser): boolean {
+    let index = parser.index;
+    if (parser.at("await")) {
+        index++;
+        if (
+            lineTerminatorBetween(parser.source.text, parser.token(index - 1), parser.token(index))
+        ) {
+            return false;
+        }
+    }
+    const keyword = parser.token(index);
+    if (keyword.kind !== "word" || keyword.text !== "using" || keyword.escaped === true) {
+        return false;
+    }
+    const name = parser.token(index + 1);
+    return name.kind === "word" && !lineTerminatorBetween(parser.source.text, keyword, name);
+}
 
 export type ParsedDeclarationList = {
     declarationKind: "let" | "const" | "var";

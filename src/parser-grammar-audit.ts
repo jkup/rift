@@ -1,4 +1,5 @@
 import { parseStructuralSource } from "./parser.js";
+import { certifiedBindingScope } from "./parser-assignment-audit.js";
 import {
     collectNumericAssignmentAudit,
     type DeclarationPlanResult,
@@ -50,7 +51,7 @@ export function certifyGrammarSyntax(
         [],
         inheritedStrict,
     );
-    if (scope.kind !== "none") {
+    if (scope.kind !== "none" && !certifiedBindingScope(original, audit, inheritedStrict)) {
         return original;
     }
     return { ...original, rejection: { kind: "syntax-error", ruleCode: "grammar-syntax" } };

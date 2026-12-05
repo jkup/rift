@@ -95,7 +95,7 @@ export function recordNumericAssignment(
     return true;
 }
 
-function certifiedBindingScope(
+export function certifiedBindingScope(
     original: DeclarationPlanResult,
     audit: { body: Stmt[]; tokens: Token[]; bindings: Map<number, ParsedBinding[]> },
     inheritedStrict: boolean,

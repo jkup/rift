@@ -4,6 +4,7 @@ import { objectLiteralName, objectMethodValue } from "./parser-object-properties
 import {
     parseDeclarationList,
     declarationLoopAudit,
+    resourceDeclarationAhead,
     type ParsedDeclarationList,
 } from "./parser-declarations.js";
 import { operatorPrecedence } from "./parser-operators.js";
@@ -149,7 +150,7 @@ export class Parser {
     private boundedPlan(): boolean {
         return this.structuralPlan() && this.purpose !== "declaration-plan";
     }
-    private token(index: number): Token {
+    token(index: number): Token {
         while (index >= this.tokens.length && this.lexer !== null) {
             const last = this.tokens[this.tokens.length - 1];
             if (last !== undefined && last.kind === "eof") {
@@ -223,28 +224,13 @@ export class Parser {
         loc: Location,
         capabilityCode: SyntaxCapability = "parse.expected-token",
     ): void {
-        // Token recovery can expose another covered grammar error. Both modes
-        // produce rejection evidence only and retain the complete-source veto.
+        // Token or binding recovery can expose another covered grammar error.
+        // These modes retain the complete-source veto and never execute their ASTs.
         if (auditsGrammar(this.purpose)) {
             this.earlyErrorCandidates.push(loc);
             return;
         }
         this.fail({ kind: "unsupported-syntax", capabilityCode }, message, loc);
-    }
-    private resourceDeclarationAhead(): boolean {
-        let index = this.index;
-        if (this.at("await")) {
-            index++;
-            if (lineTerminatorBetween(this.source.text, this.token(index - 1), this.token(index))) {
-                return false;
-            }
-        }
-        const keyword = this.token(index);
-        if (keyword.kind !== "word" || keyword.text !== "using" || keyword.escaped === true) {
-            return false;
-        }
-        const name = this.token(index + 1);
-        return name.kind === "word" && !lineTerminatorBetween(this.source.text, keyword, name);
     }
     private bindingFailure(message: string, loc: Location, resumable = true): void {
         if (resumable && this.purpose === "bounded-binding-audit" && this.error === null) {
@@ -277,7 +263,14 @@ export class Parser {
             return true;
         }
         const next = this.token(this.index + 1);
-        return next.text === "[" || next.text === "{" || this.labelIdentifier(next);
+        // BindingIdentifier includes yield/await syntactically even when the
+        // current function context forbids that name as an early error.
+        return (
+            next.text === "[" ||
+            next.text === "{" ||
+            (next.kind === "word" && (next.text === "yield" || next.text === "await")) ||
+            this.labelIdentifier(next)
+        );
     }
     checkLexicalName(site: DeclarationSite): void {
         if (this.boundedPlan() && site.name === "let") {
@@ -528,7 +521,7 @@ export class Parser {
     statementInner(): Stmt {
         const start = this.current().start;
         const loc = this.current().loc;
-        if (auditsGrammar(this.purpose) && this.resourceDeclarationAhead()) {
+        if (auditsGrammar(this.purpose) && resourceDeclarationAhead(this)) {
             this.fail(
                 { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
                 "resource declarations are unsupported",
