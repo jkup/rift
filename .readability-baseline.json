@@ -371,7 +371,7 @@
             "filename": "src/realm.ts",
             "name": "Realm.constructor.callback",
             "rule": "functionLines",
-            "value": 169
+            "value": 154
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",

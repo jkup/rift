@@ -18,32 +18,49 @@ for (const artifact of report.artifacts) {
 const compiler = scriptcPath(root);
 const { env } = await linkerEnvironment(root, compiler);
 env.ZIG_GLOBAL_CACHE_DIR = join(root, "build/zig-cache");
-const entry = "test/icu4x-bridge.ts";
-const binary = join(directory, process.platform === "win32" ? "probe.exe" : "probe");
-const build = await runNativeCommand(
-    compiler,
-    ["build", entry, "--ffi", report.ffi, "--tier", "static-only", "--no-keep-llvm", "-o", binary],
-    { cwd: root, env },
-);
-const coverage = await runNativeCommand(compiler, ["coverage", entry, "--ffi", report.ffi], {
-    cwd: root,
-    env,
-});
-const node = await runNativeCommand(
-    process.execPath,
-    ["--import", "./tools/icu4x-node.mjs", "build/node/test/icu4x-bridge.js"],
-    { cwd: root },
-);
-const native = build.status === 0 ? await runNativeCommand(binary, [], { cwd: root }) : build;
-const expectedStdout =
-    "he-IL\nzh-Hant-TW\nen\n5785/1/1\nICU4X bridge passed\nICU4X locale aliases passed\n";
-const verdict = probeVerdict({ build, coverage, node, native, expectedStdout });
-await writeFile(
-    join(directory, "validation.json"),
-    JSON.stringify({ expectedStdout, build, coverage, node, native, verdict }, null, 2) + "\n",
-);
-console.log(`ICU4X ${verdict}; ${join(directory, "validation.json")}`);
-if (verdict !== "PASS") {
-    console.error({ build, coverage, node, native });
-    process.exitCode = 1;
+async function testProbe(name, expectedStdout, bindings) {
+    const entry = `test/${name}.ts`;
+    const binary = join(directory, name + (process.platform === "win32" ? ".exe" : ""));
+    // ScriptC rejects FFI entries absent from a program, including unused probes.
+    const manifest = JSON.parse(await readFile(report.ffi, "utf8"));
+    manifest.functions = manifest.functions.filter((binding) => bindings.includes(binding.name));
+    if (manifest.functions.length !== bindings.length) {
+        throw new Error(`Missing ICU4X bindings for ${name}`);
+    }
+    const ffi = join(directory, name + ".ffi.json");
+    await writeFile(ffi, JSON.stringify(manifest, null, 2) + "\n");
+    const build = await runNativeCommand(
+        compiler,
+        ["build", entry, "--ffi", ffi, "--tier", "static-only", "--no-keep-llvm", "-o", binary],
+        { cwd: root, env },
+    );
+    const coverage = await runNativeCommand(compiler, ["coverage", entry, "--ffi", ffi], {
+        cwd: root,
+        env,
+    });
+    const node = await runNativeCommand(
+        process.execPath,
+        ["--import", "./tools/icu4x-node.mjs", `build/node/test/${name}.js`],
+        { cwd: root },
+    );
+    const native = build.status === 0 ? await runNativeCommand(binary, [], { cwd: root }) : build;
+    const verdict = probeVerdict({ build, coverage, node, native, expectedStdout });
+    console.log(`ICU4X ${name}: ${verdict}`);
+    if (verdict !== "PASS") {
+        console.error({ build, coverage, node, native });
+        process.exitCode = 1;
+    }
+    return { name, expectedStdout, build, coverage, node, native, verdict };
 }
+const results = [];
+for (const [name, expected, bindings] of [
+    [
+        "icu4x-bridge",
+        "he-IL\nzh-Hant-TW\nen\n5785/1/1\nICU4X bridge passed\nICU4X locale aliases passed\n",
+        ["riftIcuLocale", "riftIcuCalendar"],
+    ],
+    ["intl-locale", "Intl locale semantics passed\n", ["riftIcuLocale"]],
+]) {
+    results.push(await testProbe(name, expected, bindings));
+}
+await writeFile(join(directory, "validation.json"), JSON.stringify(results, null, 2) + "\n");

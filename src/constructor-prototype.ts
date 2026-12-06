@@ -14,6 +14,7 @@ export type ConstructorPrototype =
     | "AsyncDisposableStack"
     | "Temporal.ZonedDateTime"
     | "Date"
+    | "Intl.Locale"
     | "Temporal.PlainMonthDay"
     | "Temporal.PlainYearMonth"
     | "Temporal.PlainDateTime"
@@ -80,6 +81,8 @@ function intrinsicPrototype(realm: Realm, intrinsic: ConstructorPrototype): Obje
         return { type: "normal", value: proto };
     }
     switch (intrinsic) {
+        case "Intl.Locale":
+            return { type: "normal", value: realm.intl.localePrototype };
         case "ArrayBuffer":
             return { type: "normal", value: realm.binary.arrayBufferPrototype };
         case "DataView":

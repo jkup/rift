@@ -1,4 +1,6 @@
 import { errorNames } from "./error-names.js";
+import { bootstrapErrorPrototypes } from "./builtins/error-prototypes.js";
+import { IntlIntrinsics } from "./intl/intl-intrinsics.js";
 import { ModuleRegistry } from "./module-registry.js";
 import { registerDate } from "./builtins/date.js";
 import { registerTemporal } from "./builtins/temporal/temporal.js";
@@ -161,6 +163,7 @@ export class Realm {
     readonly disposableStackPrototype: GuestObject;
     readonly asyncDisposableStackPrototype: GuestObject;
     readonly binary: BinaryIntrinsics;
+    readonly intl: IntlIntrinsics;
     readonly mapIteratorPrototype: GuestObject;
     readonly setPrototype: GuestObject;
     readonly setIteratorPrototype: GuestObject;
@@ -199,23 +202,7 @@ export class Realm {
         // Bootstrap dependencies directly, before factories or global installation.
         this.objectPrototype = new GuestObject(null, true);
         if (profile === "script") {
-            const errorPrototype = new GuestObject(this.objectPrototype);
-            for (const name of errorNames) {
-                const proto = name === "Error" ? errorPrototype : new GuestObject(errorPrototype);
-                proto.bootstrapDefine("name", {
-                    value: { kind: "string", value: name },
-                    writable: true,
-                    enumerable: false,
-                    configurable: true,
-                });
-                proto.bootstrapDefine("message", {
-                    value: { kind: "string", value: "" },
-                    writable: true,
-                    enumerable: false,
-                    configurable: true,
-                });
-                this.errorPrototypes.set(name, proto);
-            }
+            bootstrapErrorPrototypes(this.objectPrototype, this.errorPrototypes);
         }
         this.functionPrototype = new GuestObject(this.objectPrototype, false, {
             kind: "builtin",
@@ -247,6 +234,7 @@ export class Realm {
         this.disposableStackPrototype = new GuestObject(this.objectPrototype);
         this.asyncDisposableStackPrototype = new GuestObject(this.objectPrototype);
         this.binary = new BinaryIntrinsics(this.objectPrototype);
+        this.intl = new IntlIntrinsics(this.objectPrototype);
         this.mapIteratorPrototype = new GuestObject(this.iteratorPrototype);
         this.setPrototype = new GuestObject(this.objectPrototype);
         this.setIteratorPrototype = new GuestObject(this.iteratorPrototype);

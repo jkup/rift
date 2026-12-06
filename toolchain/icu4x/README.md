@@ -5,10 +5,12 @@ C bridge, linked to the same upstream static library. Node uses a Node-API addon
 ScriptC uses a signature-only FFI manifest. Neither path calls the host's Intl
 implementation or evaluates generated JavaScript.
 
-The initial bridge is an integration prerequisite, not guest Intl support. Its
-probe checks locale canonicalization, likely subtags, Hebrew calendar conversion,
-invalid inputs and nested callbacks. Guest argument conversion, observable option
-reads, exceptions and object identity remain Rift's responsibility.
+Intl is not yet installed by normal Realm construction. The integration suite
+installs it explicitly to test locale-list canonicalization and the Locale
+constructor, accessors, maximize/minimize and toString. Locale information methods
+and formatters remain under implementation. The bridge probe also checks Hebrew
+calendar conversion, invalid inputs and nested callbacks. Guest argument conversion,
+observable option reads, exceptions and object identity remain in Rift.
 
 ## Build and verify
 
@@ -65,5 +67,10 @@ node tools/generate-locale-aliases.mjs build/cldr-bcp47 --check
 ```
 
 The generated table, provenance and license are checked in. This supplement
-preserves private-use subtags and applies `true` elision only to Unicode extension
-values. It does not replace ICU4X's parsing, language aliases or likely subtags.
+preserves private-use subtags and applies `true` elision only to a whole Unicode
+extension value. Additional ECMA-402 adaptations preserve five-to-eight-letter
+language subtags and embedded `true` subtags, both of which ICU4X's locale model
+handles differently. The likely-subtag adapter completes ICU4X 2.4's missing
+bare-`und` fallback using the default from the pinned CLDR `likelySubtags.xml`.
+ICU4X still supplies structural validation, language aliases and the remaining
+likely-subtag lookups. Each adaptation has literal Node/native regression checks.
