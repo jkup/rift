@@ -3,6 +3,26 @@ import type { Token } from "./lexer.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import type { Expr, FormalParameter, FunctionSource, Stmt } from "./syntax.js";
 
+export function parseObjectMethod(
+    parser: Parser,
+    first: Token,
+    generator: boolean,
+    asynchronous: boolean,
+    kind: "data" | "get" | "set" | "prototype",
+): Expr {
+    const fn = parser.functionTail(first.loc, first.start, "method", generator, asynchronous);
+    if (
+        (kind === "get" && fn.parameters.length !== 0) ||
+        (kind === "set" && (fn.parameters.length !== 1 || fn.source.rest === true))
+    ) {
+        parser.formalFailure("invalid accessor parameter list", first.loc, "parse.object-key");
+    }
+    if (new Set(fn.params).size !== fn.params.length) {
+        parser.formalFailure("duplicate method parameter", first.loc);
+    }
+    return objectMethodValue(first, fn, asynchronous);
+}
+
 export function objectMethodValue(
     first: Token,
     fn: { params: string[]; parameters: FormalParameter[]; body: Stmt[]; source: FunctionSource },

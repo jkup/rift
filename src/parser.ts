@@ -6,6 +6,8 @@ import {
     privateInAhead,
     singleArrowAhead,
     continueArrowExpression,
+    checkNullishMixing,
+    objectExpressionTail,
 } from "./parser-expression-boundaries.js";
 import { parseStatementBoundary, parseStatement } from "./parser-statement-boundaries.js";
 import { parseTryStatement } from "./parser-try-statement.js";
@@ -25,7 +27,7 @@ import { expectFunctionParameters } from "./parser-function-grammar.js";
 import { parseResourceDeclarationList, containsResourceDeclaration } from "./parser-resources.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import { optionalChain } from "./parser-optional-chain.js";
-import { objectLiteralName, objectMethodValue } from "./parser-object-properties.js";
+import { objectLiteralName, parseObjectMethod } from "./parser-object-properties.js";
 import {
     parseLetExpressionStatement,
     parseDeclarationList,
@@ -722,11 +724,7 @@ export class Parser {
                         end: keyword.end,
                     });
                 } else {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.return-context" },
-                        "return outside function",
-                        loc,
-                    );
+                    this.grammarFailure("return outside function", loc, "parse.return-context");
                 }
             }
             // Token locations include line terminators hidden inside comments.
@@ -1190,7 +1188,7 @@ export class Parser {
         }
         return { params, rest, parameters };
     }
-    private formalFailure(
+    formalFailure(
         message: string,
         loc: Location,
         capabilityCode: SyntaxCapability = "parse.duplicate-parameter",
@@ -1523,8 +1521,8 @@ export class Parser {
             )
         );
     }
-    expression(min: number, allowIn = true): Expr {
-        const loc = this.current().loc;
+    expression(min: number, allowIn = true, initial: Expr | null = null): Expr {
+        const loc = initial === null ? this.current().loc : initial.loc;
         if (++this.depth > 128) {
             this.fail(
                 { kind: "resource-limit", guardCode: "parse-depth", count: this.depth, limit: 128 },
@@ -1534,10 +1532,13 @@ export class Parser {
             this.depth--;
             return { kind: "literal", loc, value: null };
         }
-        const singleArrow = this.structuralPlan() && singleArrowAhead(this, min);
-        const privateIn = privateInAhead(this, min, allowIn);
+        const singleArrow =
+            initial === null && this.structuralPlan() && singleArrowAhead(this, min);
+        const privateIn = initial === null && privateInAhead(this, min, allowIn);
         let left: Expr;
-        if (privateIn) {
+        if (initial !== null) {
+            left = initial;
+        } else if (privateIn) {
             const name = this.privateName(this.take(), true);
             this.expect("in");
             left = { kind: "private-in", loc, name, right: this.expression(10, allowIn) };
@@ -1710,22 +1711,7 @@ export class Parser {
                 precedence === 1 || op === "**" ? precedence : precedence + 1,
                 allowIn,
             );
-            if (op === "??" || op === "&&" || op === "||") {
-                for (const operand of [left, right]) {
-                    if (operand.kind !== "binary" || this.parenthesized.has(operand)) {
-                        continue;
-                    }
-                    if (
-                        (op === "??" && (operand.op === "&&" || operand.op === "||")) ||
-                        (op !== "??" && operand.op === "??")
-                    ) {
-                        this.expressionFailure(
-                            "nullish and logical operators require parentheses",
-                            operatorToken.loc,
-                        );
-                    }
-                }
-            }
+            checkNullishMixing(this, operatorToken, left, right, this.parenthesized);
             if (precedence === 1) {
                 if (
                     op === "=" &&
@@ -1859,8 +1845,8 @@ export class Parser {
             if (this.eat(";")) {
                 continue;
             }
-            if (this.at("static") && this.token(this.index + 1).text === "{") {
-                elements.push(this.classStaticBlock());
+            if (this.at("{") || (this.at("static") && this.token(this.index + 1).text === "{")) {
+                elements.push(this.classStaticBlock(this.at("{")));
                 continue;
             }
             let isStatic = false;
@@ -2002,14 +1988,17 @@ export class Parser {
         }
         this.fail({ kind: "unsupported-syntax", capabilityCode: "parse.unexpected" }, message, loc);
     }
-    private classStaticBlock(): ClassStaticBlock {
+    private classStaticBlock(auditBlock = false): ClassStaticBlock {
         const savedYieldReserved = this.yieldIdentifierReserved;
         const savedAwaitReserved = this.awaitIdentifierReserved,
             savedAwaitCover = this.awaitCoverIdentifiers;
         this.yieldIdentifierReserved = false;
         this.awaitIdentifierReserved = true;
         this.awaitCoverIdentifiers = null;
-        const first = this.take();
+        const first = auditBlock ? this.current() : this.take();
+        if (auditBlock) {
+            this.grammarFailure("class block requires static", first.loc, "parse.object-key");
+        }
         this.expect("{");
         const functions = this.functions,
             loops = this.loops,
@@ -2136,27 +2125,7 @@ export class Parser {
                     shorthand = this.labelIdentifier(token);
                 }
                 if (this.at("(")) {
-                    const fn = this.functionTail(
-                        first.loc,
-                        first.start,
-                        "method",
-                        generator,
-                        asynchronous,
-                    );
-                    if (
-                        (kind === "get" && fn.parameters.length !== 0) ||
-                        (kind === "set" && (fn.parameters.length !== 1 || fn.source.rest === true))
-                    ) {
-                        this.formalFailure(
-                            "invalid accessor parameter list",
-                            first.loc,
-                            "parse.object-key",
-                        );
-                    }
-                    if (new Set(fn.params).size !== fn.params.length) {
-                        this.formalFailure("duplicate method parameter", first.loc);
-                    }
-                    const value = objectMethodValue(first, fn, asynchronous);
+                    const value = parseObjectMethod(this, first, generator, asynchronous, kind);
                     properties.push({ kind, key: computed || legacyLiteral ? key : name, value });
                     cover.entries.push({ kind: "method", key, value });
                 } else {
@@ -2204,6 +2173,7 @@ export class Parser {
                             };
                         }
                     }
+                    value = objectExpressionTail(this, value);
                     properties.push({ kind, key: computed || legacyLiteral ? key : name, value });
                     cover.entries.push({
                         kind: "data",
@@ -2247,6 +2217,7 @@ export class Parser {
                 "expected '}', found '" + this.current().text + "'",
                 this.current().loc,
             );
+            while (this.eat(";")) {}
             return true;
         }
         return false;

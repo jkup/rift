@@ -3,6 +3,63 @@ import type { Expr, Stmt, Location } from "./syntax.js";
 import type { Token } from "./lexer.js";
 import { auditsGrammar, type ParserPurpose } from "./parser-structural-types.js";
 import { operatorPrecedence } from "./parser-operators.js";
+import { lineTerminatorBetween } from "./script-prologue.js";
+
+export function checkNullishMixing(
+    parser: Parser,
+    operator: Token,
+    left: Expr,
+    right: Expr,
+    parenthesized: Map<Expr, boolean>,
+): void {
+    const op = operator.text;
+    if (op !== "??" && op !== "&&" && op !== "||") {
+        return;
+    }
+    for (const operand of [left, right]) {
+        if (operand.kind !== "binary" || parenthesized.has(operand)) {
+            continue;
+        }
+        if (
+            (op === "??" && (operand.op === "&&" || operand.op === "||")) ||
+            (op !== "??" && operand.op === "??")
+        ) {
+            parser.expressionFailure(
+                "nullish and logical operators require parentheses",
+                operator.loc,
+            );
+        }
+    }
+}
+
+export function objectExpressionTail(parser: Parser, value: Expr): Expr {
+    const token = parser.current();
+    if (generatorPropertyAhead(parser)) {
+        return value;
+    }
+    if (
+        token.escaped === true ||
+        token.text === "," ||
+        token.text === ":" ||
+        (token.text !== "++" && token.text !== "--" && operatorPrecedence(token.text, true) === 0)
+    ) {
+        return value;
+    }
+    parser.grammarFailure("expected '}', found '" + token.text + "'", token.loc);
+    return parser.error === null ? parser.expression(1, true, value) : value;
+}
+
+function generatorPropertyAhead(parser: Parser): boolean {
+    if (!parser.at("*")) {
+        return false;
+    }
+    const key = parser.token(parser.index + 1);
+    return (
+        key.text === "[" ||
+        (["word", "string", "number", "bigint", "private-identifier"].includes(key.kind) &&
+            parser.token(parser.index + 2).text === "(")
+    );
+}
 
 export function continueArrowExpression(parser: Parser, min: number, allowIn: boolean): boolean {
     if (!allowIn && parser.at("in")) {
@@ -12,6 +69,12 @@ export function continueArrowExpression(parser: Parser, min: number, allowIn: bo
         return true;
     }
     const token = parser.current();
+    if (
+        parser.index > 0 &&
+        lineTerminatorBetween(parser.source.text, parser.token(parser.index - 1), token)
+    ) {
+        return false;
+    }
     if (token.escaped === true || operatorPrecedence(token.text, true) === 0 || parser.at(",")) {
         return false;
     }

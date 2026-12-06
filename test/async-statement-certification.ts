@@ -118,7 +118,7 @@ for (const text of [
     "while(false)async function f(){};import('uncovered-expression');",
     "while(false)async function f(){};class C{#x;#x;}",
     "while(false)async function f(){};" + "(".repeat(300) + "0" + ")".repeat(300),
-    "while(false)async function f(){};return;",
+    "while(false)async function f(){};return;import('return-veto');",
 ]) {
     const unit = { id: "unsupported", text };
     const original = parseBoundedScriptDeclarationPlan(unit);
