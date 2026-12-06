@@ -1,3 +1,4 @@
+import { asyncHostContract } from "./test-support/driver-contract-amendments.mjs";
 import { readFixtureFileSync as readFileSync } from "./test-support/fixture-files.mjs";
 import { sourceStructure } from "./test-support/source-structure.mjs";
 import test from "node:test";
@@ -177,7 +178,7 @@ test("approved closure: every forbidden neighbor remains rejected in both bounda
         reject(r);
     }
 });
-test("approved closure: exactly the reviewed C predicates and D2/D4 rules and array and JSON capabilities changed from accepted base", () => {
+test("approved closure: exactly the reviewed predicates, rules, capabilities and async host additions changed from accepted base", () => {
     const from =
         "need(b.action==='execute' && op.phase!=='parse' && ['resource-limit','unsupported-operation'].includes(o.kind));";
     const to =
@@ -241,15 +242,15 @@ test("approved closure: exactly the reviewed C predicates and D2/D4 rules and ar
         const phaseFrom =
             "need(['source-units','parse-depth'].includes(o.guardCode)===(op.phase==='parse'));";
         assert.equal(expected.split(phaseFrom).length, 2);
-        assert.deepEqual(
-            sourceStructure(actual),
-            sourceStructure(
-                expected
-                    .replace(expectedDeclaration, "")
-                    .replace(guardDeclaration, "")
-                    .replace(phaseFrom, "need(guardPhaseAllowed(o.guardCode,op.phase));") + suffix,
-            ),
-        );
+        let amended =
+            expected
+                .replace(expectedDeclaration, "")
+                .replace(guardDeclaration, "")
+                .replace(phaseFrom, "need(guardPhaseAllowed(o.guardCode,op.phase));") + suffix;
+        if (name === "script-driver-result.mjs") {
+            amended = asyncHostContract(amended);
+        }
+        assert.deepEqual(sourceStructure(actual), sourceStructure(amended));
         assert.equal(
             createHash("sha256").update(suffix).digest("hex"),
             name === "script-result.mjs"

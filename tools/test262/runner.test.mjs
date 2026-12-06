@@ -114,9 +114,9 @@ test("assignment-target certification parses the whole source before accepting a
         assert.equal((await executeTest(row, execution)).status, "pass");
     }
     for (const [index, source] of [
-        "(x + y) = 1; import('x');",
+        "(x + y) = 1; import.source('x');",
         "(x + y) = 1; @",
-        "(x + y) = 1; let duplicate; let duplicate; import('combined-scope-veto');",
+        "(x + y) = 1; let duplicate; let duplicate; import.source('combined-scope-veto');",
     ].entries()) {
         for (const row of await prepare(
             "assignment-unsupported-" + index,
@@ -180,7 +180,7 @@ test("formal parameter errors are certified without executing the negative body"
     const rows = await prepare(
         "formal-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "(a,a)=>{}; import('x');",
+        "(a,a)=>{}; import.source('x');",
     );
     for (const row of rows) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
@@ -210,7 +210,7 @@ test("control-flow errors remain parse-only and preserve unsupported-source veto
     for (const row of await prepare(
         "control-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "break; import('x');",
+        "break; import.source('x');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -238,7 +238,7 @@ test("statement placement errors preserve parse phase and Annex B distinctions",
     for (const row of await prepare(
         "statement-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "a:const x=1; import('x');",
+        "a:const x=1; import.source('x');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -267,7 +267,7 @@ test("expression grammar errors are certified before executing the body", async 
     for (const row of await prepare(
         "expression-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "a??b||c; import('x');",
+        "a??b||c; import.source('x');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -298,7 +298,7 @@ test("super and new.target context errors preserve whole-source certification", 
     for (const row of await prepare(
         "context-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "super.x; import('x');",
+        "super.x; import.source('x');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -328,7 +328,7 @@ test("malformed numeric and escape tokens require complete-source grammar covera
     for (const row of await prepare(
         "token-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "'\\x'; import('x');",
+        "'\\x'; import.source('x');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -394,7 +394,7 @@ test("grammar boundaries retain ASI and resource-declaration distinctions", asyn
     for (const row of await prepare(
         "grammar-resource-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "x y; import('resource');",
+        "x y; import.source('resource');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -429,7 +429,7 @@ test("loop context errors distinguish for-of and for-await-of grammar", async ()
     for (const row of await prepare(
         "loop-context-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "for await(x of[]){} import('x');",
+        "for await(x of[]){} import.source('x');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -469,7 +469,7 @@ test("for-in initializers execute only in sloppy code", async () => {
     for (const row of await prepare(
         "for-in-initializer-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "'use strict';for(var x=import('x') in{}){}",
+        "'use strict';for(var x=import.source('x') in{}){}",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -497,7 +497,10 @@ test("declaration grammar errors retain all loop-head expressions for auditing",
             assert.equal(result.output, "");
         }
     }
-    for (const source of ["for(var x=import('x'),y of[]){}", "let {x=import('x')};"]) {
+    for (const source of [
+        "for(var x=import.source('x'),y of[]){}",
+        "let {x=import.source('x')};",
+    ]) {
         for (const row of await prepare(
             "declaration-grammar-veto",
             "negative:\n  phase: parse\n  type: SyntaxError",
@@ -530,9 +533,9 @@ test("string and comment boundaries are certified without executing malformed to
         }
     }
     for (const source of [
-        "import('x');'unfinished",
-        "'a\nb';import('x');",
-        "function f(){import('veto');/*unfinished",
+        "import.source('x');'unfinished",
+        "'a\nb';import.source('x');",
+        "function f(){import.source('veto');/*unfinished",
     ]) {
         for (const row of await prepare(
             "lexical-boundary-veto",
@@ -569,7 +572,7 @@ test("object property grammar rejects private names and malformed methods before
     for (const row of await prepare(
         "object-grammar-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "({#x(){import('x')}});",
+        "({#x(){import.source('x')}});",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -618,7 +621,7 @@ test("token auditing also traverses covered grammar errors", async () => {
     for (const row of await prepare(
         "mixed-token-grammar-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "const x;'\\x';import('x');",
+        "const x;'\\x';import.source('x');",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -651,7 +654,7 @@ test("rest and destructuring errors retain parse-only provenance", async () => {
     for (const row of await prepare(
         "pattern-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        "var [...x=import('x')]=[];",
+        "var [...x=import.source('x')]=[];",
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
@@ -1336,9 +1339,9 @@ test("binding identifier certification respects strictness, context, and complet
         }
     }
     for (const [index, source] of [
-        'var enum; import("x");',
+        'var enum; import.source("x");',
         '"use strict"; var eval; @',
-        "async (await) => 0; import('uncovered-expression');",
+        "async (await) => 0; import.source('uncovered-expression');",
         "var enum; let x; let x;",
     ].entries()) {
         for (const row of await prepare(
@@ -1410,9 +1413,9 @@ test("declaration conflict certification preserves scope boundaries and sloppy A
         assert.equal(result.observation.testBodyEvaluated, false);
     }
     for (const [index, source] of [
-        'let x; let x; import("x");',
+        'let x; let x; import.source("x");',
         "let x; let x; @",
-        '{ function f() {} function f() {} } import("veto");',
+        '{ function f() {} function f() {} } import.source("veto");',
         "let x; let x; try {} catch (e) { let e; }",
     ].entries()) {
         for (const row of await prepare(
@@ -1449,7 +1452,7 @@ test("class early errors retain parse-only provenance and complete-source vetoes
     for (const row of await prepare(
         "class-veto",
         "negative:\n  phase: parse\n  type: SyntaxError",
-        'class C {constructor;} import("x");',
+        'class C {constructor;} import.source("x");',
     )) {
         assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
