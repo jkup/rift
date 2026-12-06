@@ -41,6 +41,9 @@ The report has **exit code 1**, with **0 driver crashes** and **0 harness errors
 All selected variants completed. Remaining semantic failures, unsupported cases and
 resource stops mean this is not a clean full-suite pass.
 
+The [resource-limit investigation](test262-resource-limits.md) groups the remaining
+guards and records larger-budget diagnostics separately from this score.
+
 ## Script, RegExp and module integration (2026-12-06)
 
 The full run adds **7,581 passing variants (+7.34 percentage points)** over the

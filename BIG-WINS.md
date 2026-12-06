@@ -8,10 +8,6 @@ Counts below come from that full run and identify observed blockers, not guarant
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [compiler contract](docs/compiler-contract.md) before implementation. For each item, capture a focused before-and-after run with `npm run test262 -- --filter <path-fragment>`, using the same corpus and execution limits. The [runner guide](tools/test262/README.md) explains setup, skip policy, and result categories. Report newly passing variants and remaining blockers in the PR.
 
-## Resource-limit investigation · difficulty 2/5
-
-There are 1,445 resource stops, including 906 under built-ins/RegExp; 1,387 stops overall exhaust the step budget. Group these by test workload and implementation cost. Diagnostic runs with larger budgets must stay separate from the unchanged-limit conformance baseline. Optimize only where evidence identifies unnecessary work; do not weaken guards or relabel limits as passes.
-
 ## Intl and non-ISO Temporal calendars · difficulty 5/5
 
 All 6,788 `intl402` variants were skipped. Of those, 4,080 live under `intl402/Temporal`. Start by grouping that directory by calendar operations, time-zone behavior, and locale formatting. This separates calendar arithmetic from tests that need a formatter or locale data.

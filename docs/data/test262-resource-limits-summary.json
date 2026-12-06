@@ -1,0 +1,245 @@
+{
+  "date": "2026-12-06",
+  "baseline": {
+    "revision": "9535b845f99b787a68572aad73a62773a7c48c49",
+    "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+    "rawReportLocalPath": "build/test262-runs/run-VPY3Xg/report.json",
+    "reportSha256": "5419c5bca1938df76e58194262fdffdff9f2641a405fb99a77275b8d4ee97ef4",
+    "driverSha256": "12933280a39df3ca0def0ba34c14a8b6efb416c851462b19cf4d728c4857f2d6",
+    "limits": {
+      "sourceUnits": 100000,
+      "parseDepth": 128,
+      "steps": 100000,
+      "calls": 64,
+      "evaluationDepth": 256,
+      "wallMs": 10000,
+      "outputBytes": 1048576
+    },
+    "resourceLimits": 1445,
+    "reasons": {
+      "steps": 1387,
+      "parse-depth": 4,
+      "source-units": 18,
+      "calls": 25,
+      "evaluation-depth": 11
+    },
+    "byArea": {
+      "annexB/built-ins": 6,
+      "built-ins/Array": 44,
+      "built-ins/BigInt": 4,
+      "built-ins/Function": 2,
+      "built-ins/Math": 6,
+      "built-ins/Object": 4,
+      "built-ins/RegExp": 906,
+      "built-ins/String": 2,
+      "built-ins/Temporal": 18,
+      "built-ins/TypedArray": 148,
+      "built-ins/TypedArrayConstructors": 6,
+      "built-ins/decodeURI": 32,
+      "built-ins/decodeURIComponent": 32,
+      "built-ins/encodeURI": 14,
+      "built-ins/encodeURIComponent": 12,
+      "built-ins/parseFloat": 2,
+      "built-ins/parseInt": 6,
+      "harness/nativeFunctionMatcher.js": 2,
+      "language/comments": 4,
+      "language/expressions": 24,
+      "language/identifiers": 10,
+      "language/literals": 8,
+      "language/statements": 22,
+      "staging/sm": 131
+    },
+    "regexpStopSites": {
+      "harness/regExpUtils.js:24": 177,
+      "harness/regExpUtils.js:23": 199,
+      "harness/regExpUtils.js:22": 476,
+      "test body": 10,
+      "harness/assert.js:74": 2,
+      "harness/regExpUtils.js:52": 22,
+      "harness/regExpUtils.js:17": 4,
+      "harness/regExpUtils.js:29": 16
+    }
+  },
+  "diagnostics": [
+    {
+      "scope": "all original resource limits",
+      "diagnosticOnly": true,
+      "rawReportLocalPath": "build/test262-runs/limit-diagnostic-dyclxO/report.json",
+      "reportSha256": "ee49ff1ff7d4286c766b675139ed2d26d8a9080900caa20168c2e5763ab732e7",
+      "baselineReportSha256": "5419c5bca1938df76e58194262fdffdff9f2641a405fb99a77275b8d4ee97ef4",
+      "driverSha256": "12933280a39df3ca0def0ba34c14a8b6efb416c851462b19cf4d728c4857f2d6",
+      "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+      "limits": {
+        "sourceUnits": 100000,
+        "parseDepth": 128,
+        "steps": 1000000,
+        "calls": 64,
+        "evaluationDepth": 256,
+        "wallMs": 10000,
+        "outputBytes": 1048576
+      },
+      "counts": {
+        "resource-limit": 1113,
+        "pass": 332
+      },
+      "selected": 1445,
+      "passByArea": {
+        "built-ins/Array": 30,
+        "built-ins/BigInt": 4,
+        "built-ins/Math": 6,
+        "built-ins/Object": 4,
+        "built-ins/RegExp": 2,
+        "built-ins/String": 2,
+        "built-ins/Temporal": 18,
+        "built-ins/TypedArray": 138,
+        "built-ins/TypedArrayConstructors": 6,
+        "built-ins/decodeURI": 10,
+        "built-ins/decodeURIComponent": 10,
+        "built-ins/encodeURI": 10,
+        "built-ins/encodeURIComponent": 8,
+        "built-ins/parseInt": 4,
+        "harness/nativeFunctionMatcher.js": 2,
+        "language/expressions": 8,
+        "language/statements": 4,
+        "staging/sm": 66
+      },
+      "remainingReasons": {
+        "steps": 1055,
+        "parse-depth": 4,
+        "source-units": 18,
+        "calls": 25,
+        "evaluation-depth": 11
+      },
+      "elapsedMsRange": [
+        38.25440000000526,
+        1335.2369999999937
+      ]
+    },
+    {
+      "scope": "RegExp generated ASCII.js (two variants)",
+      "diagnosticOnly": true,
+      "rawReportLocalPath": "build/test262-runs/limit-diagnostic-UtHLm2/report.json",
+      "reportSha256": "6ef23f4b2932c8444adf8801c32d71366bc26f5f5cf9711234f8370bc02d4261",
+      "baselineReportSha256": "5419c5bca1938df76e58194262fdffdff9f2641a405fb99a77275b8d4ee97ef4",
+      "driverSha256": "12933280a39df3ca0def0ba34c14a8b6efb416c851462b19cf4d728c4857f2d6",
+      "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+      "limits": {
+        "sourceUnits": 100000,
+        "parseDepth": 128,
+        "steps": 100000000,
+        "calls": 64,
+        "evaluationDepth": 256,
+        "wallMs": 60000,
+        "outputBytes": 1048576
+      },
+      "counts": {
+        "pass": 2
+      },
+      "selected": 2,
+      "passByArea": {
+        "built-ins/RegExp": 2
+      },
+      "remainingReasons": {},
+      "elapsedMsRange": [
+        23870.7212,
+        23959.8389
+      ]
+    },
+    {
+      "scope": "all twelve joint-iterator resource limits",
+      "diagnosticOnly": true,
+      "rawReportLocalPath": "build/test262-runs/limit-diagnostic-9onAG1/report.json",
+      "reportSha256": "b852d7bce6b1a2f69d8b5577a4eac2f904069c4a23d75ba2ee6619e56a8914b2",
+      "baselineReportSha256": "7585add8bbb4cec9935ee74d790ee21ecd903bbfe3731f4312480a61be3188ff",
+      "driverSha256": "acfc3f5cb8e8233c876538e2a7231e1f48da7b406ccba55308553e533942cf6a",
+      "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+      "limits": {
+        "sourceUnits": 100000,
+        "parseDepth": 128,
+        "steps": 1000000,
+        "calls": 64,
+        "evaluationDepth": 256,
+        "wallMs": 10000,
+        "outputBytes": 1048576
+      },
+      "counts": {
+        "resource-limit": 8,
+        "pass": 4
+      },
+      "selected": 12,
+      "passByArea": {
+        "built-ins/Iterator": 4
+      },
+      "remainingReasons": {
+        "steps": 8
+      },
+      "elapsedMsRange": [
+        427.4484,
+        636.5849
+      ]
+    },
+    {
+      "scope": "all twelve joint-iterator resource limits",
+      "diagnosticOnly": true,
+      "rawReportLocalPath": "build/test262-runs/limit-diagnostic-xv419k/report.json",
+      "reportSha256": "44fd4995c937d381a0d93fb242cc0d7678e8c45673d6ca1fef55ceecdb045a8f",
+      "baselineReportSha256": "7585add8bbb4cec9935ee74d790ee21ecd903bbfe3731f4312480a61be3188ff",
+      "driverSha256": "acfc3f5cb8e8233c876538e2a7231e1f48da7b406ccba55308553e533942cf6a",
+      "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+      "limits": {
+        "sourceUnits": 100000,
+        "parseDepth": 128,
+        "steps": 10000000,
+        "calls": 64,
+        "evaluationDepth": 256,
+        "wallMs": 10000,
+        "outputBytes": 1048576
+      },
+      "counts": {
+        "pass": 10,
+        "resource-limit": 2
+      },
+      "selected": 12,
+      "passByArea": {
+        "built-ins/Iterator": 10
+      },
+      "remainingReasons": {
+        "steps": 2
+      },
+      "elapsedMsRange": [
+        427.8038999999999,
+        5718.8158
+      ]
+    },
+    {
+      "scope": "Iterator.zipKeyed basic-longest (two variants)",
+      "diagnosticOnly": true,
+      "rawReportLocalPath": "build/test262-runs/limit-diagnostic-82GWjE/report.json",
+      "reportSha256": "4855f395a6945c6bb567500d1461cab4763a008139e68e33c6eb63434a9f809d",
+      "baselineReportSha256": "7585add8bbb4cec9935ee74d790ee21ecd903bbfe3731f4312480a61be3188ff",
+      "driverSha256": "acfc3f5cb8e8233c876538e2a7231e1f48da7b406ccba55308553e533942cf6a",
+      "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+      "limits": {
+        "sourceUnits": 100000,
+        "parseDepth": 128,
+        "steps": 100000000,
+        "calls": 64,
+        "evaluationDepth": 256,
+        "wallMs": 60000,
+        "outputBytes": 1048576
+      },
+      "counts": {
+        "pass": 2
+      },
+      "selected": 2,
+      "passByArea": {
+        "built-ins/Iterator": 2
+      },
+      "remainingReasons": {},
+      "elapsedMsRange": [
+        5646.139300000001,
+        5677.3156
+      ]
+    }
+  ]
+}
