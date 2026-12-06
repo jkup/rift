@@ -35,7 +35,8 @@ const node = await runNativeCommand(
     { cwd: root },
 );
 const native = build.status === 0 ? await runNativeCommand(binary, [], { cwd: root }) : build;
-const expectedStdout = "he-IL\nzh-Hant-TW\nen\n5785/1/1\nICU4X bridge passed\n";
+const expectedStdout =
+    "he-IL\nzh-Hant-TW\nen\n5785/1/1\nICU4X bridge passed\nICU4X locale aliases passed\n";
 const verdict = probeVerdict({ build, coverage, node, native, expectedStdout });
 await writeFile(
     join(directory, "validation.json"),

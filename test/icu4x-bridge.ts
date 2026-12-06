@@ -1,3 +1,5 @@
+import { canonicalLocaleId } from "../src/intl/locale-id.js";
+
 declare function riftIcuLocale(
     input: string,
     operation: number,
@@ -9,7 +11,6 @@ declare function riftIcuCalendar(
     day: number,
     output: (text: string) => void,
 ): number;
-export {};
 function locale(input: string, operation: number, expected: string): void {
     let actual = "missing";
     const status = riftIcuLocale(input, operation, (text: string): void => {
@@ -65,3 +66,45 @@ if (outer !== 0 || nested !== "he:zh-Hans-CN") {
     throw new Error("native callback context was not isolated");
 }
 console.log("ICU4X bridge passed");
+
+for (const pair of [
+    ["en-u-ca-islamicc", "en-u-ca-islamic-civil"],
+    ["en-u-ca-ethiopic-amete-alem", "en-u-ca-ethioaa"],
+    ["en-u-kn-yes-kf-yes", "en-u-kf-yes-kn"],
+    ["en-u-ks-primary", "en-u-ks-level1"],
+    ["en-u-ms-imperial", "en-u-ms-uksystem"],
+    ["und-u-tz-eire", "und-u-tz-iedub"],
+    ["und-u-tz-cnckg", "und-u-tz-cnsha"],
+    ["sl-t-sl-rozaj-biske-1994", "sl-t-sl-1994-biske-rozaj"],
+    ["DE-T-M0-DIN-K0-QWERTZ", "de-t-k0-qwertz-m0-din"],
+    ["und-Latn-t-und-hani-m0-names", "und-Latn-t-und-hani-m0-prprname"],
+    ["en-t-m0-true", "en-t-m0-true"],
+    ["en-u-attr-attr-kn-true-kn-false", "en-u-attr-kn"],
+    ["en-x-u-ca-islamicc", "en-x-u-ca-islamicc"],
+    ["en-a-foo-u-ca-islamicc-x-kn-yes", "en-a-foo-u-ca-islamic-civil-x-kn-yes"],
+]) {
+    const actual = canonicalLocaleId(pair[0]);
+    if (actual !== pair[1]) {
+        throw new Error("canonicalization mismatch: " + pair[0] + " => " + actual);
+    }
+    if (canonicalLocaleId(pair[1]) !== pair[1]) {
+        throw new Error("canonicalization is not idempotent: " + pair[1]);
+    }
+}
+for (const invalid of [
+    "",
+    "root",
+    "en_US",
+    "en-@",
+    "en-u-a0-foo",
+    "en-a-foo-a-bar",
+    "de-1901-1901",
+    "x-en",
+    "en-\u0000-US",
+    "en-\ud800",
+]) {
+    if (canonicalLocaleId(invalid) !== null) {
+        throw new Error("accepted invalid locale: " + invalid);
+    }
+}
+console.log("ICU4X locale aliases passed");

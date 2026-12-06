@@ -52,3 +52,18 @@ ICU4X's license is extracted alongside its headers. Distributed packages must
 include that license. Node headers are build inputs; guest execution uses neither
 Node's locale data nor Node's private ICU ABI. Keep the library, generated C
 declarations and compiled data at the same pinned release.
+
+ICU4X's canonicalizer does not yet apply BCP47 extension value aliases
+([upstream issue #746](https://github.com/unicode-org/icu4x/issues/746)). Rift
+supplements it with 61 aliases generated from CLDR 49, pinned by revision and file
+hash in `tools/locale-alias-inputs.json`. The generator accepts a directory
+containing those exact source files:
+
+```sh
+node tools/generate-locale-aliases.mjs build/cldr-bcp47
+node tools/generate-locale-aliases.mjs build/cldr-bcp47 --check
+```
+
+The generated table, provenance and license are checked in. This supplement
+preserves private-use subtags and applies `true` elision only to Unicode extension
+values. It does not replace ICU4X's parsing, language aliases or likely subtags.
