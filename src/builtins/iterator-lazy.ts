@@ -20,7 +20,7 @@ import {
     type IteratorRecord,
 } from "../iterator.js";
 import { iteratorResult } from "../iterator-result.js";
-import { wellKnownToStringTag } from "../symbols.js";
+import { IteratorHelper } from "./iterator-helper.js";
 import { callbackIterator } from "./iterator-eager.js";
 import { getIteratorFlattenable } from "./iterator-from.js";
 import { toPrimitive } from "../primitive-conversion.js";
@@ -32,8 +32,7 @@ type LimitHelperKind = "take" | "drop";
 type BufferHelperKind = "chunks" | "windows";
 type HelperKind = CallbackHelperKind | LimitHelperKind | BufferHelperKind;
 
-class GuestIteratorHelper extends GuestObject {
-    state: "start" | "yield" | "executing" | "done" = "start";
+class GuestIteratorHelper extends IteratorHelper {
     index = 0;
     inner: IteratorRecord | null = null;
     buffer: Value[] = [];
@@ -42,12 +41,12 @@ class GuestIteratorHelper extends GuestObject {
         proto: GuestObject,
         readonly iterated: IteratorRecord,
         readonly callback: Value,
-        readonly resume: GuestObject,
+        resume: GuestObject,
         readonly kind: HelperKind,
         public remaining = 0,
         readonly allowPartial = false,
     ) {
-        super(proto);
+        super(proto, resume, [iterated]);
     }
 }
 
@@ -309,54 +308,6 @@ function registerLimitMethods(realm: Realm, proto: GuestObject, resume: GuestObj
     }
 }
 
-function helperCall(
-    receiver: Value,
-    returning: boolean,
-    context: OperationContext,
-    loc: Location,
-): ValueCompletion {
-    if (receiver.kind !== "object" || !(receiver.object instanceof GuestIteratorHelper)) {
-        return languageFailure(
-            context.realm,
-            "TypeError",
-            "receiver is not an iterator helper",
-            loc,
-        );
-    }
-    const helper = receiver.object;
-    if (helper.state === "executing") {
-        return languageFailure(
-            context.realm,
-            "TypeError",
-            "iterator helper is already running",
-            loc,
-        );
-    }
-    if (helper.state === "done") {
-        return iteratorResult(UNDEFINED, true, context, loc);
-    }
-    if (returning && helper.state === "start") {
-        // Unlike a suspended yield, returning before the first next completes
-        // the helper before looking up or invoking the underlying return method.
-        helper.state = "done";
-        const closed = iteratorCloseNormally(helper.iterated, context, loc);
-        return closed.type === "throw" ? closed : iteratorResult(UNDEFINED, true, context, loc);
-    }
-    helper.state = "executing";
-    // The private resume builtin belongs to the creator Realm. Borrowing another
-    // Realm's public next/return must not change the closure's result/error Realm.
-    const result = context.call(
-        { kind: "object", object: helper.resume },
-        receiver,
-        [{ kind: "boolean", value: returning }],
-        loc,
-    );
-    if (result.type === "throw") {
-        helper.state = "done";
-    }
-    return result;
-}
-
 function registerBufferMethods(realm: Realm, proto: GuestObject, resume: GuestObject): void {
     const methods: BufferHelperKind[] = ["chunks", "windows"];
     for (const kind of methods) {
@@ -428,8 +379,7 @@ function registerBufferMethods(realm: Realm, proto: GuestObject, resume: GuestOb
     }
 }
 
-export function registerLazyIteratorMethods(realm: Realm): void {
-    const proto = new GuestObject(realm.iteratorPrototype);
+export function registerLazyIteratorMethods(realm: Realm, proto: GuestObject): void {
     const resume = realm.createBuiltin("", 0, (receiver, args, context, loc) => {
         if (receiver.kind !== "object" || !(receiver.object instanceof GuestIteratorHelper)) {
             throw new Error("iterator helper resume invariant");
@@ -449,16 +399,6 @@ export function registerLazyIteratorMethods(realm: Realm): void {
         return helper.kind === "map" || helper.kind === "filter"
             ? advanceCallback(helper, context, loc)
             : advanceLimit(helper, context, loc);
-    });
-    realm.registerBuiltin(proto, "next", 0, (receiver, _args, context, loc) =>
-        helperCall(receiver, false, context, loc),
-    );
-    realm.registerBuiltin(proto, "return", 0, (receiver, _args, context, loc) =>
-        helperCall(receiver, true, context, loc),
-    );
-    proto.bootstrapDefine(wellKnownToStringTag, {
-        value: { kind: "string", value: "Iterator Helper" },
-        configurable: true,
     });
     const methods: CallbackHelperKind[] = ["map", "filter", "flatMap"];
     for (const kind of methods) {

@@ -8,10 +8,6 @@ Counts below come from that full run and identify observed blockers, not guarant
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [compiler contract](docs/compiler-contract.md) before implementation. For each item, capture a focused before-and-after run with `npm run test262 -- --filter <path-fragment>`, using the same corpus and execution limits. The [runner guide](tools/test262/README.md) explains setup, skip policy, and result categories. Report newly passing variants and remaining blockers in the PR.
 
-## Iterator.concat, zip and zipKeyed · difficulty 3/5
-
-There are 228 failing variants: 74 concat, 70 zip and 84 zipKeyed. Complete each method's lazy evaluation, input acquisition, closing and abrupt-completion behavior. Verify the pinned corpus's proposal algorithms and options before implementation.
-
 ## Promise.allKeyed and allSettledKeyed · difficulty 3/5
 
 There are 174 failing variants: 88 allKeyed and 86 allSettledKeyed. Implement property enumeration, capability construction, resolve lookup and per-entry settlement order without host promises.
