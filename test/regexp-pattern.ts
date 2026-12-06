@@ -116,7 +116,7 @@ for (const source of [
     } else if (source === "(?<name>a)") {
         check(ready(source).names[0].name === "name", "named capture metadata");
     } else {
-        check(parse(source).kind === "unsupported", "unsupported pattern: " + source);
+        check(parse(source).kind === "ready", "supported legacy pattern: " + source);
     }
 }
 for (const test of [

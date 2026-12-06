@@ -123,16 +123,8 @@ for (const text of [
 }
 for (const text of ["/a/u;", "/a/v;", "/(?<x>a)/;", "/(?=a)+/;"]) {
     const plan = parseBoundedScriptDeclarationPlan({ id: "literal-unsupported", text });
-    if (text !== "/(?=a)+/;") {
-        check(run(text).type === "normal", "retained literal executes");
-    } else {
-        check(
-            plan.kind === "blocked" &&
-                plan.rejection.kind === "unsupported-syntax" &&
-                plan.rejection.capabilityCode === "parse.regexp-pattern",
-            "unsupported pattern: " + text,
-        );
-    }
+    check(plan.kind === "complete", "supported literal plan: " + text);
+    check(run(text).type === "normal", "supported literal executes: " + text);
 }
 for (const text of ["/a", "/[a/", "/a\n/", "/a\\\n/"]) {
     const plan = parseBoundedScriptDeclarationPlan({ id: "literal-lexical", text });

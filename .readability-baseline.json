@@ -389,7 +389,7 @@
             "filename": "src/regexp/regexp-pattern-syntax.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 818
+            "value": 759
         },
         {
             "filename": "src/regexp/regexp-pattern-syntax.ts",

@@ -78,10 +78,50 @@ for (const source of [
     );
 }
 for (const source of ["(?<=a)", String.raw`[\d-a]`, String.raw`[a-\d]`]) {
+    check(parseRegExpSyntax(source, () => true).kind === "ready", "retained boundary " + source);
+}
+for (const text of [
+    "/^[\\d-a]+$/.test('-a123') && !/^[\\d-a]+$/.test('b')",
+    "/^[a-\\d]+$/.test('-a123') && !/^[a-\\d]+$/.test('b')",
+    "/[--\\d]+/.exec('.-0123456789-.')[0]==='-0123456789-'",
+    "/^[\\d-\\w]+$/.test('-z123') && !/^[\\d-\\w]+$/.test('!')",
+    "/^a(?=(b))+b$/.exec('ab')[1]==='b'",
+    "/^(?=(a))*a$/.exec('a')[1]===undefined",
+    "/^(?=(a)){9}a$/.exec('a')[1]==='a'",
+    "/^(?!(a)){9}b$/.exec('b')[1]===undefined",
+    "/^(?=(a)){1,9}?a$/.exec('a')[1]==='a'",
+    "!new RegExp('a{9007199254740992}').test('a')",
+    "!new RegExp('a{'+'9'.repeat(400)+'}').test('a')",
+    "new RegExp('a{0,'+'9'.repeat(400)+'}').exec('aaa')[0]==='aaa'",
+    "new RegExp('a{0000000000000000000000009,0000000000000000010}').test('aaaaaaaaaa')",
+    "new RegExp('a{9007199254740993,9007199254740992').source==='a{9007199254740993,9007199254740992'",
+]) {
+    passes(text);
+}
+for (const source of [
+    "a{9007199254740993,9007199254740992}",
+    "a{100000000000000000000000000000000000001,100000000000000000000000000000000000000}",
+    "a{1" + "0".repeat(400) + "," + "9".repeat(400) + "}",
+]) {
+    for (const flags of ["", "u", "v"]) {
+        check(
+            parseRegExpSyntax(source, () => true, flags === "u", flags === "v").kind ===
+                "syntax-error",
+            "exact reversed bounds",
+        );
+        passes(
+            "var ok=false;try{new RegExp(" +
+                JSON.stringify(source) +
+                "," +
+                JSON.stringify(flags) +
+                ")}catch(e){ok=e instanceof SyntaxError}ok",
+        );
+    }
+}
+for (const source of ["[\\d-a]", "[a-\\d]", "(?=a)+", "(?!a){9}"]) {
     check(
-        parseRegExpSyntax(source, () => true).kind ===
-            (source === "(?<=a)" ? "ready" : "unsupported"),
-        "retained boundary " + source,
+        parseRegExpSyntax(source, () => true, true).kind === "syntax-error",
+        "Unicode restrictions remain",
     );
 }
 console.log("regexp legacy escapes passed");

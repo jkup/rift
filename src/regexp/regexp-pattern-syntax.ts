@@ -1,3 +1,4 @@
+import { parseQuantifier, isDecimalDigit as digit } from "./regexp-quantifier-syntax.js";
 import { parseClassSet } from "./regexp-class-set-syntax.js";
 import { parsePropertyEscape } from "./regexp-property-syntax.js";
 import {
@@ -25,13 +26,9 @@ export type {
     RegExpSyntaxResult,
 } from "./regexp-pattern-types.js";
 
-type Quantifier = { min: number; max: number | null; lazy: boolean };
 type AlternativePath = { id: number; alternative: number };
 type ParsedCapture = { name: string; index: number; path: AlternativePath[] };
 
-function digit(text: string): boolean {
-    return text !== "" && text >= "0" && text <= "9";
-}
 function hex(text: string): number {
     if (digit(text)) {
         return text.charCodeAt(0) - 48;
@@ -59,7 +56,7 @@ export class PatternParser {
     constructor(
         readonly source: string,
         private readonly tick: () => boolean,
-        private readonly unicode: boolean,
+        readonly unicode: boolean,
         readonly unicodeSets: boolean,
     ) {}
 
@@ -333,7 +330,7 @@ export class PatternParser {
             if (atom === null) {
                 break;
             }
-            const quantifier = this.quantifier();
+            const quantifier = parseQuantifier(this);
             if (quantifier !== null && atom.kind === "assertion") {
                 this.reject("syntax-error", "assertion cannot be quantified");
                 break;
@@ -342,13 +339,8 @@ export class PatternParser {
                 this.reject("syntax-error", "lookbehind cannot be quantified");
                 break;
             }
-            if (quantifier !== null && atom.kind === "lookaround") {
-                this.reject(
-                    this.unicode ? "syntax-error" : "unsupported",
-                    this.unicode
-                        ? "lookahead cannot be quantified"
-                        : "quantified legacy lookahead is unsupported",
-                );
+            if (quantifier !== null && atom.kind === "lookaround" && this.unicode) {
+                this.reject("syntax-error", "lookahead cannot be quantified");
                 break;
             }
             terms.push({
@@ -373,7 +365,7 @@ export class PatternParser {
             return this.reject("syntax-error", "nothing to repeat");
         }
         if (char === "{") {
-            const quantifier = this.quantifier();
+            const quantifier = parseQuantifier(this);
             if (this.failure !== null) {
                 return null;
             }
@@ -544,64 +536,6 @@ export class PatternParser {
         this.take();
         return this.failure === null ? { add, remove } : null;
     }
-    private decimal(): number {
-        let value = 0;
-        while (this.failure === null && digit(this.current())) {
-            value = value * 10 + (this.take().charCodeAt(0) - 48);
-            if (value > 9007199254740991) {
-                this.reject("unsupported", "quantifier bound exceeds the exact integer range");
-            }
-        }
-        return value;
-    }
-    private quantifier(): Quantifier | null {
-        const char = this.current();
-        let min = 0,
-            max: number | null = null;
-        if (char === "*" || char === "+" || char === "?") {
-            this.take();
-            min = char === "+" ? 1 : 0;
-            max = char === "?" ? 1 : null;
-        } else if (char === "{") {
-            const start = this.offset;
-            this.take();
-            if (!digit(this.current())) {
-                if (this.unicode) {
-                    return this.reject("syntax-error", "invalid quantifier");
-                }
-                this.offset = start;
-                return null;
-            }
-            min = this.decimal();
-            max = min;
-            if (this.current() === ",") {
-                this.take();
-                max = digit(this.current()) ? this.decimal() : null;
-            }
-            if (this.failure !== null) {
-                return null;
-            }
-            // In non-Unicode patterns an incomplete brace expression is literal.
-            if (this.current() !== "}") {
-                if (this.unicode) {
-                    return this.reject("syntax-error", "incomplete quantifier");
-                }
-                this.offset = start;
-                return null;
-            }
-            this.take();
-            if (max !== null && min > max) {
-                return this.reject("syntax-error", "quantifier range is reversed");
-            }
-        } else {
-            return null;
-        }
-        const lazy = this.current() === "?";
-        if (lazy) {
-            this.take();
-        }
-        return { min, max, lazy };
-    }
     escape(inClass: boolean): RegExpAtom | null {
         if (this.offset === this.source.length) {
             return this.reject("syntax-error", "trailing backslash");
@@ -758,6 +692,17 @@ export class PatternParser {
         const value = this.unicode ? this.rawCodePoint(char.charCodeAt(0)) : char.charCodeAt(0);
         return this.failure === null ? { kind: "character", value } : null;
     }
+    private appendClassAtom(parts: RegExpClassPart[], atom: RegExpAtom): void {
+        if (atom.kind === "character") {
+            parts.push({ kind: "range", from: atom.value, to: atom.value });
+        } else if (atom.kind === "class") {
+            for (const part of atom.parts) {
+                parts.push(part);
+            }
+        } else {
+            throw new Error("invalid class atom");
+        }
+    }
     private characterClass(): RegExpAtom | null {
         const inverted = this.current() === "^";
         if (inverted) {
@@ -784,25 +729,20 @@ export class PatternParser {
                     return null;
                 }
                 if (first.kind !== "character" || last.kind !== "character") {
-                    return this.reject(
-                        this.unicode ? "syntax-error" : "unsupported",
-                        this.unicode
-                            ? "invalid character-class range"
-                            : "legacy character-class ranges are unsupported",
-                    );
+                    if (this.unicode) {
+                        return this.reject("syntax-error", "invalid character-class range");
+                    }
+                    this.appendClassAtom(parts, first);
+                    parts.push({ kind: "range", from: 45, to: 45 });
+                    this.appendClassAtom(parts, last);
+                    continue;
                 }
                 if (first.value > last.value) {
                     return this.reject("syntax-error", "character-class range is reversed");
                 }
                 parts.push({ kind: "range", from: first.value, to: last.value });
-            } else if (first.kind === "character") {
-                parts.push({ kind: "range", from: first.value, to: first.value });
-            } else if (first.kind === "class") {
-                for (const part of first.parts) {
-                    parts.push(part);
-                }
             } else {
-                throw new Error("invalid class atom");
+                this.appendClassAtom(parts, first);
             }
         }
         if (this.failure !== null) {

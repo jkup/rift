@@ -181,19 +181,10 @@ for (const source of ["RegExp('a','u')", "RegExp('a','v')", "RegExp('(?=a)+')"])
         throw new Error("unsupported prepare");
     }
     const result = evaluateScript(createScriptSession(), prepared.record).completion;
-    if (source !== "RegExp('(?=a)+')") {
-        check(
-            result.type === "normal" && result.value.kind === "object",
-            "retained Unicode constructor executes",
-        );
-    } else {
-        check(
-            result.type === "throw" &&
-                result.origin.kind === "unsupported-operation" &&
-                result.origin.capabilityCode === "runtime.regexp-pattern",
-            "unsupported remains explicit: " + source,
-        );
-    }
+    check(
+        result.type === "normal" && result.value.kind === "object",
+        "Unicode and legacy constructors execute: " + source,
+    );
 }
 {
     const realm = fresh(),
