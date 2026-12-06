@@ -2,14 +2,22 @@ import { ModuleEnvironment } from "./module-environment.js";
 import type { ModuleSyntax } from "./module-syntax.js";
 import type { ScriptDeclarationPlan } from "./script-declaration-types.js";
 import type { Realm } from "./realm.js";
-import { normal, type OperationContext, type ValueCompletion } from "./runtime.js";
+import { GuestObject, normal, type OperationContext, type ValueCompletion } from "./runtime.js";
 import { createModuleLocalBindings, initializeModuleFunctions } from "./module-instantiation.js";
 
 export class ModuleState {
     environment: ModuleEnvironment | null = null;
     private initialized: ValueCompletion | null = null;
+    private meta: GuestObject | null = null;
 
     constructor(readonly syntax: ModuleSyntax) {}
+
+    importMeta(): GuestObject {
+        if (this.meta === null) {
+            this.meta = new GuestObject(null);
+        }
+        return this.meta;
+    }
 
     allocate(
         plan: ScriptDeclarationPlan,

@@ -1,3 +1,5 @@
+import { parseNewExpression } from "./parser-new-expression.js";
+import { parseImportMeta } from "./parser-import-meta.js";
 import { finishProgram } from "./parser-program.js";
 import { parseModuleBody } from "./parser-module-body.js";
 import type { ModuleSyntax } from "./module-syntax.js";
@@ -2167,7 +2169,7 @@ export class Parser {
         return false;
     }
     // Keep the collection key at its declared Expr type for scriptc (TS-152 reduction).
-    private isParenthesized(expr: Expr): boolean {
+    isParenthesized(expr: Expr): boolean {
         return this.parenthesized.has(expr);
     }
     private objectCover(expr: Expr): ObjectCover | undefined {
@@ -2713,72 +2715,11 @@ export class Parser {
             }
             return { kind: "new-target", loc };
         }
+        if (t.kind === "word" && t.text === "import" && this.boundedPlan() && this.at(".")) {
+            return parseImportMeta(this, t, this.moduleSyntax !== null);
+        }
         if (t.kind === "word" && t.text === "new" && this.structuralPlan()) {
-            const first = this.current();
-            // Only primary/member syntax here; parentheses can contain calls.
-            if (
-                (first.kind === "word" || first.kind === "punct") &&
-                ["-", "+", "!", "~", "delete", "typeof", "void", "++", "--"].includes(first.text)
-            ) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "unsupported constructor operand",
-                    first.loc,
-                );
-                return { kind: "literal", loc, value: null };
-            }
-            let callee = this.primary(allowIn, false, false);
-            if (callee.kind === "super-call" && !this.isParenthesized(callee)) {
-                this.expressionFailure("super call is not a constructor operand", first.loc);
-            }
-            while (this.error === null) {
-                if (this.eat(".")) {
-                    const key = this.take();
-                    if (
-                        key.kind !== "word" &&
-                        !(this.privateSyntaxEnabled && key.kind === "private-identifier")
-                    ) {
-                        propertyNameFailure(this, key, "parse.property-name");
-                    }
-                    callee = {
-                        kind: "member",
-                        loc: first.loc,
-                        base: callee,
-                        key:
-                            key.kind === "private-identifier"
-                                ? this.privateName(key, true)
-                                : { kind: "literal", loc: key.loc, value: key.text },
-                    };
-                } else if (this.eat("[")) {
-                    const key = this.expression(0);
-                    this.expect("]");
-                    callee = { kind: "member", loc: first.loc, base: callee, key };
-                } else if (
-                    this.current().kind === "template" ||
-                    this.current().kind === "template-head"
-                ) {
-                    callee = this.taggedTemplate(callee);
-                } else {
-                    break;
-                }
-            }
-            if (this.at("?.")) {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "optional constructor operand is unsupported",
-                    this.current().loc,
-                );
-            }
-            const args: Argument[] = [];
-            if (this.eat("(")) {
-                if (!this.at(")")) {
-                    do {
-                        args.push(this.argument());
-                    } while (this.error === null && this.eat(",") && !this.at(")"));
-                }
-                this.expect(")");
-            }
-            return { kind: "new", loc, callee, args };
+            return parseNewExpression(this, loc, allowIn);
         }
         if (
             t.kind === "invalid-number" &&

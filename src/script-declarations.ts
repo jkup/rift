@@ -1,3 +1,4 @@
+import { firstStrictLegacyLiteral, type StrictLegacyLiteral } from "./script-strict-literal.js";
 import { selectLegacyBlockFunctions } from "./script-function-selection.js";
 import { blockScopeSpan } from "./script-block-scope.js";
 import { catchRestriction } from "./script-catch-conflicts.js";
@@ -570,7 +571,7 @@ class DeclarationCollector {
         }
         return candidates;
     }
-    private strictLegacyLiteral: { kind: "number" | "escape"; loc: Location } | null = null;
+    private strictLegacyLiteral: StrictLegacyLiteral | null = null;
     readonly strictIdentifiers: { name: string; scope: number; loc: Location }[] = [];
     private strictIdentifier(name: string, scope: number, loc: Location): void {
         if (isStrictReservedIdentifier(name) || name === "yield" || name === "let") {
@@ -1335,31 +1336,20 @@ class DeclarationCollector {
                 }
                 break;
             }
-            case "literal": {
-                const token = this.tokens[this.tokenIndex(node.loc)];
-                const first = this.strictLegacyLiteral;
-                const legacyNumber = token.kind === "number" && token.legacyNumeric === true;
-                const legacyEscape = token.kind === "string" && token.legacyEscape === true;
-                if (
-                    (legacyNumber || legacyEscape) &&
-                    this.scopes[scope].strict &&
-                    (first === null ||
-                        token.loc.line < first.loc.line ||
-                        (token.loc.line === first.loc.line && token.loc.column < first.loc.column))
-                ) {
-                    this.strictLegacyLiteral = {
-                        kind: legacyNumber ? "number" : "escape",
-                        loc: token.loc,
-                    };
-                }
+            case "literal":
+                this.strictLegacyLiteral = firstStrictLegacyLiteral(
+                    this.tokens[this.tokenIndex(node.loc)],
+                    this.scopes[scope].strict,
+                    this.strictLegacyLiteral,
+                );
                 break;
-            }
             case "template-object":
             case "private-name":
             case "regexp":
             case "bigint":
             case "this":
             case "new-target":
+            case "import-meta":
                 break;
         }
     }

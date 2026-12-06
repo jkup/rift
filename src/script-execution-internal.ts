@@ -1,3 +1,4 @@
+import { scriptThisBinding } from "./script-this-binding.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import { linkModuleGraph } from "./module-linker.js";
 import { evaluateLinkedModuleGraph } from "./module-evaluation.js";
@@ -3244,18 +3245,16 @@ class ExecutionEngine {
                 }
                 return normal({ kind: "string", value });
             }
-            case "this": {
-                if (!this.#script) {
-                    return normal(receiver);
+            case "this":
+                return this.#script
+                    ? scriptThisBinding(this.#active().lexical, this.context, expr.loc)
+                    : normal(receiver);
+            case "import-meta": {
+                const state = ExecutableScript.state(this.#active().record, executionKey);
+                if (state.module === null) {
+                    throw new Error("import.meta requires a Module record");
                 }
-                const environment = scriptThisEnvironment(this.#active().lexical);
-                return environment instanceof FunctionActivation
-                    ? environment.getThisBinding(this.context.realm, expr.loc)
-                    : normal(
-                          environment === null
-                              ? this.#active().realm.globalThisValue
-                              : environment.thisValue,
-                      );
+                return normal({ kind: "object", object: state.module.importMeta() });
             }
             case "new-target": {
                 if (env !== null) {

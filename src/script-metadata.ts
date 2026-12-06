@@ -317,6 +317,7 @@ class MetadataCollector {
             case "class":
             case "new":
             case "new-target":
+            case "import-meta":
             case "private-in":
             case "private-name":
             case "super-call":

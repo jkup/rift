@@ -306,6 +306,7 @@ export type Expr =
     | { kind: "identifier"; loc: Location; name: string }
     | { kind: "this"; loc: Location }
     | { kind: "new-target"; loc: Location }
+    | { kind: "import-meta"; loc: Location }
     | SuperCallExpr
     | SuperMemberExpr
     | UnaryExpr
