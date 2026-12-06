@@ -431,7 +431,7 @@
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 1995
+            "value": 1942
         },
         {
             "filename": "src/script-declarations.ts",
@@ -455,19 +455,13 @@
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.project.callback",
             "rule": "functionLines",
-            "value": 209
-        },
-        {
-            "filename": "src/script-declarations.ts",
-            "name": "DeclarationCollector.legacyBlockFunctions.callback",
-            "rule": "depth",
-            "value": 5
+            "value": 170
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11403
+            "value": 11399
         },
         {
             "filename": "src/script-execution-internal.ts",

@@ -1,3 +1,4 @@
+import { selectLegacyBlockFunctions } from "./script-function-selection.js";
 import { blockScopeSpan } from "./script-block-scope.js";
 import { catchRestriction } from "./script-catch-conflicts.js";
 import type {
@@ -13,6 +14,9 @@ export { selectFunctionDeclarations } from "./script-function-selection.js";
 import { copySite } from "./script-plan-snapshot.js";
 import {
     declarationConflict,
+    declarationConflictResult,
+    allowsDuplicateBlockFunction,
+    unsupportedSloppyDuplicate,
     otherConflict,
     certifyDeclarationConflicts,
 } from "./script-declaration-conflicts.js";
@@ -130,7 +134,15 @@ export function collectBoundedScriptPreparation(
     nodes: DeclarationNodes | null,
     inheritedStrict = false,
 ): DeclarationPlanResult {
-    const analysis = new DeclarationCollector(unit, tokens, bindings, nodes, true, inheritedStrict);
+    const analysis = new DeclarationCollector(
+        unit,
+        tokens,
+        bindings,
+        nodes,
+        true,
+        inheritedStrict,
+        true,
+    );
     analysis.collect(body);
     const ordinary = analysis.certifyCatchPreparation(analysis.project(false, true));
     const audit = analysis.audit();
@@ -500,7 +512,15 @@ export function collectBoundedScriptParameterRejection(
     bindings: Map<number, ParsedBinding[]>,
     inheritedStrict = false,
 ): CertifiedParameterPreparationRejection | null {
-    const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, inheritedStrict);
+    const analysis = new DeclarationCollector(
+        unit,
+        tokens,
+        bindings,
+        null,
+        true,
+        inheritedStrict,
+        true,
+    );
     analysis.collect(body);
     return analysis.certifyParameterPreparation();
 }
@@ -516,7 +536,15 @@ export function collectContextualEarlyErrorAudit(
     inheritedStrict: boolean,
     restriction: "statement" | "expression",
 ): boolean {
-    const analysis = new DeclarationCollector(unit, tokens, bindings, null, true, inheritedStrict);
+    const analysis = new DeclarationCollector(
+        unit,
+        tokens,
+        bindings,
+        null,
+        true,
+        inheritedStrict,
+        true,
+    );
     analysis.collect(body);
     if (analysis.audit(false, restriction).kind !== "none") {
         return false;
@@ -587,6 +615,7 @@ class DeclarationCollector {
         readonly nodes: DeclarationNodes | null,
         readonly bounded: boolean,
         inheritedStrict: boolean,
+        readonly allowDuplicateBlockFunctions = false,
     ) {
         const braces: number[] = [];
         for (let i = 0; i < tokens.length; i++) {
@@ -1618,50 +1647,17 @@ class DeclarationCollector {
             }
         }
         for (const scope of this.scopes) {
-            if (!scope.strict) {
-                const nonLegacyNames = new Set<string>();
-                for (const id of scope.lexicalDeclarations) {
-                    const declaration = this.declarations[id];
-                    if (
-                        declaration.functionScope !== null &&
-                        this.nonLegacyFunctionScopes.has(declaration.functionScope)
-                    ) {
-                        nonLegacyNames.add(declaration.site.name);
-                    }
-                }
-                const functions = new Set<string>();
-                for (const id of scope.lexicalDeclarations) {
-                    const declaration = this.declarations[id];
-                    if (declaration.kind !== "function") {
-                        continue;
-                    }
-                    if (
-                        functions.has(declaration.site.name) &&
-                        !nonLegacyNames.has(declaration.site.name)
-                    ) {
-                        return {
-                            kind: "blocked",
-                            goal: "Script",
-                            unit: this.unit,
-                            rejection: {
-                                kind: "unsupported-syntax",
-                                capabilityCode: "parse.declaration-statement",
-                            },
-                            diagnostic: {
-                                phase: "parse",
-                                name: "SyntaxError",
-                                message: "duplicate sloppy block functions are unsupported",
-                                loc: declaration.site.loc,
-                            },
-                        };
-                    }
-                    functions.add(declaration.site.name);
-                }
-            }
-            const catchIssue = ignoreCatchConflicts
+            const legacyDuplicate = this.allowDuplicateBlockFunctions
                 ? null
-                : catchRestriction(scope, this.scopes, this.bounded);
-            if (catchIssue !== null) {
+                : unsupportedSloppyDuplicate(
+                      scope,
+                      this.declarations,
+                      this.nonLegacyFunctionScopes,
+                  );
+            const scopeIssue =
+                legacyDuplicate ??
+                (ignoreCatchConflicts ? null : catchRestriction(scope, this.scopes, this.bounded));
+            if (scopeIssue !== null) {
                 return {
                     kind: "blocked",
                     goal: "Script",
@@ -1670,26 +1666,16 @@ class DeclarationCollector {
                         kind: "unsupported-syntax",
                         capabilityCode: "parse.declaration-statement",
                     },
-                    diagnostic: catchIssue,
+                    diagnostic: scopeIssue,
                 };
             }
-            const conflict = declarationConflict(scope, this.declarations);
+            const conflict = declarationConflict(
+                scope,
+                this.declarations,
+                this.allowDuplicateBlockFunctions ? this.nonLegacyFunctionScopes : null,
+            );
             if (conflict !== null) {
-                const later =
-                    conflict.first.start > conflict.second.start ? conflict.first : conflict.second;
-                return {
-                    kind: "conflict",
-                    goal: "Script",
-                    unit: this.unit,
-                    consumedUnits: this.unit.text.length,
-                    conflict,
-                    diagnostic: {
-                        phase: "parse",
-                        name: "SyntaxError",
-                        message: conflict.kind + ": " + conflict.second.name,
-                        loc: { line: later.loc.line, column: later.loc.column },
-                    },
-                };
+                return declarationConflictResult(this.unit, conflict);
             }
         }
         const plan: ScriptDeclarationPlan = {
@@ -1702,60 +1688,12 @@ class DeclarationCollector {
             declarations: this.declarations,
             functions: this.functions,
         };
-        const legacyBlockFunctions = this.legacyBlockFunctions();
+        const legacyBlockFunctions = selectLegacyBlockFunctions(
+            this.scopes,
+            this.declarations,
+            this.nonLegacyFunctionScopes,
+        );
         return legacyBlockFunctions.length === 0 ? plan : { ...plan, legacyBlockFunctions };
-    }
-    private legacyBlockFunctions(): number[] {
-        const result: number[] = [];
-        for (const declaration of this.declarations) {
-            const scope = this.scopes[declaration.scope];
-            if (
-                declaration.kind !== "function" ||
-                scope.strict ||
-                (scope.kind !== "block" && scope.kind !== "switch")
-            ) {
-                continue;
-            }
-            if (
-                declaration.functionScope !== null &&
-                this.nonLegacyFunctionScopes.has(declaration.functionScope)
-            ) {
-                continue;
-            }
-            const name = declaration.site.name;
-            const variableScope = this.scopes[declaration.variableScope];
-            let eligible = true;
-            for (const formal of variableScope.formals) {
-                if (formal.name === name) {
-                    eligible = false;
-                }
-            }
-            let parent = scope.parent;
-            while (eligible && parent !== null) {
-                const enclosing: MutableScope = this.scopes[parent];
-                if (enclosing.catchBindings !== undefined) {
-                    for (const site of enclosing.catchBindings) {
-                        if (site.name === name) {
-                            eligible = false;
-                        }
-                    }
-                }
-                for (const id of enclosing.lexicalDeclarations) {
-                    const other = this.declarations[id];
-                    if (other.site.name === name) {
-                        eligible = false;
-                    }
-                }
-                if (parent === variableScope.id) {
-                    break;
-                }
-                parent = enclosing.parent;
-            }
-            if (eligible) {
-                result.push(declaration.id);
-            }
-        }
-        return result;
     }
     private restrictedBinding(): { name: string; loc: Location } | null {
         for (const site of this.restrictedAssignments) {
@@ -1989,6 +1927,15 @@ class DeclarationCollector {
                 const first = lexicals.get(declaration.site.name);
                 if (first === undefined) {
                     lexicals.set(declaration.site.name, declaration);
+                } else if (
+                    allowsDuplicateBlockFunction(
+                        scope,
+                        first,
+                        declaration,
+                        this.allowDuplicateBlockFunctions ? this.nonLegacyFunctionScopes : null,
+                    )
+                ) {
+                    continue;
                 } else if (
                     scope.strict &&
                     scope.kind === "block" &&

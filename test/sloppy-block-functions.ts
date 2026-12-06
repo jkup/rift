@@ -27,6 +27,19 @@ function passes(text: string, realm = fresh()): void {
     );
 }
 for (const source of [
+    "var local;{local=f();function f(){return 1;}function f(){return 2;}}local===2&&f()===2;",
+    "var local;{function f(){return 1;}local=f();f=()=>3;function f(){return 2;}}local===2&&f()===3;",
+    "var local;label:{local=f();break label;function f(){return 1;}function f(){return 2;}}local===2&&typeof f==='undefined';",
+    "var local;switch(0){case 0:local=f();function f(){return 1;}break;default:function f(){return 2;}}local===2&&f()===2;",
+    "var fs=[];for(let i=0;i<2;i++){function f(){return -1;}function f(){return i;}fs.push(f);}fs[0]()===0&&fs[1]()===1&&f()===1;",
+    "let f=9;var local;{local=f();function f(){return 1;}function f(){return 2;}}local===2&&f===9;",
+    "function outer(f){{function f(){return 1;}function f(){return 2;}if(f()!==2)return 0;}return f;}outer(9)===9;",
+    "{function f(){'use strict';return 1;}function f(){'use strict';return this;}}f()===undefined;",
+    "function* g(){{yield f();function f(){return 1;}yield f();function f(){return 2;}}return f();}var it=g();it.next().value===2&&it.next().value===2&&it.next().value===2;",
+    'eval("{function f(){return 1;}function f(){return 2;}}f()")===2;',
+    '(0,eval)("{function f(){return 1;}function f(){return 2;}}f()")===2;',
+    'Function("{function f(){return 1;}function f(){return 2;}}return f();")()===2;',
+
     "var before=typeof f;var local;{local=f();function f(){return 7;}}before==='undefined'&&local===7&&f()===7;",
     "if(false){function f(){return 7;}}typeof f==='undefined'&&Object.hasOwn(this,'f');",
     "var f=3;if(false){function f(){return 7;}}f===3;",
@@ -134,10 +147,17 @@ for (const text of [
     "{function f(){}function f(){}}",
     "switch(1){case 1:function f(){}case 2:function f(){}}",
 ]) {
-    const prepared = prepareBoundedScript({ id: "duplicate-sloppy", text }, fresh());
+    check(
+        prepareBoundedScript({ id: "ordinary-duplicate", text }, fresh()).kind === "ready",
+        "ordinary duplicate supported",
+    );
+    const prepared = prepareBoundedScript(
+        { id: "duplicate-sloppy", text: text + "import('duplicate-veto');" },
+        fresh(),
+    );
     check(
         prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax",
-        "duplicate sloppy functions remain unsupported",
+        "unsupported tail veto",
     );
 }
 {
@@ -195,7 +215,7 @@ for (const text of [
     check(result.type === "normal", "conditional declaration executes");
     passes("typeof f==='function'", realm);
 }
-const bounded = run("while(true){function f(){return 7;}}", fresh(), 100);
+const bounded = run("while(true){function f(){return 7;}function f(){return 8;}}", fresh(), 100);
 check(
     bounded.type === "throw" && bounded.origin.kind === "resource-limit",
     "bounded block allocation",

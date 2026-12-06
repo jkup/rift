@@ -57,6 +57,25 @@ const sources: string[] = [
     "{function f(){}function f(){}async function f(){}}",
     "{async function f(){}function f(){}function f(){}}",
 ];
+for (const other of [
+    "async function f(){}",
+    "function* f(){}",
+    "async function* f(){}",
+    "let f;",
+    "const f=0;",
+    "class f{}",
+    "var f;",
+]) {
+    for (const body of [
+        "function f(){}function f(){}" + other,
+        other + "function f(){}function f(){}",
+        "function f(){}" + other + "function f(){}",
+    ]) {
+        sources.push("{" + body + "}");
+        sources.push("'use strict';{" + body + "}");
+        sources.push("switch(0){case 0:" + body + "}");
+    }
+}
 for (const text of sources) {
     const realm = fresh(),
         session = createScriptSession();
@@ -89,10 +108,17 @@ for (const text of [
     "{function f(){}function f(){}}",
     "switch(0){case 1:function f(){}default:function f(){}}",
 ]) {
-    const p = prepareBoundedScript({ id: "ordinary", text }, fresh());
+    check(
+        prepareBoundedScript({ id: "ordinary-duplicate", text }, fresh()).kind === "ready",
+        "ordinary duplicate supported",
+    );
+    const p = prepareBoundedScript(
+        { id: "ordinary", text: text + "import('duplicate-veto');" },
+        fresh(),
+    );
     check(
         p.kind === "blocked" && p.rejection.kind === "unsupported-syntax",
-        "ordinary Annex B boundary",
+        "ordinary Annex B unsupported tail veto",
     );
 }
 {

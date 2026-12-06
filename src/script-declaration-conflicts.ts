@@ -1,19 +1,25 @@
+import type { ScriptSourceUnit } from "./script-metadata.js";
 import type { DeclarationPlanResult, BlockFunctionAudit } from "./script-declarations.js";
 import type { Declaration, DeclarationScope, DeclarationConflict } from "./script-declarations.js";
-import type { DeclarationSite } from "./syntax.js";
+import type { DeclarationSite, Diagnostic } from "./syntax.js";
 
 export function declarationConflict(
     scope: DeclarationScope,
     declarations: readonly Declaration[],
+    nonLegacyScopes: Set<number> | null = null,
 ): DeclarationConflict | null {
-    const lexicals = new Map<string, DeclarationSite>();
+    const lexicals = new Map<string, Declaration>();
     for (const id of scope.lexicalDeclarations) {
-        const site = declarations[id].site;
+        const declaration = declarations[id],
+            site = declaration.site;
         const first = lexicals.get(site.name);
-        if (first !== undefined) {
-            return { kind: "duplicate-lexical", scope: scope.id, first, second: site };
+        if (
+            first !== undefined &&
+            !allowsDuplicateBlockFunction(scope, first, declaration, nonLegacyScopes)
+        ) {
+            return { kind: "duplicate-lexical", scope: scope.id, first: first.site, second: site };
         }
-        lexicals.set(site.name, site);
+        lexicals.set(site.name, declaration);
     }
     const vars = new Map<string, DeclarationSite>();
     for (const id of scope.varDeclarations) {
@@ -32,7 +38,7 @@ export function declarationConflict(
     for (const first of scope.formals) {
         const second = lexicals.get(first.name);
         if (second !== undefined) {
-            return { kind: "formal-lexical", scope: scope.id, first, second };
+            return { kind: "formal-lexical", scope: scope.id, first, second: second.site };
         }
     }
     return null;
@@ -97,6 +103,80 @@ export function otherConflict(
             phase: "parse",
             name: "SyntaxError",
             message: kind + ": " + second.name,
+            loc: { line: later.loc.line, column: later.loc.column },
+        },
+    };
+}
+
+export function allowsDuplicateBlockFunction(
+    scope: DeclarationScope,
+    first: Declaration,
+    second: Declaration,
+    nonLegacyScopes: Set<number> | null,
+): boolean {
+    return (
+        nonLegacyScopes !== null &&
+        !scope.strict &&
+        (scope.kind === "block" || scope.kind === "switch") &&
+        first.kind === "function" &&
+        second.kind === "function" &&
+        first.functionScope !== null &&
+        second.functionScope !== null &&
+        !nonLegacyScopes.has(first.functionScope) &&
+        !nonLegacyScopes.has(second.functionScope)
+    );
+}
+
+// Preserve the legacy planner's boundary while bounded Script implements Annex B.
+export function unsupportedSloppyDuplicate(
+    scope: DeclarationScope,
+    declarations: readonly Declaration[],
+    nonLegacyScopes: Set<number>,
+): Diagnostic | null {
+    if (scope.strict) {
+        return null;
+    }
+    const nonLegacyNames = new Set<string>();
+    for (const id of scope.lexicalDeclarations) {
+        const declaration = declarations[id];
+        if (declaration.functionScope !== null && nonLegacyScopes.has(declaration.functionScope)) {
+            nonLegacyNames.add(declaration.site.name);
+        }
+    }
+    const functions = new Set<string>();
+    for (const id of scope.lexicalDeclarations) {
+        const declaration = declarations[id];
+        if (declaration.kind !== "function") {
+            continue;
+        }
+        if (functions.has(declaration.site.name) && !nonLegacyNames.has(declaration.site.name)) {
+            return {
+                phase: "parse",
+                name: "SyntaxError",
+                message: "duplicate sloppy block functions are unsupported",
+                loc: declaration.site.loc,
+            };
+        }
+        functions.add(declaration.site.name);
+    }
+    return null;
+}
+
+export function declarationConflictResult(
+    unit: ScriptSourceUnit,
+    conflict: DeclarationConflict,
+): DeclarationPlanResult {
+    const later = conflict.first.start > conflict.second.start ? conflict.first : conflict.second;
+    return {
+        kind: "conflict",
+        goal: "Script",
+        unit,
+        consumedUnits: unit.text.length,
+        conflict,
+        diagnostic: {
+            phase: "parse",
+            name: "SyntaxError",
+            message: conflict.kind + ": " + conflict.second.name,
             loc: { line: later.loc.line, column: later.loc.column },
         },
     };

@@ -1,3 +1,4 @@
+import { createBlockBinding, initializeBlockFunction } from "./script-block-bindings.js";
 import { ScriptGuestCallable } from "./script-guest-callable.js";
 import { BlockActivation, CatchActivation } from "./script-scope-activation.js";
 import {
@@ -1701,13 +1702,7 @@ class ExecutableScript {
             if (tick.type === "throw") {
                 return tick;
             }
-            const created =
-                declaration.kind === "const"
-                    ? environment.createImmutableBinding(
-                          declaration.site.name,
-                          declaration.site.loc,
-                      )
-                    : environment.createMutableBinding(declaration.site.name, declaration.site.loc);
+            const created = createBlockBinding(environment, declaration);
             if (created.type === "throw") {
                 return created;
             }
@@ -1729,11 +1724,12 @@ class ExecutableScript {
                 if (initializeTick.type === "throw") {
                     return initializeTick;
                 }
-                const initialized = environment.initializeBinding(
-                    declaration.site.name,
+                const initialized = initializeBlockFunction(
+                    environment,
+                    declaration,
                     value.value,
                     context,
-                    declaration.site.loc,
+                    created.value,
                 );
                 if (initialized.type === "throw") {
                     return initialized;

@@ -100,12 +100,18 @@ for (const text of [
     "({__proto__:1,__proto__:2});",
     "function f(){'use strict';delete x}",
 ]) {
+    for (const source of [
+        text + "{function g(){}function g(){}}",
+        "{function g(){}function g(){}}" + text,
+    ]) {
+        negative(source);
+    }
     for (const unsupported of [
         "import('x');",
         "import('veto');",
         "import('uncovered-expression');",
         "(".repeat(300) + "0" + ")".repeat(300),
-        "{function g(){}function g(){}}",
+        "{function g(){}function g(){}}import('duplicate-veto');",
     ]) {
         for (const source of [text + unsupported, unsupported + text]) {
             const result = prepareBoundedScript(

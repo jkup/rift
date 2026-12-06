@@ -94,12 +94,18 @@ for (const text of [
     negative("class C{m(){" + text + "}}");
 }
 for (const text of ["a:let x;", "while(false)function f(){}", "if(0)const x=1;"]) {
+    for (const source of [
+        text + "{function g(){}function g(){}}",
+        "{function g(){}function g(){}}" + text,
+    ]) {
+        negative(source);
+    }
     for (const unsupported of [
         "import('x');",
         "import('veto');",
         "import('uncovered-expression');",
         "(".repeat(300) + "0" + ")".repeat(300),
-        "{function g(){} function g(){}}",
+        "{function g(){} function g(){}}import('duplicate-veto');",
     ]) {
         for (const source of [text + unsupported, unsupported + text]) {
             const result = prepareBoundedScript(
