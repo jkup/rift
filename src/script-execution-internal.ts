@@ -1,3 +1,14 @@
+import { freshDeclarationNodes } from "./script-declaration-nodes.js";
+import {
+    parseModulePreparation,
+    type ModuleDeclarationPreparation,
+} from "./parser-module-source.js";
+import { copyModuleSyntax, type ModuleSyntax } from "./module-syntax.js";
+import {
+    inspectNamingSites,
+    inspectScriptNodes,
+    type ScriptNodeInspection,
+} from "./script-node-inspection.js";
 import { validateScriptEnvironment } from "./script-environment-validation.js";
 import { createBlockBinding, initializeBlockFunction } from "./script-block-bindings.js";
 import { ScriptGuestCallable } from "./script-guest-callable.js";
@@ -261,20 +272,13 @@ export type ScriptPreparation =
     | { readonly kind: "ready"; readonly record: ExecutableScript }
     | { readonly kind: "profile-rejected"; readonly reason: "realm" | "strict" }
     | Exclude<DeclarationPlanResult, ScriptDeclarationPlan>;
-export type ScriptNodeInspection = {
-    scopes: {
-        id: number;
-        kind: string;
-        loc: Location | null;
-        bodyLength: number;
-        parameters: string[];
-        start: number | null;
-        end: number | null;
-        text: string | null;
-    }[];
-    declarations: { id: number; kind: string; loc: Location; initializerKind: string | null }[];
-};
+export type { ScriptNodeInspection } from "./script-node-inspection.js";
+export type ModulePreparation =
+    | { readonly kind: "ready"; readonly record: ExecutableScript }
+    | { readonly kind: "profile-rejected"; readonly reason: "realm" }
+    | Extract<ModuleDeclarationPreparation, { kind: "blocked" }>;
 type ScriptState = {
+    module: ModuleSyntax | null;
     realm: Realm;
     plan: ScriptDeclarationPlan;
     nodes: DeclarationNodes;
@@ -302,15 +306,7 @@ class ExecutableScript {
         if (realm.profile !== "script") {
             return { kind: "profile-rejected", reason: "realm" };
         }
-        const nodes: DeclarationNodes = {
-            source: { text: "" },
-            body: [],
-            scopes: new Map(),
-            declarations: new Map(),
-            assignmentNameEligible: new Map(),
-            argumentsScopes: new Set(),
-            freeArguments: [],
-        };
+        const nodes = freshDeclarationNodes();
         const plan = bounded
             ? parseBoundedScriptPreparation(
                   unit,
@@ -329,8 +325,27 @@ class ExecutableScript {
         }
         const record = new ExecutableScript();
         const scopes = validateScriptAssociations(plan, nodes);
-        record.#state = { realm, plan, nodes, scopes };
+        record.#state = { realm, plan, nodes, scopes, module: null };
         return { kind: "ready", record };
+    }
+    static prepareModule(unit: ScriptSourceUnit, realm: Realm): ModulePreparation {
+        if (realm.profile !== "script") {
+            return { kind: "profile-rejected", reason: "realm" };
+        }
+        const nodes = freshDeclarationNodes();
+        const prepared = parseModulePreparation(unit, nodes);
+        if (prepared.kind !== "complete") {
+            return prepared;
+        }
+        const record = new ExecutableScript();
+        const plan = prepared.bodyPlan;
+        const scopes = validateScriptAssociations(plan, nodes);
+        record.#state = { realm, plan, nodes, scopes, module: prepared.syntax };
+        return { kind: "ready", record };
+    }
+    inspectModule(): ModuleSyntax | null {
+        const module = this.#readState().module;
+        return module === null ? null : copyModuleSyntax(module);
     }
     // These seams require the unexported execution key and never return bodies
     // to a host callback, context, facade or inspection result.
@@ -2029,51 +2044,18 @@ class ExecutableScript {
         return { completed: this.#completedMaterializations };
     }
     inspectNamingSites(): { loc: Location; eligible: boolean }[] {
-        const result: { loc: Location; eligible: boolean }[] = [];
-        for (const [expr, eligible] of this.#readState().nodes.assignmentNameEligible) {
-            result.push({ loc: { line: expr.loc.line, column: expr.loc.column }, eligible });
-        }
-        result.sort((a, b) => a.loc.line - b.loc.line || a.loc.column - b.loc.column);
-        return result;
+        return inspectNamingSites(this.#readState().nodes);
     }
     inspect(): ScriptDeclarationPlan {
         return copyDeclarationPlan(this.#readState().plan);
     }
     inspectNodes(): ScriptNodeInspection {
         const state = this.#readState();
-        const result: ScriptNodeInspection = { scopes: [], declarations: [] };
-        for (const scope of state.plan.scopes) {
-            const entry = state.nodes.scopes.get(scope.id);
-            if (entry === undefined) {
-                throw new Error("missing Script scope");
-            }
-            const node = entry.node;
-            const source = node !== null && node.kind === "function" ? node.source : null;
-            result.scopes.push({
-                id: scope.id,
-                kind: node === null ? "script" : node.kind,
-                loc: node === null ? null : { line: node.loc.line, column: node.loc.column },
-                bodyLength: entry.body.length,
-                parameters: node !== null && node.kind === "function" ? node.params.slice() : [],
-                start: source === null ? null : source.start,
-                end: source === null ? null : source.end,
-                text: source === null ? null : source.source.text.slice(source.start, source.end),
-            });
-        }
-        for (const declaration of state.plan.declarations) {
-            const entry = state.nodes.declarations.get(declaration.id);
-            if (entry === undefined) {
-                throw new Error("missing Script declaration");
-            }
-            result.declarations.push({
-                id: declaration.id,
-                kind: entry.node.kind,
-                loc: { line: entry.node.loc.line, column: entry.node.loc.column },
-                initializerKind: entry.initializer === null ? null : entry.initializer.kind,
-            });
-        }
-        return result;
+        return inspectScriptNodes(state.plan, state.nodes);
     }
+}
+export function prepareModule(unit: ScriptSourceUnit, realm: Realm): ModulePreparation {
+    return ExecutableScript.prepareModule(unit, realm);
 }
 export function prepareStrictScript(unit: ScriptSourceUnit, realm: Realm): ScriptPreparation {
     return ExecutableScript.prepare(unit, realm, false);
@@ -4017,6 +3999,9 @@ class ExecutionEngine {
             throw new Error("Script session already active");
         }
         const state = ExecutableScript.state(record, key);
+        if (state.module !== null) {
+            throw new Error("Module record requires module evaluation");
+        }
         const realm = state.realm;
         const savedRealm = this.activeContext.realm;
         const savedFrame = this.#frame,
