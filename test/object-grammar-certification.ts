@@ -99,7 +99,7 @@ for (const object of ["({#x(){}});", "({1});", "({get x:1});"]) {
         "import('x');",
         "import('veto');",
         "import('uncovered-expression');",
-        "let q;let q;",
+        "let q;let q;import('combined-scope-veto');",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [object + other, other + object]) {
@@ -120,7 +120,7 @@ for (const text of [
     "({get [import('x')]:1});",
     "({get x:import('x')});",
     "({[import('x')]});",
-    "({#x(){return this.#missing}});",
+    "({#x(){return this.#missing}});import('private-method-veto');",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "object-nested-veto", text },

@@ -1,3 +1,4 @@
+import { classMethodValue } from "./parser-class-methods.js";
 import { coverCall, coverSequence, type CoverExpression } from "./parser-cover-expressions.js";
 import {
     missingPrimary,
@@ -23,11 +24,15 @@ import {
 } from "./parser-grammar-boundaries.js";
 import { parseSwitchStatement } from "./parser-switch-statement.js";
 import { parseFunctionDeclaration } from "./parser-function-declaration.js";
-import { expectFunctionParameters } from "./parser-function-grammar.js";
+import { expectFunctionParameters, methodAhead } from "./parser-function-grammar.js";
 import { parseResourceDeclarationList, containsResourceDeclaration } from "./parser-resources.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import { optionalChain } from "./parser-optional-chain.js";
-import { objectLiteralName, parseObjectMethod } from "./parser-object-properties.js";
+import {
+    objectLiteralName,
+    parseObjectMethod,
+    objectMethodKind,
+} from "./parser-object-properties.js";
 import {
     parseLetExpressionStatement,
     parseDeclarationList,
@@ -1905,7 +1910,7 @@ export class Parser {
                 literalName = literalPropertyName(token);
                 key = { kind: "literal", loc: token.loc, value: literalName };
             }
-            if (!this.at("(")) {
+            if (!methodAhead(this, first, generator, asynchronous, kind, "class")) {
                 if (generator || asynchronous || kind !== "method") {
                     this.fail(
                         { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
@@ -1934,26 +1939,7 @@ export class Parser {
                 generator,
                 asynchronous,
             );
-            if (
-                (kind === "get" && fn.parameters.length !== 0) ||
-                (kind === "set" && (fn.parameters.length !== 1 || fn.source.rest === true))
-            ) {
-                this.classFailure("invalid class accessor parameters", first.loc);
-            }
-            if (new Set(fn.params).size !== fn.params.length) {
-                this.formalFailure("duplicate class method parameter", first.loc);
-            }
-            const methodSource: FunctionSource = asynchronous
-                ? { ...fn.source, async: true }
-                : fn.source;
-            const value: Extract<Expr, { kind: "function" }> = {
-                kind: "function",
-                loc: first.loc,
-                params: fn.params,
-                parameters: fn.parameters,
-                body: fn.body,
-                source: { ...methodSource, method: true },
-            };
+            const value = classMethodValue(this, first, fn, asynchronous, kind);
             if (!isStatic && literalName === "constructor") {
                 if (generator || asynchronous || kind !== "method" || constructorMethod !== null) {
                     this.classFailure("invalid or duplicate constructor", first.loc);
@@ -1981,7 +1967,7 @@ export class Parser {
             elements,
         };
     }
-    private classFailure(message: string, loc: Location): void {
+    classFailure(message: string, loc: Location): void {
         if (this.purpose === "bounded-class-audit") {
             this.earlyErrorCandidates.push(loc);
             return;
@@ -2100,19 +2086,15 @@ export class Parser {
                 }
                 const generator = this.eat("*");
 
-                let kind: "data" | "get" | "set" | "prototype" = "data";
+                let kind: "data" | "get" | "set" | "prototype" = objectMethodKind(
+                    this,
+                    generator,
+                    asynchronous,
+                );
                 let key: Expr;
                 let name = "";
                 let shorthand = false;
                 let legacyLiteral = false;
-                if (
-                    !generator &&
-                    !asynchronous &&
-                    (this.at("get") || this.at("set")) &&
-                    ![":", "(", "=", ",", "}"].includes(this.token(this.index + 1).text)
-                ) {
-                    kind = this.take().text === "get" ? "get" : "set";
-                }
                 const computed = this.at("[");
                 if (this.eat("[")) {
                     key = this.expression(1);
@@ -2124,7 +2106,7 @@ export class Parser {
                     legacyLiteral = token.legacyNumeric === true || token.legacyEscape === true;
                     shorthand = this.labelIdentifier(token);
                 }
-                if (this.at("(")) {
+                if (methodAhead(this, first, generator, asynchronous, kind, "object")) {
                     const value = parseObjectMethod(this, first, generator, asynchronous, kind);
                     properties.push({ kind, key: computed || legacyLiteral ? key : name, value });
                     cover.entries.push({ kind: "method", key, value });

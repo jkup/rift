@@ -124,11 +124,11 @@ for (const source of [
     "a?.b`x${import('x')}y`;",
     "(x=import('x'))\n=>x;",
     "x\n=>{import('veto');};",
-    "a?.b`x${function(){let x;let x;}}y`;",
+    "a?.b`x${function(){let x;let x;}}y`;import('combined-scope-veto');",
     "(...import('x'));",
     "(import('x'),);",
     "var f=...x=>{import('veto');};",
-    "(...function(){let q;let q;});",
+    "(...function(){let q;let q;});import('combined-scope-veto');",
 ]) {
     const result = prepareBoundedScript(
         { id: "expression-retained-content", text: source },

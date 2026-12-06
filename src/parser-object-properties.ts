@@ -3,6 +3,22 @@ import type { Token } from "./lexer.js";
 import { literalPropertyName } from "./parser-token-values.js";
 import type { Expr, FormalParameter, FunctionSource, Stmt } from "./syntax.js";
 
+export function objectMethodKind(
+    parser: Parser,
+    generator: boolean,
+    asynchronous: boolean,
+): "data" | "get" | "set" {
+    if (
+        !generator &&
+        !asynchronous &&
+        (parser.at("get") || parser.at("set")) &&
+        ![":", "(", "=", ",", "}"].includes(parser.token(parser.index + 1).text)
+    ) {
+        return parser.take().text === "get" ? "get" : "set";
+    }
+    return "data";
+}
+
 export function parseObjectMethod(
     parser: Parser,
     first: Token,

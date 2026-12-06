@@ -76,7 +76,7 @@ for (const invalid of [
         "import('x');",
         "import('veto');",
         "import('uncovered-expression');",
-        "let q;let q;",
+        "let q;let q;import('combined-scope-veto');",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [invalid + other, other + invalid]) {

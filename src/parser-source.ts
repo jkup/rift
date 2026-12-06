@@ -12,7 +12,41 @@ import {
 } from "./parser-structural-types.js";
 import type { DeclarationNodes } from "./script-declarations.js";
 import type { ScriptSourceUnit } from "./script-metadata.js";
-import type { SuperContext, SourceText } from "./syntax.js";
+import type { SuperContext, SourceText, Diagnostic } from "./syntax.js";
+
+function deferredSyntaxRejection(
+    parser: Parser,
+    source: ScriptSourceUnit,
+    audit: StructuralAudit,
+): Extract<StructuralSource, { kind: "blocked" }> | null {
+    let diagnostic: Diagnostic;
+    let ruleCode: "regexp-literal" | "private-name";
+    if (parser.regexpError !== null) {
+        diagnostic = parser.regexpError;
+        ruleCode = "regexp-literal";
+    } else if (parser.privateIssue !== null) {
+        diagnostic = {
+            phase: "parse",
+            name: "SyntaxError",
+            message: parser.privateIssue.message,
+            loc: parser.privateIssue.site.loc,
+        };
+        ruleCode = "private-name";
+    } else {
+        return null;
+    }
+    if (audit === "grammar") {
+        parser.earlyErrorCandidates.push(diagnostic.loc);
+        return null;
+    }
+    return {
+        kind: "blocked",
+        goal: "Script",
+        unit: source,
+        rejection: { kind: "syntax-error", ruleCode },
+        diagnostic,
+    };
+}
 
 // One lexical/parser path for both public plans and non-emitting audit evidence.
 export function parseStructuralSource(
@@ -75,28 +109,9 @@ export function parseStructuralSource(
     if (last.kind !== "eof" || last.start !== end || last.end !== end) {
         throw new Error("declaration plan did not reach EOF");
     }
-    if (parser.regexpError !== null) {
-        return {
-            kind: "blocked",
-            goal: "Script",
-            unit: source,
-            rejection: { kind: "syntax-error", ruleCode: "regexp-literal" },
-            diagnostic: parser.regexpError,
-        };
-    }
-    if (parser.privateIssue !== null) {
-        return {
-            kind: "blocked",
-            goal: "Script",
-            unit: source,
-            rejection: { kind: "syntax-error", ruleCode: "private-name" },
-            diagnostic: {
-                phase: "parse",
-                name: "SyntaxError",
-                message: parser.privateIssue.message,
-                loc: parser.privateIssue.site.loc,
-            },
-        };
+    const deferred = deferredSyntaxRejection(parser, source, audit);
+    if (deferred !== null) {
+        return deferred;
     }
     if (nodes !== null) {
         nodes.assignmentNameEligible = parser.assignmentNameEligible;

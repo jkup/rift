@@ -329,7 +329,7 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 3039
+            "value": 3021
         },
         {
             "filename": "src/parser.ts",
@@ -347,13 +347,13 @@
             "filename": "src/parser.ts",
             "name": "Parser.classDefinition.callback",
             "rule": "functionLines",
-            "value": 173
+            "value": 154
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.objectExpression.callback",
             "rule": "functionLines",
-            "value": 107
+            "value": 103
         },
         {
             "filename": "src/parser.ts",
