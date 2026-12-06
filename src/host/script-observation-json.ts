@@ -171,6 +171,9 @@ function hostJSON(value: ChildV2): string {
                 jsonString(entry.text) +
                 ',"parent":' +
                 siteJSON(entry.parent) +
+                (entry.modulePath === undefined
+                    ? ""
+                    : ',"modulePath":' + jsonString(entry.modulePath)) +
                 "}",
         );
     }

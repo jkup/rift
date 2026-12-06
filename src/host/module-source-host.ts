@@ -99,7 +99,7 @@ export class ModuleSourceHost {
         return { type: "normal", module: this.realm.modules.registerSource(unit.id, record) };
     }
 
-    private load(
+    load(
         referrer: ExecutableScript,
         request: ModuleRequest,
         context: OperationContext,

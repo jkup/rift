@@ -125,7 +125,7 @@ export type ScriptResult =
 export type ChildV2 = {
     host?: {
         realms: { id: string; parent: ScriptSite }[];
-        sources: { id: string; text: string; parent: ScriptSite }[];
+        sources: { id: string; text: string; parent: ScriptSite; modulePath?: string }[];
     };
     driverVersion: 2;
     nonce: string;

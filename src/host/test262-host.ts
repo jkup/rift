@@ -1,4 +1,5 @@
 import { installTest262Print } from "./test262-print.js";
+import { Test262Modules } from "./test262-modules.js";
 import { Realm } from "../realm.js";
 import { GuestArrayBuffer } from "../binary-buffer.js";
 import { prepareBoundedScript, type ExecutableScript } from "../script-record.js";
@@ -23,24 +24,51 @@ import { scriptSourceSite } from "./script-source-site.js";
 import type { ChildV2, ScriptSite } from "./script-observation-types.js";
 
 export type HostRealm = { realm: Realm; id: string; parent: ScriptSourceSnapshot };
-export type HostSource = {
-    record: ExecutableScript;
+type HostSourceRegistration = {
     id: string;
     text: string;
     parent: ScriptSourceSnapshot;
+    modulePath?: string;
 };
+export type HostSource = HostSourceRegistration & { record: ExecutableScript };
 
 // Test262's host contract lives in its pinned INTERPRETING.md. These services
 // execute only Rift records, sharing the caller's session, job queue and limits.
 export class Test262Host {
     readonly realms: HostRealm[] = [];
-    readonly sources: HostSource[] = [];
+    readonly sources: HostSourceRegistration[] = [];
+    private readonly modules: Test262Modules | null;
     constructor(
         private session: ScriptSession,
         private records: Map<ExecutableScript, string>,
         private realmIds: Map<Realm, string>,
         private output: (text: string) => void,
-    ) {}
+        moduleRead: ((path: string) => string | null) | null = null,
+    ) {
+        this.modules =
+            moduleRead === null
+                ? null
+                : new Test262Modules(
+                      moduleRead,
+                      (path: string, text: string, loc: Location): string => {
+                          const id = "module-source" + this.sources.length;
+                          this.sources.push({
+                              id,
+                              text,
+                              parent: this.parent(loc),
+                              modulePath: path,
+                          });
+                          return id;
+                      },
+                      (record: ExecutableScript, id: string): void => {
+                          this.records.set(record, id);
+                      },
+                  );
+    }
+
+    registerScript(record: ExecutableScript, path: string): void {
+        this.modules?.registerScript(record, path);
+    }
 
     registrations(): NonNullable<ChildV2["host"]> {
         return {
@@ -48,17 +76,39 @@ export class Test262Host {
                 id: entry.id,
                 parent: this.site(entry.parent),
             })),
-            sources: this.sources.map((entry, _index, _array) => ({
-                id: entry.id,
-                text: entry.text,
-                parent: this.site(entry.parent),
-            })),
+            sources: this.sources.map((entry, _index, _array) => {
+                const source: {
+                    id: string;
+                    text: string;
+                    parent: ScriptSite;
+                    modulePath?: string;
+                } = {
+                    id: entry.id,
+                    text: entry.text,
+                    parent: this.site(entry.parent),
+                };
+                if (entry.modulePath !== undefined) {
+                    source.modulePath = entry.modulePath;
+                }
+                return source;
+            }),
         };
     }
 
     site(snapshot: ScriptSourceSnapshot): ScriptSite {
         const dynamic = snapshot.record.inspectDynamicSource();
         if (dynamic === null) {
+            const moduleId = this.modules?.sourceId(snapshot.record) ?? null;
+            if (moduleId !== null) {
+                if (snapshot.unitId !== snapshot.record.inspect().unit.id) {
+                    throw new Error("invalid module source snapshot");
+                }
+                return scriptSourceSite(
+                    { ...snapshot, unitId: moduleId },
+                    this.records,
+                    this.realmIds,
+                );
+            }
             return scriptSourceSite(snapshot, this.records, this.realmIds);
         }
         if (dynamic.unitId !== snapshot.unitId) {
@@ -100,16 +150,14 @@ export class Test262Host {
             throw new Error("Test262 service requires an active Script");
         }
         const dynamic = active.record.inspectDynamicSource();
-        const unitId = dynamic === null ? this.records.get(active.record) : dynamic.unitId;
-        if (unitId === undefined) {
-            throw new Error("unregistered Test262 caller");
-        }
+        const unitId = dynamic === null ? active.record.inspect().unit.id : dynamic.unitId;
         const source = { realm: active.realm, record: active.record, unitId, loc };
         this.site(source);
         return source;
     }
 
     install(realm: Realm): GuestObject {
+        this.modules?.install(realm);
         installTest262Print(realm, this.output);
         const host = realm.createObject();
         host.bootstrapDefine("global", {
@@ -217,11 +265,12 @@ export class Test262Host {
                 loc,
             );
         }
+        const parent = this.parent(loc);
+        this.modules?.inheritScript(prepared.record, parent.record);
         this.sources.push({
-            record: prepared.record,
             id,
             text: input.value,
-            parent: this.parent(loc),
+            parent,
         });
         this.records.set(prepared.record, id);
         return evaluateHostScript(this.session, prepared.record, context).completion;
