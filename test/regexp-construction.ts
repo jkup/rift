@@ -171,7 +171,7 @@ for (const source of [
 ]) {
     string("try{" + source + ";'wrong'}catch(e){String(e instanceof TypeError)}", "true");
 }
-for (const source of ["RegExp('a','u')", "RegExp('a','v')"]) {
+for (const source of ["RegExp('a','u')", "RegExp('a','v')", "RegExp('(?=a)+')"]) {
     const realm = fresh(),
         prepared = prepareBoundedScript(
             { id: "regexp-unsupported", text: "try{" + source + "}catch(e){'caught'}" },
@@ -181,7 +181,7 @@ for (const source of ["RegExp('a','u')", "RegExp('a','v')"]) {
         throw new Error("unsupported prepare");
     }
     const result = evaluateScript(createScriptSession(), prepared.record).completion;
-    if (source === "RegExp('a','u')") {
+    if (source !== "RegExp('(?=a)+')") {
         check(
             result.type === "normal" && result.value.kind === "object",
             "retained Unicode constructor executes",

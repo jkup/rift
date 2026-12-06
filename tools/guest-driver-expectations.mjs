@@ -452,6 +452,7 @@ export const guestDriverExpectations = {
     "regexp-duplicate-names": { stdout: "regexp duplicate names passed\n" },
     "regexp-unicode-syntax": { stdout: "regexp unicode syntax passed\n" },
     "regexp-unicode-matcher": { stdout: "regexp unicode matcher passed\n" },
+    "regexp-unicode-sets": { stdout: "regexp unicode sets passed\n" },
     "regexp-unicode-mode": { stdout: "regexp unicode mode passed\n" },
     "regexp-property-escapes": { stdout: "regexp property escapes passed\n" },
     "regexp-modifiers": { stdout: "regexp modifiers passed\n" },

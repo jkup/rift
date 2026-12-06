@@ -19,6 +19,7 @@ export function parseRegExpPattern(
     context: OperationContext,
     loc: Location,
     unicode = false,
+    unicodeSets = false,
 ): RegExpParseResult {
     let stopped: ThrowCompletion | null = null;
     const result = parseRegExpSyntax(
@@ -32,6 +33,7 @@ export function parseRegExpPattern(
             return true;
         },
         unicode,
+        unicodeSets,
     );
     if (result.kind === "stopped") {
         if (stopped === null) {

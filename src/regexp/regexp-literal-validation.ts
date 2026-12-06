@@ -22,11 +22,13 @@ export function validateRegExpLiteral(pattern: string, flags: string): RegExpLit
             offset: 0,
         };
     }
-    if (seen.includes("v")) {
-        return { kind: "unsupported", message: "Unicode sets mode is unsupported", offset: 0 };
-    }
     let steps = 0;
-    const parsed = parseRegExpSyntax(pattern, () => ++steps <= 1000000, seen.includes("u"));
+    const parsed = parseRegExpSyntax(
+        pattern,
+        () => ++steps <= 1000000,
+        seen.includes("u"),
+        seen.includes("v"),
+    );
     if (parsed.kind === "stopped") {
         return {
             kind: "resource-limit",

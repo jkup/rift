@@ -375,33 +375,21 @@
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",
-            "name": "<module>",
-            "rule": "fileLines",
-            "value": 659
-        },
-        {
-            "filename": "src/regexp/regexp-matcher.ts",
-            "name": "PatternCompiler.atom.callback",
-            "rule": "depth",
-            "value": 6
-        },
-        {
-            "filename": "src/regexp/regexp-matcher.ts",
             "name": "PatternMatcher.match.callback",
             "rule": "functionLines",
-            "value": 229
+            "value": 180
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",
             "name": "PatternMatcher.match.callback",
             "rule": "depth",
-            "value": 7
+            "value": 5
         },
         {
             "filename": "src/regexp/regexp-pattern-syntax.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 837
+            "value": 818
         },
         {
             "filename": "src/regexp/regexp-pattern-syntax.ts",

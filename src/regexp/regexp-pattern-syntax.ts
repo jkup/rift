@@ -1,8 +1,9 @@
+import { parseClassSet } from "./regexp-class-set-syntax.js";
+import { parsePropertyEscape } from "./regexp-property-syntax.js";
 import {
     unicodeIdentifierStart,
     unicodeIdentifierContinue,
 } from "../unicode/unicode-identifiers.js";
-import { propertyIndex } from "../unicode/unicode-properties.js";
 
 import type {
     RegExpClassPart,
@@ -44,8 +45,8 @@ function hex(text: string): number {
     return -1;
 }
 
-class PatternParser {
-    private offset = 0;
+export class PatternParser {
+    offset = 0;
     private captures = 0;
     private names: ParsedCapture[] = [];
     private path: AlternativePath[] = [];
@@ -53,12 +54,13 @@ class PatternParser {
     private references: string[] = [];
     private totalCaptures: number | null = null;
     private hasNamedCapture = false;
-    private depth = 0;
-    private failure: RegExpSyntaxFailure | null = null;
+    depth = 0;
+    failure: RegExpSyntaxFailure | null = null;
     constructor(
-        private readonly source: string,
+        readonly source: string,
         private readonly tick: () => boolean,
         private readonly unicode: boolean,
+        readonly unicodeSets: boolean,
     ) {}
 
     parse(): RegExpSyntaxResult {
@@ -109,10 +111,10 @@ class PatternParser {
             pattern: { source: this.source, body, captures: this.captures, names },
         };
     }
-    private current(): string {
+    current(): string {
         return this.source.charAt(this.offset);
     }
-    private take(): string {
+    take(): string {
         if (this.failure !== null) {
             return "";
         }
@@ -122,7 +124,7 @@ class PatternParser {
         }
         return this.source.charAt(this.offset++);
     }
-    private reject(kind: "syntax-error" | "unsupported", message: string): null {
+    reject(kind: "syntax-error" | "unsupported", message: string): null {
         if (this.failure === null) {
             this.failure = { kind, message, offset: this.offset };
         }
@@ -134,7 +136,7 @@ class PatternParser {
         }
         let count = 0,
             escaped = false,
-            inClass = false;
+            classDepth = 0;
         for (let i = 0; i < this.source.length; i++) {
             if (!this.tick()) {
                 this.failure = { kind: "stopped" };
@@ -149,14 +151,16 @@ class PatternParser {
                 escaped = true;
                 continue;
             }
-            if (inClass) {
-                if (char === "]") {
-                    inClass = false;
+            if (classDepth > 0) {
+                if (char === "[" && this.unicodeSets) {
+                    classDepth++;
+                } else if (char === "]") {
+                    classDepth--;
                 }
                 continue;
             }
             if (char === "[") {
-                inClass = true;
+                classDepth = 1;
             } else if (char === "(") {
                 const named =
                     this.source.charAt(i + 1) === "?" &&
@@ -254,7 +258,7 @@ class PatternParser {
         }
         return this.failure === null ? point : null;
     }
-    private rawCodePoint(point: number): number {
+    rawCodePoint(point: number): number {
         if (point >= 0xd800 && point <= 0xdbff) {
             const trail = this.current().charCodeAt(0);
             if (trail >= 0xdc00 && trail <= 0xdfff) {
@@ -388,10 +392,10 @@ class PatternParser {
             return { kind: "assertion", name: char === "^" ? "start" : "end" };
         }
         if (char === "\\") {
-            return this.escape(false);
+            return this.atomEscape();
         }
         if (char === "[") {
-            return this.characterClass();
+            return this.unicodeSets ? parseClassSet(this) : this.characterClass();
         }
         if (char === "(") {
             if (++this.depth > 128) {
@@ -499,6 +503,12 @@ class PatternParser {
         const value = this.unicode ? this.rawCodePoint(char.charCodeAt(0)) : char.charCodeAt(0);
         return this.failure === null ? { kind: "character", value } : null;
     }
+    private atomEscape(): RegExpAtom | null {
+        const escaped = this.escape(false);
+        return this.unicodeSets && escaped !== null && escaped.kind === "class"
+            ? { kind: "class-set", set: escaped, mayContainStrings: false }
+            : escaped;
+    }
     private modifiers(): { add: string; remove: string } | null {
         let add = "",
             remove = "";
@@ -592,7 +602,7 @@ class PatternParser {
         }
         return { min, max, lazy };
     }
-    private escape(inClass: boolean): RegExpAtom | null {
+    escape(inClass: boolean): RegExpAtom | null {
         if (this.offset === this.source.length) {
             return this.reject("syntax-error", "trailing backslash");
         }
@@ -714,7 +724,7 @@ class PatternParser {
             return { kind: "character", value };
         }
         if (this.unicode && (char === "p" || char === "P")) {
-            return this.propertyEscape(char === "P");
+            return parsePropertyEscape(this, char === "P");
         }
         if (this.unicode && !"^$\\.*+?()[]{}|/".includes(char) && !(inClass && char === "-")) {
             return this.reject("syntax-error", "invalid identity escape");
@@ -738,36 +748,6 @@ class PatternParser {
             }
         }
         return { kind: "character", value };
-    }
-    private propertyEscape(inverted: boolean): RegExpAtom | null {
-        if (this.current() !== "{") {
-            return this.reject("syntax-error", "invalid Unicode property escape");
-        }
-        this.take();
-        const start = this.offset;
-        while (
-            this.failure === null &&
-            this.offset < this.source.length &&
-            this.current() !== "}"
-        ) {
-            this.take();
-        }
-        if (this.failure !== null) {
-            return null;
-        }
-        if (this.current() !== "}") {
-            return this.reject("syntax-error", "unterminated Unicode property escape");
-        }
-        const name = this.source.slice(start, this.offset);
-        this.take();
-        if (this.failure !== null) {
-            return null;
-        }
-        const index = propertyIndex(name);
-        if (index < 0) {
-            return this.reject("syntax-error", "invalid Unicode property name or value");
-        }
-        return { kind: "class", inverted: false, parts: [{ kind: "property", index, inverted }] };
     }
     private classAtom(): RegExpAtom | null {
         if (this.current() === "\\") {
@@ -840,6 +820,7 @@ export function parseRegExpSyntax(
     source: string,
     tick: () => boolean,
     unicode = false,
+    unicodeSets = false,
 ): RegExpSyntaxResult {
-    return new PatternParser(source, tick, unicode).parse();
+    return new PatternParser(source, tick, unicode || unicodeSets, unicodeSets).parse();
 }

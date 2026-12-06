@@ -140,16 +140,8 @@ function initializeRegExp(
             loc,
         );
     }
-    if (seen.includes("v")) {
-        return unsupportedFailure(
-            "runtime.regexp-pattern",
-            "SyntaxError",
-            "Unicode sets mode is unsupported",
-            loc,
-        );
-    }
-    const unicode = seen.includes("u");
-    const parsed = parseRegExpPattern(text.value, context, loc, unicode);
+    const unicode = seen.includes("u") || seen.includes("v");
+    const parsed = parseRegExpPattern(text.value, context, loc, unicode, seen.includes("v"));
     if (parsed.kind === "abrupt") {
         return parsed.completion;
     }

@@ -121,9 +121,9 @@ for (const text of [
         "certified literal early error: " + text,
     );
 }
-for (const text of ["/a/u;", "/a/v;", "/(?<x>a)/;"]) {
+for (const text of ["/a/u;", "/a/v;", "/(?<x>a)/;", "/(?=a)+/;"]) {
     const plan = parseBoundedScriptDeclarationPlan({ id: "literal-unsupported", text });
-    if (text !== "/a/v;") {
+    if (text !== "/(?=a)+/;") {
         check(run(text).type === "normal", "retained literal executes");
     } else {
         check(
