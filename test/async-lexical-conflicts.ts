@@ -139,7 +139,7 @@ for (const text of [
     const p = prepareBoundedScript(
         {
             id: "unsupported-tail",
-            text: '{async function f(){}async function f(){}}import x from "x";',
+            text: '{async function f(){}async function f(){}}import source x from "x";',
         },
         realm,
     );
