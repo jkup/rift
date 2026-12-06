@@ -31,8 +31,11 @@ unavailable manifest-selected Zig is an error; repair the installation before re
 
 The command builds one execution driver, checks static-only compilation and zero
 dynamic coverage, checks the assertion harness, then runs each variant in a fresh
-process and Realm. Workers default to available CPUs capped at eight. Includes
-are snapshotted once by content hash.
+process and Realm. Workers default to available CPUs capped at eight. The complete
+`test/` and `harness/` trees are snapshotted with exact bytes before execution,
+including module fixtures and data files. A manifest digest binds the module
+inputs to every request and report; transformed root sources and includes are
+also stored by content hash.
 
 Ordinary tests run in strict and sloppy modes; flags select other combinations.
 Harness includes execute before the test. Parse negatives never execute the body.
@@ -50,11 +53,20 @@ immediately: Rift has no external timer or I/O source that could settle it later
 Parse-negative bodies remain unevaluated and do not require async completion.
 Async harness controls run before any selected async variants.
 
+Module variants use the Module parse goal, resolve relative specifiers inside the
+frozen corpus, and link before evaluation. Resolution negatives must fail during
+instantiation; runtime negatives must fail during evaluation. Static and dynamic
+imports share the owning Realm's module cache, including JSON and text imports.
+The driver drains jobs for module-enabled Script and Module tests. Top-level
+await must settle even when the test has no `async` flag; an unresolved graph
+with an empty queue fails as `pending-module`. Module controls check successful
+linking/top-level await and parse, resolution and runtime failures before tests run.
+
 `print`, `$262.createRealm`, `global`, `evalScript` and `detachArrayBuffer` are supported.
 Synchronous print output is captured under the runner's output-byte limit; async
 attempts retain the completion protocol described above.
 Nested scripts share the execution session and budgets; source/realm registrations
-retain error provenance. Modules, agents, Intl, collection services and unsupported
+retain error provenance, including sources loaded by imports. Agents, Intl, collection services and unsupported
 host features remain explicit skips. The host-service scan inspects references and
 literal dynamic source, ignoring comments and ordinary strings. Parse-negative test
 bodies never execute and do not require host services. `runner-policy.json` lists

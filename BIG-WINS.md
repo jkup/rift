@@ -12,12 +12,6 @@ All 6,788 `intl402` variants were skipped. Of those, 4,080 live under `intl402/T
 
 Trace ISO assumptions in `src/temporal/temporal-calendar.ts` and `src/temporal/temporal-calendar-parse.ts`. Choose a source of locale and calendar data usable in both execution lanes. A first slice is calendar identifier handling and `Temporal.PlainDate` field conversion for one non-ISO calendar. For Intl builtins, start with locale canonicalization and negotiation shared by constructors. Enable the slice in the runner and compare `intl402/Temporal/PlainDate` and `intl402/Locale` separately.
 
-## ES modules and dynamic import · difficulty 5/5
-
-The current run has 843 module-profile skips. Of 1,900 dynamic-import variants, 1,862 are unsupported and 38 are skipped; 0 pass. Some dynamic imports occur in ordinary scripts. The runner's async completion support can now measure their promise settlement.
-
-Start alongside the script records in `src/script-record.ts` with a distinct Module parse goal. Use a two-file fixture to drive host resolution, linking, and evaluation. Import a mutable binding and verify that the importer sees updates. Extend to cycles, namespaces, resolution errors, `import()` promise settlement, and top-level await. Keep fixture loading in the host. Compare `language/module-code` and `language/expressions/dynamic-import`, preserving the expected error phase.
-
 ## SharedArrayBuffer, Atomics, and agents · difficulty 5/5
 
 The feature policy skipped 1,198 variants for shared memory or Atomics (606 and 592 respectively); agent-profile skips are counted separately. Build on the guest binary backing store. Start with shared storage and single-agent `Atomics.load`, `store`, and `add` on integer typed arrays. Check alignment, bounds, coercion order, and results for both Number and BigInt views.

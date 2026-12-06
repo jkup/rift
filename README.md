@@ -11,9 +11,10 @@ Rift parses JavaScript into a syntax tree and walks that tree to execute it. It
 implements its own values, objects, scopes and control flow. The same TypeScript
 source runs under Node.js or compiles to a native executable with ScriptC.
 
-Rift is a work in progress. It runs JavaScript scripts, but does not support
-modules (`import`/`export`) or provide Node.js or browser APIs such as filesystem
-access, networking or the DOM. See [supported features and limits](docs/architecture.md#supported-features-and-limits)
+Rift is a work in progress. It runs JavaScript scripts and supports ES modules
+through its embedding and Test262 hosts. The CLI currently selects the Script
+parse goal. Guests have no Node.js or browser APIs such as filesystem access,
+networking or the DOM. See [supported features and limits](docs/architecture.md#supported-features-and-limits)
 for supported JavaScript features and other known gaps.
 The current source includes ArrayBuffer, DataView and all twelve typed-array
 constructors, with resizable buffers, transfer/detachment and Uint8Array base64/hex

@@ -14,6 +14,8 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/lexer.ts`, `src/parser.ts`, `src/syntax.ts` | Tokens, grammar and syntax trees. |
 | `src/script-record.ts` | Parse and check a script before execution. |
 | `src/script-execution.ts` | Create a session and evaluate a prepared script. |
+| `src/module-record.ts`, `src/module-linker.ts`, `src/module-evaluation.ts` | Prepare Module code, resolve live bindings, link cycles and evaluate graphs with top-level await. |
+| `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON and text modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |
 | `src/script-associations.ts` | Validate parser/declaration identities before retaining executable state. |
 | `src/script-continuation.ts` | Suspended generator and async execution frame types. |
@@ -77,7 +79,8 @@ measurement is **83,484 / 103,352 (80.78%, 2026-12-04)**, including skips.
 | RegExp | Implemented within scope | Unicode and Unicode-set modes, character and string properties, set operations, backreferences, lookaround, scoped modifiers, RegExp.escape and legacy compile/static accessors. Large quantifiers use counted loops; parsing and backtracking remain budgeted. |
 | WeakMap and WeakSet | Partial | Patched native compiler typed weak storage; no weak symbol keys. |
 | Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed and resizable buffers, transfer/detachment, views over the same buffer, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. SharedArrayBuffer, Atomics and immutable buffers remain unavailable. |
-| Modules and Intl | Unsupported | Explicitly skipped by the corpus runner. |
+| Modules | Implemented within scope | Static imports/exports, live bindings, cycles, namespaces, import.meta, dynamic import and top-level await. Hosts supply resolution and source reads; JSON and text imports use separate format caches. Deferred/source-phase imports, byte imports and ShadowRealm remain unavailable. The CLI selects Script code; the embedding API and Test262 host support Module code. |
+| Intl | Unsupported | Explicitly skipped by the corpus runner. |
 | WeakRef and FinalizationRegistry | Unsupported | Explicit feature skips in the corpus runner. |
 | Shared memory and Atomics | Unsupported | Explicit feature skips; no agent/shared-memory services. |
 | Browser and Node host APIs | Unavailable to guests | No DOM, browser event loop, filesystem, network or Node API. |
