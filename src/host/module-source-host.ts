@@ -1,3 +1,6 @@
+import { JSONParser } from "../json-parser.js";
+import { SyntheticModuleRecord } from "../synthetic-module.js";
+import { moduleSourceType } from "./module-source-type.js";
 import { prepareModule } from "../module-record.js";
 import type { ExecutableScript } from "../script-record.js";
 import type { ModuleRequest } from "../module-syntax.js";
@@ -23,6 +26,7 @@ export class ModuleSourceHost {
     ) {}
 
     install(): void {
+        this.realm.modules.supportedAttributes.add("type");
         this.realm.modules.loader = (
             referrer: ExecutableScript,
             request: ModuleRequest,
@@ -78,6 +82,23 @@ export class ModuleSourceHost {
         );
     }
 
+    private prepareJSON(
+        unit: ScriptSourceUnit,
+        context: OperationContext,
+        loc: Location,
+    ): ModuleLoadCompletion {
+        const charged = chargeScriptSource(unit.text, context, loc);
+        if (charged.type === "throw") {
+            return charged;
+        }
+        const parsed = new JSONParser(unit.text, context, loc).parse();
+        if (parsed.type === "throw") {
+            return parsed;
+        }
+        const record = new SyntheticModuleRecord(this.realm, parsed.value);
+        return { type: "normal", module: this.realm.modules.registerSource(unit.id, record) };
+    }
+
     private load(
         referrer: ExecutableScript,
         request: ModuleRequest,
@@ -96,6 +117,10 @@ export class ModuleSourceHost {
                 loc,
             );
         }
+        const type = moduleSourceType(id, request, context, loc);
+        if (type.type === "throw") {
+            return type;
+        }
         const cached = this.realm.modules.source(id);
         if (cached !== null) {
             return { type: "normal", module: cached };
@@ -109,6 +134,8 @@ export class ModuleSourceHost {
                 loc,
             );
         }
-        return this.prepare({ id, text }, context, loc);
+        return type.format === "json"
+            ? this.prepareJSON({ id, text }, context, loc)
+            : this.prepare({ id, text }, context, loc);
     }
 }

@@ -1,3 +1,4 @@
+import { SyntheticModuleRecord } from "./synthetic-module.js";
 import type { ExecutableScript } from "./script-record.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import type { ModuleRequest } from "./module-syntax.js";
@@ -38,11 +39,15 @@ function loadDependency(
     if (existing !== null) {
         return { type: "normal", module: existing };
     }
-    const loader = module.record.realm.modules.loader;
+    const record = module.record;
+    if (record instanceof SyntheticModuleRecord) {
+        throw new Error("synthetic module cannot have dependencies");
+    }
+    const loader = record.realm.modules.loader;
     if (loader === null) {
         return languageFailure(context.realm, "TypeError", "module loading is unavailable", loc);
     }
-    const loaded = loader(module.record, module.syntax.requests[request], context, loc);
+    const loaded = loader(record, module.syntax.requests[request], context, loc);
     if (loaded.type === "throw") {
         return loaded;
     }

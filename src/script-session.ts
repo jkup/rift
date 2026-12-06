@@ -1,3 +1,4 @@
+import { SyntheticModuleRecord } from "./synthetic-module.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import {
     isExecutionKey,
@@ -51,8 +52,12 @@ export class ScriptSession {
         return engine.runScript(record, session.#key, false, false, module).evaluation;
     }
     static evaluateModuleGraph(session: ScriptSession, module: ModuleLinkRecord): ScriptEvaluation {
-        const engine = ScriptSession.#engineFor(session, module.record);
-        return engine.runScript(module.record, session.#key, false, false, true, module).evaluation;
+        const record = module.record;
+        if (record instanceof SyntheticModuleRecord) {
+            throw new Error("session entry requires a source module");
+        }
+        const engine = ScriptSession.#engineFor(session, record);
+        return engine.runScript(record, session.#key, false, false, true, module).evaluation;
     }
     static evaluateObserved(
         session: ScriptSession,

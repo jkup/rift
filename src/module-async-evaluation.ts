@@ -1,3 +1,4 @@
+import { SyntheticModuleRecord } from "./synthetic-module.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import { GuestPromise, fatalPromiseCompletion } from "./promise.js";
 import { guestThrow } from "./script-completion.js";
@@ -18,7 +19,10 @@ export function executeLinkedBody(
     if (!module.linked || context.executeModule === undefined) {
         throw new Error("linked module execution unavailable");
     }
-    return context.executeModule(module.record);
+    const record = module.record;
+    return record instanceof SyntheticModuleRecord
+        ? record.evaluate(context)
+        : context.executeModule(record);
 }
 
 function completeModule(

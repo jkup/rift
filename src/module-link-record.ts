@@ -1,3 +1,4 @@
+import type { SyntheticModuleRecord } from "./synthetic-module.js";
 import type { ExecutableScript } from "./script-record.js";
 import type { ModuleSyntax, ExportEntry } from "./module-syntax.js";
 import type { ModuleNamespace } from "./module-namespace.js";
@@ -19,7 +20,7 @@ export class ModuleLinkRecord {
     loaded = false;
     linkFailure: ThrowCompletion | null = null;
 
-    constructor(readonly record: ExecutableScript) {
+    constructor(readonly record: ExecutableScript | SyntheticModuleRecord) {
         const syntax = record.inspectModule();
         if (syntax === null) {
             throw new Error("Module record required");

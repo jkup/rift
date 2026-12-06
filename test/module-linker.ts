@@ -1,3 +1,4 @@
+import { SyntheticModuleRecord } from "../src/synthetic-module.js";
 import { prepareModule, evaluateModuleBody } from "../src/module-record.js";
 import { ModuleLinkRecord } from "../src/module-link-record.js";
 import { linkModuleGraph } from "../src/module-linker.js";
@@ -56,7 +57,11 @@ function link(module: ModuleLinkRecord): void {
     check(linkModuleGraph(module, context, loc).type === "normal", "link");
 }
 function evaluate(module: ModuleLinkRecord): void {
-    check(evaluateModuleBody(session, module.record).completion.type === "normal", "body");
+    const record = module.record;
+    if (record instanceof SyntheticModuleRecord) {
+        throw new Error("source body required");
+    }
+    check(evaluateModuleBody(session, record).completion.type === "normal", "body");
 }
 function expose(name: string, module: ModuleLinkRecord): void {
     if (module.namespace === null) {
