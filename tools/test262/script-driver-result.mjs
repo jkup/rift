@@ -407,15 +407,7 @@ function checkOperation(v, b, s) {
     }
     if (o.kind === "resource-limit") {
         need(o.limit === b.limits[guards[o.guardCode]]);
-        const moduleLoading =
-            b.moduleInputsSha256 !== undefined &&
-            b.variant === "module" &&
-            op.stage === "test" &&
-            op.phase === "instantiation";
-        need(
-            guardPhaseAllowed(o.guardCode, op.phase) ||
-                (moduleLoading && ["source-units", "parse-depth"].includes(o.guardCode)),
-        );
+        need(guardPhaseAllowed(o.guardCode, op.phase) || moduleParsingLimit(b, op, o.guardCode));
     }
     if (v.inspection !== null) {
         need(
@@ -524,4 +516,14 @@ function registerHost(host, state, binding, operation, moduleInputs) {
         );
     }
     return true;
+}
+
+function moduleParsingLimit(binding, operation, guardCode) {
+    return (
+        binding.moduleInputsSha256 !== undefined &&
+        binding.variant === "module" &&
+        operation.stage === "test" &&
+        operation.phase === "instantiation" &&
+        ["source-units", "parse-depth"].includes(guardCode)
+    );
 }
