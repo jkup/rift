@@ -1,3 +1,5 @@
+import { registerErrorStack } from "./error-stack.js";
+import { errorCreationTrace } from "../error-trace.js";
 import { getPrototypeFromConstructor } from "../constructor-prototype.js";
 import { errorNames } from "../error-names.js";
 import { createSuppressedErrorConstructor } from "./suppressed-error.js";
@@ -43,7 +45,7 @@ function createPublicError(
     if (allocation.type === "throw") {
         return allocation;
     }
-    const error = new GuestError(proto);
+    const error = new GuestError(proto, errorCreationTrace(name, loc));
     const messageIndex = name === "AggregateError" ? 1 : 0;
     const message = args.length <= messageIndex ? UNDEFINED : args[messageIndex];
     if (message.kind !== "undefined") {
@@ -131,6 +133,7 @@ export function createErrorConstructor(realm: Realm, name: ErrorName): GuestObje
 }
 
 export function registerErrors(realm: Realm): void {
+    registerErrorStack(realm);
     let errorConstructor: GuestObject | null = null;
     for (const name of errorNames) {
         const constructor = realm.getErrorConstructor(name);

@@ -1,3 +1,4 @@
+export { display } from "./value-display.js";
 import type { OperationContext } from "./operation-context.js";
 export type { OperationContext, ScriptJob } from "./operation-context.js";
 import type { ProxyCallable } from "./proxy-state.js";
@@ -13,7 +14,7 @@ export {
 import type { Guard, RuntimeCapability, ThrowOrigin } from "./outcomes.js";
 import type { ErrorName } from "./error-names.js";
 export type { ErrorName } from "./error-names.js";
-import { GuestSymbol, formatPropertyKey, symbolDescriptiveString } from "./symbols.js";
+import { GuestSymbol, formatPropertyKey } from "./symbols.js";
 import { toObject } from "./object-conversion.js";
 import { toPropertyKey } from "./conversion.js";
 import type { Diagnostic, Location, Stmt, FunctionSource } from "./syntax.js";
@@ -115,7 +116,7 @@ export function languageFailure(
         type: "throw",
         origin: result.origin,
         diagnostic: result.diagnostic,
-        value: { kind: "object", object: realm.createError(name, message) },
+        value: { kind: "object", object: realm.createError(name, message, loc) },
     };
 }
 export function resourceFailure(
@@ -528,8 +529,10 @@ export class GuestObject {
 }
 // ErrorData is an internal brand, independent of guest properties and [[Prototype]].
 export class GuestError extends GuestObject {
-    private readonly errorData: boolean = true;
-    constructor(proto: GuestObject) {
+    constructor(
+        proto: GuestObject,
+        readonly stackTrace = "Error",
+    ) {
         super(proto);
     }
 }
@@ -668,26 +671,6 @@ export function truthy(value: Value): boolean {
         case "symbol":
         case "object":
             return true;
-    }
-}
-// Diagnostic/console rendering, not the guest ToString abstract operation.
-export function display(value: Value): string {
-    switch (value.kind) {
-        case "undefined":
-            return "undefined";
-        case "null":
-            return "null";
-        case "boolean":
-        case "number":
-            return String(value.value);
-        case "bigint":
-            return value.value.toString() + "n";
-        case "string":
-            return value.value;
-        case "symbol":
-            return symbolDescriptiveString(value.value);
-        case "object":
-            return value.object.callable === null ? "[object Object]" : "[function]";
     }
 }
 export function equal(left: Value, right: Value): boolean {

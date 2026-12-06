@@ -8,10 +8,6 @@ Counts below come from that full run and identify observed blockers, not guarant
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [compiler contract](docs/compiler-contract.md) before implementation. For each item, capture a focused before-and-after run with `npm run test262 -- --filter <path-fragment>`, using the same corpus and execution limits. The [runner guide](tools/test262/README.md) explains setup, skip policy, and result categories. Report newly passing variants and remaining blockers in the PR.
 
-## Error.prototype.stack · difficulty 3/5
-
-There are 68 failing variants. Implement the pinned proposal's accessor, branding, property and cross-realm behavior. Preserve guest error provenance and keep host implementation stacks outside guest state.
-
 ## Math.sumPrecise · difficulty 3/5
 
 There are 20 failing variants. Implement accurate summation, special values, negative zero, input validation and iterator closing; ordinary floating-point accumulation is insufficient.

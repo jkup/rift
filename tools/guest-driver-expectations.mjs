@@ -8,6 +8,7 @@ export const guestDriverExpectations = {
     "array-from-async": { stdout: "Array.fromAsync passed\n" },
     "iterator-joint": { stdout: "Joint iteration passed\n" },
     "promise-keyed": { stdout: "Keyed promises passed\n" },
+    "error-stack": { stdout: "Error stack passed\n" },
     "resource-declarations": { stdout: "Resource declarations passed\n" },
     "with-environment": { stdout: "With environment passed\n" },
     "with-statements": { stdout: "With statements passed\n" },

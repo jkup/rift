@@ -1,3 +1,4 @@
+import { errorCreationTrace } from "./error-trace.js";
 import { errorNames } from "./error-names.js";
 import { bootstrapErrorPrototypes } from "./builtins/error-prototypes.js";
 import { IntlIntrinsics } from "./intl/intl-intrinsics.js";
@@ -449,8 +450,8 @@ export class Realm {
         return proto;
     }
     // Trusted allocation does not call guest code or consume execution budget.
-    createError(name: ErrorName, message: string): GuestError {
-        const error = new GuestError(this.getErrorPrototype(name));
+    createError(name: ErrorName, message: string, loc: Location | null = null): GuestError {
+        const error = new GuestError(this.getErrorPrototype(name), errorCreationTrace(name, loc));
         error.bootstrapDefine("message", {
             value: { kind: "string", value: message },
             writable: true,

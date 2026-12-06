@@ -413,7 +413,7 @@
             "filename": "src/runtime.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 708
+            "value": 692
         },
         {
             "filename": "src/script-declarations.ts",

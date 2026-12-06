@@ -166,6 +166,7 @@ const entries = [
     ["test/array-from-async.ts", "array-from-async"],
     ["test/iterator-joint.ts", "iterator-joint"],
     ["test/promise-keyed.ts", "promise-keyed"],
+    ["test/error-stack.ts", "error-stack"],
     ["test/resource-declarations.ts", "resource-declarations"],
     ["test/array-buffer.ts", "array-buffer"],
     ["test/data-view.ts", "data-view"],

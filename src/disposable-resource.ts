@@ -1,3 +1,4 @@
+import { errorCreationTrace } from "./error-trace.js";
 import {
     GuestError,
     UNDEFINED,
@@ -107,7 +108,10 @@ function suppressDisposalError(
 ): ThrowCompletion {
     // DisposeResources allocates the intrinsic directly, without calling the
     // global constructor or inherited setters.
-    const object = new GuestError(context.realm.getErrorPrototype("SuppressedError"));
+    const object = new GuestError(
+        context.realm.getErrorPrototype("SuppressedError"),
+        errorCreationTrace("SuppressedError", loc),
+    );
     object.bootstrapDefine("error", {
         value: error.value,
         writable: true,
