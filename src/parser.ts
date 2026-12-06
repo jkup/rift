@@ -23,9 +23,10 @@ import {
     canInsertSemicolon,
     expectGrammarToken,
     expectGrammarWord,
-    groupSeparator,
+    expressionListSeparator,
     skipInvalidBindingPrefix,
     rejectedAwaitOperand,
+    recoverableBindingToken,
     parseRequiredOperand,
     parseStatementCondition,
 } from "./parser-grammar-boundaries.js";
@@ -65,7 +66,7 @@ import {
 } from "./parser-structural-types.js";
 import { recordNumericAssignment } from "./parser-assignment-audit.js";
 import type { DeclarationStmt, ForStmt } from "./syntax.js";
-import { isStrictReservedIdentifier } from "./identifier-names.js";
+import { isParserReserved, isContextualIdentifier } from "./identifier-names.js";
 import { PrivateSyntaxScope, type PrivateSyntaxIssue } from "./private-syntax.js";
 import type { PrivateNameSyntax } from "./syntax.js";
 import type { TemplateObjectExpr } from "./syntax.js";
@@ -123,8 +124,6 @@ import type {
     ForEachStmt,
 } from "./syntax.js";
 
-const RESERVED =
-    " let function if else while return throw break continue this true false null const var for do new class extends super async await yield import export switch case default try catch finally delete typeof void in instanceof with debugger enum implements interface package private protected public static null eval arguments ";
 export type ParseResult = { body: Stmt[]; error: Diagnostic | null; rejection: Rejection | null };
 export { parse, auditScriptReturns } from "./parser-source.js";
 export type { ReturnCandidate, ReturnCoverage } from "./parser-structural-types.js";
@@ -286,12 +285,13 @@ export class Parser {
         if (
             this.structuralPlan()
                 ? !this.labelIdentifier(t)
-                : t.kind !== "word" || RESERVED.includes(" " + t.text + " ")
+                : t.kind !== "word" || isParserReserved(t.text)
         ) {
-            this.bindingFailure("expected binding identifier", t.loc, t.kind === "word");
+            this.bindingFailure("expected binding identifier", t.loc, recoverableBindingToken(t));
         }
-        this.recordAwaitIdentifier(t.text, t.loc);
-        return t.text;
+        const name = t.kind === "word" ? t.text : "\0" + t.start;
+        this.recordAwaitIdentifier(name, t.loc);
+        return name;
     }
     private letDeclarationAhead(): boolean {
         if (!this.at("let")) {
@@ -314,12 +314,6 @@ export class Parser {
         if (this.boundedPlan() && site.name === "let") {
             this.bindingFailure("lexical declarations cannot bind let", site.loc);
         }
-    }
-    private yieldIdentifierAllowed(name: string): boolean {
-        return this.boundedPlan() && name === "yield" && !this.yieldIdentifierReserved;
-    }
-    private awaitIdentifierAllowed(name: string): boolean {
-        return this.boundedPlan() && name === "await" && !this.awaitIdentifierReserved;
     }
     private recordAwaitIdentifier(name: string, loc: Location): void {
         if (name === "await" && this.awaitCoverIdentifiers !== null) {
@@ -855,14 +849,12 @@ export class Parser {
     private labelIdentifier(token: Token): boolean {
         return (
             token.kind === "word" &&
-            (!RESERVED.includes(" " + token.text + " ") ||
-                token.text === "arguments" ||
-                token.text === "eval" ||
-                token.text === "async" ||
-                this.awaitIdentifierAllowed(token.text) ||
-                this.yieldIdentifierAllowed(token.text) ||
-                (this.boundedPlan() &&
-                    (token.text === "let" || isStrictReservedIdentifier(token.text))))
+            isContextualIdentifier(
+                token.text,
+                this.boundedPlan(),
+                this.yieldIdentifierReserved,
+                this.awaitIdentifierReserved,
+            )
         );
     }
     private labelAhead(index: number): boolean {
@@ -1184,7 +1176,7 @@ export class Parser {
                 }
             } while (
                 this.error === null &&
-                this.eat(",") &&
+                expressionListSeparator(this, ")") &&
                 !((arrow || this.boundedPlan()) && this.at(")"))
             );
         }
@@ -2471,7 +2463,10 @@ export class Parser {
             rest = this.eat("...");
             const token = this.current();
             values.push({ value: this.expression(1), token, spread: rest });
-            if ((rest && asyncPrefix === null && !this.auditRestTail()) || !groupSeparator(this)) {
+            if (
+                (rest && asyncPrefix === null && !this.auditRestTail()) ||
+                !expressionListSeparator(this)
+            ) {
                 break;
             }
             trailingComma = this.at(")");
@@ -2955,7 +2950,7 @@ export class Parser {
                 } else {
                     elements.push(this.expression(1));
                 }
-                if (!this.eat(",")) {
+                if (!expressionListSeparator(this, "]")) {
                     break;
                 }
                 trailingComma = this.at("]");
@@ -3009,7 +3004,7 @@ export class Parser {
         if (
             this.structuralPlan()
                 ? this.labelIdentifier(t)
-                : t.kind === "word" && !RESERVED.includes(" " + t.text + " ")
+                : t.kind === "word" && !isParserReserved(t.text)
         ) {
             this.recordAwaitIdentifier(t.text, loc);
             return { kind: "identifier", loc, name: t.text };

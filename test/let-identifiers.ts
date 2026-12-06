@@ -94,12 +94,15 @@ for (const [text, certified] of [
     ["let [let]=[];", "syntax-error"],
     ["for(let let in {}){}", "syntax-error"],
     ["for(const let of []){}", "syntax-error"],
-    ["let[0];", "unsupported-syntax"],
-    ["let\n[0];", "unsupported-syntax"],
+    ["let[0];", "syntax-error"],
+    ["let[0];import('binding-veto');", "unsupported-syntax"],
+    ["let\n[0];", "syntax-error"],
+    ["let\n[0];import('binding-veto');", "unsupported-syntax"],
     ["if(true)let[0];", "unsupported-syntax"],
     ["for(let of []){}", "syntax-error"],
     ["for(let.x of []){}", "syntax-error"],
-    ["for(let[0] in {}){}", "unsupported-syntax"],
+    ["for(let[0] in {}){}", "syntax-error"],
+    ["for(let[0] in {}){}import('binding-veto');", "unsupported-syntax"],
     ['"use strict";var let=1;import x from "x";', "unsupported-syntax"],
 ]) {
     const prepared = prepareBoundedScript(

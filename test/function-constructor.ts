@@ -214,4 +214,57 @@ check(
         !legacy.global.bindings.has("Function"),
     "legacy unchanged",
 );
+
+for (const constructor of [
+    "Function",
+    "(async function(){}).constructor",
+    "(function*(){}).constructor",
+    "(async function*(){}).constructor",
+]) {
+    for (const args of [
+        "'#!\\n_',''",
+        "'#!\\n_'",
+        "'1,1','return 1'",
+        "'z;x','return 1'",
+        "'-->',''",
+        "'var 1=1;'",
+        "'var #x=1;'",
+        "{}",
+        "{toString(){return 'z;x'}},'return 1'",
+    ]) {
+        passes(
+            "var C=" +
+                constructor +
+                ";var caught=0;try{C(" +
+                args +
+                ")}catch(e){if(e instanceof SyntaxError)caught++}try{new C(" +
+                args +
+                ")}catch(e){if(e instanceof SyntaxError)caught++}caught===2",
+        );
+    }
+    passes(
+        "var C=" +
+            constructor +
+            ";var called=false;var target=Object.defineProperty(function(){}.bind(), 'prototype', {get(){called=true;return null}});var ok=false;try{Reflect.construct(C,['#!\\n_'],target)}catch(e){ok=e instanceof SyntaxError}ok&&!called",
+    );
+}
+passes("Function('a,b','return [a,b]')(1,2).join(',')==='1,2'");
+passes("Function('a=1,b=2','return a+b')()===3");
+passes("Function('return [1,,3]').call(null).length===3");
+passes("Function('return \"#!not a comment\"')()==='#!not a comment'");
+for (const args of [
+    "'#!import(\"veto\");'",
+    "'var #x=import(\"veto\");'",
+    "'x;y=import(\"veto\")',''",
+    "'return [1 import(\"veto\")];'",
+]) {
+    const result = run("Function(" + args + ")");
+    check(
+        result.type === "throw" &&
+            result.origin.kind === "unsupported-operation" &&
+            result.origin.capabilityCode === "runtime.dynamic-function-source",
+        "generated source retains veto: " + args,
+    );
+}
+
 console.log("Function constructor passed");

@@ -3,6 +3,7 @@ import type { Expr } from "./syntax.js";
 import { lineTerminatorBetween } from "./script-prologue.js";
 import type { Token } from "./lexer.js";
 import type { SyntaxCapability } from "./outcomes.js";
+import { operatorPrecedence } from "./parser-operators.js";
 
 export function startsOperand(token: Token): boolean {
     return (
@@ -78,7 +79,7 @@ export function expectGrammarWord(parser: Parser, text: string): void {
     }
 }
 
-export function groupSeparator(parser: Parser): boolean {
+export function expressionListSeparator(parser: Parser, closing = ")"): boolean {
     if (parser.eat(",")) {
         return true;
     }
@@ -86,11 +87,11 @@ export function groupSeparator(parser: Parser): boolean {
         return false;
     }
     parser.grammarFailure(
-        "expected ')', found '" + parser.current().text + "'",
+        "expected '" + closing + "', found '" + parser.current().text + "'",
         parser.current().loc,
     );
     parser.eat(";");
-    return !parser.at(")");
+    return !parser.at(closing);
 }
 
 export function parseRequiredOperand(parser: Parser, min = 0, allowIn = true): Expr {
@@ -126,4 +127,11 @@ export function rejectedAwaitOperand(parser: Parser, token: Token, allowIn: bool
     // Only a rejection audit reaches here: the forbidden reference was recorded
     // first. Retain its operand for whole-source and scope coverage.
     return { kind: "await", loc: token.loc, value: parser.expression(14, allowIn) };
+}
+
+export function recoverableBindingToken(token: Token): boolean {
+    return (
+        ["word", "number", "bigint", "string", "private-identifier"].includes(token.kind) ||
+        (token.kind === "punct" && operatorPrecedence(token.text, true) !== 0)
+    );
 }

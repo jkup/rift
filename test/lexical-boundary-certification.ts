@@ -33,6 +33,14 @@ function negative(source: string): void {
         );
     }
 }
+for (const text of [
+    "function f(#!\n_){}",
+    "function f(){#!\n_}",
+    "#!\n_",
+    "function f(){#!/* tail remains a comment */\n_}",
+]) {
+    negative(text);
+}
 for (const quote of ["'", '"']) {
     for (const newline of ["\n", "\r", "\r\n"]) {
         const literal = quote + "a" + newline + "b" + quote;
@@ -145,6 +153,8 @@ for (const other of [
     }
 }
 for (const text of [
+    "function f(){#!import('hashbang-tail-veto');}",
+    "function f(#!x=import('hashbang-parameter-veto')){}",
     "function f(){import('veto');/*",
     "var x=`unfinished",
     "/a\nimport('unclosed-literal-veto');",

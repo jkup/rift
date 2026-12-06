@@ -39,6 +39,10 @@ for (const text of [
     "var q=;try{}catch(x){let x;}",
     "/* var /* x */ =1; */",
     "(yield x)=1;",
+    "[object Object];",
+    "[a;b];",
+    "function f(a;b){}",
+    "function f(a b){}",
     "({#x(){return this.#missing}});",
     "({get a import(x){}});",
     "switch(value){let q;case 0:let q;}",
@@ -297,6 +301,9 @@ for (const keyword of [
     negative(keyword + "=1;", true);
 }
 for (const text of [
+    "var 1=1;",
+    "var #x=1;",
+    "function f(1,1){}",
     "var --x;",
     "var ++x;",
     "(async function*(x=await 1){});",
@@ -392,6 +399,9 @@ for (const text of [
     "class C{accessor [key];}",
     "class C{accessor x;}var q=;",
     "var q=;class C{accessor x;}",
+    "[1 import('array-tail-veto')];",
+    "function f(x;y=import('parameter-tail-veto')){}",
+    "var 1=import('binding-tail-veto');",
     "class C extends(x)=>[x.#foo]{#foo;}import('private-veto');",
     "x y;/(/;import('pattern-veto');",
     "({async function foo(x=import('parameter-veto')){}});",

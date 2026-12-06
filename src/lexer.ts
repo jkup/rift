@@ -4,7 +4,7 @@ import {
     identifierFollowsNumber,
 } from "./lexer-number-boundary.js";
 import { recoverableTokenError } from "./lexer-token-audit.js";
-import { identifierTokenStart, scanIdentifierToken } from "./lexer-identifier.js";
+import { identifierTokenStart, identifierLexeme } from "./lexer-identifier.js";
 import { scanHexEscape, scanOctalEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
 import { scanRegExpLiteral } from "./regexp/regexp-literal.js";
 import { commentEnd, lineTerminator } from "./lexer-comments.js";
@@ -369,8 +369,8 @@ export function createLexer(
         tokens.push({ kind: "string", text, legacyEscape, loc, start, end: i });
     }
     function identifierToken(start: number, loc: Location, privateName: boolean): void {
-        const scanned = scanIdentifierToken(source, start, privateName, lexicalAudit);
-        if (scanned.kind === "invalid") {
+        const scanned = identifierLexeme(source, start, loc, privateName, lexicalAudit);
+        if (scanned === null) {
             fail(
                 { kind: "unsupported-syntax", capabilityCode: "lex.character" },
                 privateName ? "invalid private identifier" : "invalid identifier",
@@ -382,15 +382,9 @@ export function createLexer(
         if (scanned.invalid) {
             errorCandidates.push(loc);
         }
-        tokens.push({
-            kind: privateName ? "private-identifier" : "word",
-            text: scanned.text,
-            escaped: scanned.escaped,
-            invalidIdentifier: scanned.invalid,
-            loc,
-            start,
-            end: i,
-        });
+        if (scanned.token !== null) {
+            tokens.push(scanned.token);
+        }
     }
     let eof: Token | null = null;
     function next(): Token {
