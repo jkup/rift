@@ -71,10 +71,11 @@ for (const text of [
     negative(text);
 }
 for (const invalid of ["(x,x)=>{};", "function f(x=1){'use strict';}", "({get x(a){}});"]) {
+    negative("var x=;" + invalid);
     for (const unsupported of [
         "import('x');",
         "import('veto');",
-        "var x=;",
+        "var x=;import('formal-veto');",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [invalid + unsupported, unsupported + invalid]) {

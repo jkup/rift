@@ -11,7 +11,7 @@ function check(ok: boolean, label: string): void {
 function negative(
     text: string,
     strict: boolean,
-    rule: "grammar-syntax" | "restricted-identifier" = "grammar-syntax",
+    rule: "grammar-syntax" | "restricted-identifier" | "formal-parameters" = "grammar-syntax",
 ): void {
     let effects = 0;
     const unit = {
@@ -35,6 +35,10 @@ function negative(
     check(plan.kind === "blocked" && plan.rejection.kind === "unsupported-syntax", "public plan");
 }
 for (const text of [
+    "try{}catch(x){let x;}var q=;",
+    "var q=;try{}catch(x){let x;}",
+    "/* var /* x */ =1; */",
+    "(yield x)=1;",
     "({#x(){return this.#missing}});",
     "({get a import(x){}});",
     "switch(value){let q;case 0:let q;}",
@@ -292,6 +296,10 @@ for (const keyword of [
     negative(keyword + "=1;", true);
 }
 for (const text of [
+    "var --x;",
+    "var ++x;",
+    "(async function*(x=await 1){});",
+    "(async function*(x=await /x/){});",
     "async function f(){let\nawait 0;}",
     "function* f(){let\nyield 0;}",
     "class {}=1;",
@@ -299,6 +307,28 @@ for (const text of [
 ]) {
     negative(text, false, "restricted-identifier");
     negative(text, true, "restricted-identifier");
+}
+for (const text of ["function*g(){(x=yield)=>{}}", "async()=>{(x=await/r/g)=>{}}"]) {
+    negative(text, false, "formal-parameters");
+    negative(text, true, "formal-parameters");
+}
+negative("(yield*x)=1;", true);
+for (const text of [
+    "#!/*\nconsole.log('must not run');\nthese characters are not comments\n*/",
+    "#!/*\nthrow 1;\nthese characters are not comments\n*/\n// tail comment",
+]) {
+    let effects = 0;
+    const prepared = prepareBoundedScript(
+        { id: "hashbang-comment", text },
+        new Realm((_line: string) => {
+            effects++;
+        }, "script"),
+    );
+    check(
+        prepared.kind === "blocked" && prepared.rejection.kind === "syntax-error",
+        "hashbang ends at newline",
+    );
+    check(effects === 0, "hashbang error is inert");
 }
 negative("function f(){let\nyield 0;}", false);
 negative("function f(){let\nyield 0;}", true);
@@ -348,6 +378,13 @@ for (const invalid of [
 }
 // Extra header operands must remain visible to the rejection audit.
 for (const text of [
+    "function*g(){(x=yield import('veto'))=>{}}",
+    "async()=>{(x=await import('veto'))=>{}}",
+    "(async function*(x=await import('veto')){});",
+    "(async function*(x=await /x/v){});",
+    "var --x=import('veto');",
+    "(yield import('veto'))=1;",
+    "/* var /* x */ =1; */\nimport('veto');",
     "class C extends(x)=>[x.#foo]{#foo;}import('private-veto');",
     "x y;/(/;import('pattern-veto');",
     "({async function foo(x=import('parameter-veto')){}});",
@@ -431,6 +468,12 @@ for (const text of [
     );
 }
 for (const text of [
+    "function*g(){var f=(x=function*(){yield 2})=>x;yield f()().next().value}g().next().value===2",
+    "function*g(){yield 1;var f=(x=2)=>x;yield f()}var it=g();it.next().value===1&&it.next().value===2",
+    "async function g(){await 1;var f=(x=async()=>await 2)=>x;return f()}g() instanceof Promise",
+    "function*g(){var f=(x=()=>class{m(){return 2}})=>x;yield new (f()())().m()}g().next().value===2",
+    "var x=1;--x;++x;x===1",
+    "var yield=2,x=3;(yield*x)===6",
     "var x=1\nvar y=2\nx+y===3",
     "var x=1;var y=2;x+y===3",
     "var using=1;using\nusing=2;using===2",

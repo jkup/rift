@@ -1,3 +1,4 @@
+import { lineTerminatorBetween } from "./script-prologue.js";
 import type { Token } from "./lexer.js";
 import type { Expr, Argument } from "./syntax.js";
 
@@ -30,4 +31,10 @@ export function coverSequence(first: Token, values: CoverExpression[]): Expr {
         };
     }
     return value;
+}
+
+export function invalidAsyncPrefix(source: string, prefix: Token | null, first: Token): boolean {
+    return (
+        prefix !== null && (prefix.escaped === true || lineTerminatorBetween(source, prefix, first))
+    );
 }

@@ -1,5 +1,16 @@
+import type { Parser } from "./parser.js";
+import type { Token } from "./lexer.js";
+import { lineTerminatorBetween } from "./script-prologue.js";
 import { isSuspendingGeneratorExpression } from "./generator-expression.js";
-import type { Argument, DestructuringPattern, Expr, ForEachStmt, Stmt } from "./syntax.js";
+import type {
+    AwaitExpr,
+    GeneratorYieldStmt,
+    Argument,
+    DestructuringPattern,
+    Expr,
+    ForEachStmt,
+    Stmt,
+} from "./syntax.js";
 
 function argumentExpressions(args: Argument[]): Expr[] {
     return args.map((arg) => (arg.kind === "spread" ? arg.expression : arg));
@@ -322,4 +333,78 @@ export function admitSuspendingStatements(body: Stmt[]): Set<Stmt | Expr> {
         }
     }
     return supported;
+}
+
+// Arrow parameter covers use the enclosing expression grammar, but any await/yield
+// they contain is an early error. Retain the AST for auditing and remove only these
+// rejected parameter expressions from the enclosing body's execution admission.
+export function takeParameterSuspension(
+    awaits: AwaitExpr[],
+    awaitStart: number,
+    yields: GeneratorYieldStmt[],
+    yieldStart: number,
+): AwaitExpr | GeneratorYieldStmt | null {
+    // ScriptC narrows indexed union reads past undefined. Check bounds before
+    // reading either array rather than coalescing an out-of-bounds value.
+    let first: AwaitExpr | GeneratorYieldStmt | null = null;
+    if (awaitStart < awaits.length) {
+        first = awaits[awaitStart];
+    } else if (yieldStart < yields.length) {
+        first = yields[yieldStart];
+    }
+    awaits.length = awaitStart;
+    yields.length = yieldStart;
+    return first;
+}
+
+export function unadmittedSuspension(
+    body: Stmt[],
+    awaits: AwaitExpr[],
+    yields: GeneratorYieldStmt[],
+): AwaitExpr | GeneratorYieldStmt | null {
+    if (awaits.length === 0 && yields.length === 0) {
+        return null;
+    }
+    const supported = admitSuspendingStatements(body);
+    for (const expression of awaits) {
+        if (!supported.has(expression)) {
+            return expression;
+        }
+    }
+    for (const expression of yields) {
+        if (!supported.has(expression)) {
+            return expression;
+        }
+    }
+    return null;
+}
+
+export function parseGeneratorYield(
+    parser: Parser,
+    keyword: Token,
+    allowIn: boolean,
+): GeneratorYieldStmt {
+    const loc = keyword.loc;
+    const newline = lineTerminatorBetween(parser.source.text, keyword, parser.current());
+    const delegate = !newline && parser.eat("*");
+    const empty =
+        (!delegate && newline) ||
+        (!delegate && !allowIn && parser.at("in")) ||
+        [";", "}", ")", "]", ","].includes(parser.current().text) ||
+        parser.current().kind === "eof";
+    if (delegate && empty) {
+        parser.fail(
+            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+            "yield delegation requires an operand",
+            loc,
+        );
+    }
+    const value = empty ? null : parser.expression(1, allowIn);
+    const expression: GeneratorYieldStmt = {
+        kind: "yield",
+        loc,
+        value,
+        ...(delegate ? { delegate: true as const } : {}),
+    };
+    return expression;
 }

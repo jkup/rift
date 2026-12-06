@@ -4,6 +4,33 @@ import { lineTerminatorBetween } from "./script-prologue.js";
 import type { Token } from "./lexer.js";
 import type { SyntaxCapability } from "./outcomes.js";
 
+export function startsOperand(token: Token): boolean {
+    return (
+        [
+            "word",
+            "number",
+            "bigint",
+            "string",
+            "private-identifier",
+            "template",
+            "template-head",
+        ].includes(token.kind) ||
+        (token.kind === "punct" &&
+            ["(", "[", "{", "/", "/=", "+", "-", "!", "~", "++", "--"].includes(token.text))
+    );
+}
+
+export function skipInvalidBindingPrefix(parser: Parser): void {
+    while (parser.error === null && (parser.at("++") || parser.at("--"))) {
+        parser.grammarFailure(
+            "expected binding identifier",
+            parser.current().loc,
+            "parse.binding-identifier",
+        );
+        parser.take();
+    }
+}
+
 export function propertyNameFailure(parser: Parser, token: Token, code: SyntaxCapability): void {
     // Atomic names cannot conceal structural delimiters. Keep punctuation
     // failures blocked so a rejected property cannot consume a scope's brace.
@@ -55,11 +82,14 @@ export function groupSeparator(parser: Parser): boolean {
     if (parser.eat(",")) {
         return true;
     }
-    if (!parser.at(";")) {
+    if (!parser.at(";") && !startsOperand(parser.current())) {
         return false;
     }
-    parser.grammarFailure("expected ')', found ';'", parser.current().loc);
-    parser.take();
+    parser.grammarFailure(
+        "expected ')', found '" + parser.current().text + "'",
+        parser.current().loc,
+    );
+    parser.eat(";");
     return !parser.at(")");
 }
 
@@ -87,4 +117,13 @@ export function parseStatementCondition(parser: Parser): Expr {
             : parseRequiredOperand(parser);
     expectGrammarToken(parser, ")");
     return condition;
+}
+
+export function rejectedAwaitOperand(parser: Parser, token: Token, allowIn: boolean): Expr | null {
+    if (parser.error !== null || token.text !== "await" || !startsOperand(parser.current())) {
+        return null;
+    }
+    // Only a rejection audit reaches here: the forbidden reference was recorded
+    // first. Retain its operand for whole-source and scope coverage.
+    return { kind: "await", loc: token.loc, value: parser.expression(14, allowIn) };
 }

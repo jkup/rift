@@ -1,5 +1,10 @@
 import { classMethodValue } from "./parser-class-methods.js";
-import { coverCall, coverSequence, type CoverExpression } from "./parser-cover-expressions.js";
+import {
+    coverCall,
+    coverSequence,
+    invalidAsyncPrefix,
+    type CoverExpression,
+} from "./parser-cover-expressions.js";
 import {
     missingPrimary,
     rejectedPrimary,
@@ -19,6 +24,8 @@ import {
     expectGrammarToken,
     expectGrammarWord,
     groupSeparator,
+    skipInvalidBindingPrefix,
+    rejectedAwaitOperand,
     parseRequiredOperand,
     parseStatementCondition,
 } from "./parser-grammar-boundaries.js";
@@ -26,7 +33,7 @@ import { parseSwitchStatement } from "./parser-switch-statement.js";
 import { parseFunctionDeclaration } from "./parser-function-declaration.js";
 import { expectFunctionParameters, methodAhead } from "./parser-function-grammar.js";
 import { parseResourceDeclarationList, containsResourceDeclaration } from "./parser-resources.js";
-import { literalPropertyName } from "./parser-token-values.js";
+import { literalPropertyName, tokenLiteral } from "./parser-token-values.js";
 import { optionalChain } from "./parser-optional-chain.js";
 import {
     objectLiteralName,
@@ -62,7 +69,11 @@ import { isStrictReservedIdentifier } from "./identifier-names.js";
 import { PrivateSyntaxScope, type PrivateSyntaxIssue } from "./private-syntax.js";
 import type { PrivateNameSyntax } from "./syntax.js";
 import type { TemplateObjectExpr } from "./syntax.js";
-import { admitSuspendingStatements } from "./parser-suspension.js";
+import {
+    unadmittedSuspension,
+    takeParameterSuspension,
+    parseGeneratorYield,
+} from "./parser-suspension.js";
 import type { GeneratorYieldStmt, AwaitExpr } from "./syntax.js";
 import { validateRegExpLiteral } from "./regexp/regexp-literal-validation.js";
 import type { SuperContext } from "./syntax.js";
@@ -1029,6 +1040,7 @@ export class Parser {
         return { kind: "binding", loc: token.loc, site };
     }
     bindingPattern(bindings: ParsedBinding[]): DestructuringPattern {
+        skipInvalidBindingPrefix(this);
         if (this.at("[")) {
             return this.arrayBindingPattern(bindings);
         }
@@ -1111,6 +1123,7 @@ export class Parser {
         return pattern;
     }
     binding(min: number, allowIn = true): ParsedBinding {
+        skipInvalidBindingPrefix(this);
         const token = this.current();
         const name = this.name();
         let init: Expr | null = null;
@@ -1198,7 +1211,7 @@ export class Parser {
         loc: Location,
         capabilityCode: SyntaxCapability = "parse.duplicate-parameter",
     ): void {
-        if (this.purpose === "bounded-formal-audit") {
+        if (auditsRule(this.purpose, "bounded-formal-audit")) {
             this.earlyErrorCandidates.push(loc);
             return;
         }
@@ -1227,26 +1240,13 @@ export class Parser {
         }
     }
     private admitSuspendingBody(body: Stmt[]): void {
-        if (this.generatorYields.length !== 0 || this.awaits.length !== 0) {
-            const supported = admitSuspendingStatements(body);
-            for (const expression of this.awaits) {
-                if (!supported.has(expression)) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                        "await in this expression or control flow is unsupported",
-                        expression.loc,
-                    );
-                }
-            }
-            for (const expression of this.generatorYields) {
-                if (!supported.has(expression)) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                        "yield in this expression or control flow is unsupported",
-                        expression.loc,
-                    );
-                }
-            }
+        const expression = unadmittedSuspension(body, this.awaits, this.generatorYields);
+        if (expression !== null) {
+            this.fail(
+                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+                expression.kind + " in this expression or control flow is unsupported",
+                expression.loc,
+            );
         }
     }
     functionTail(
@@ -1495,7 +1495,11 @@ export class Parser {
             target.loc,
         );
     }
-    private deferAssignmentTarget(target: Expr, operator: Token): boolean {
+    private deferAssignmentTarget(
+        target: Expr,
+        operator: Token,
+        diagnosticLoc = target.loc,
+    ): boolean {
         if (this.error !== null) {
             return false;
         }
@@ -1512,7 +1516,7 @@ export class Parser {
         }
         // Pattern defaults are parsed as assignments before cover conversion.
         // Retain invalid inner targets so the pattern audit can inspect the RHS.
-        if (auditTarget(this.purpose, target, this.earlyErrorCandidates)) {
+        if (auditTarget(this.purpose, target, this.earlyErrorCandidates, diagnosticLoc)) {
             return true;
         }
         return (
@@ -1736,7 +1740,7 @@ export class Parser {
                     left.kind !== "member" &&
                     left.kind !== "super-member"
                 ) {
-                    if (!this.deferAssignmentTarget(left, operatorToken)) {
+                    if (!this.deferAssignmentTarget(left, operatorToken, loc)) {
                         this.fail(
                             {
                                 kind: "unsupported-syntax",
@@ -2394,12 +2398,77 @@ export class Parser {
         }
         throw new Error("unexpected binding in expression cover");
     }
+    private coverParameters(
+        first: Token,
+        values: CoverExpression[],
+        rest: boolean,
+        trailingComma: boolean,
+    ): { params: string[]; parameters: FormalParameter[] } {
+        const params: string[] = [],
+            parameters: FormalParameter[] = [];
+        for (let i = 0; i < values.length; i++) {
+            const { value, token, spread } = values[i];
+            if (spread && (i !== values.length - 1 || trailingComma)) {
+                this.patternFailure("rest parameter must be last", token.loc, "parse.unexpected");
+            }
+            if (this.isParenthesized(value)) {
+                this.fail(
+                    { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
+                    "parenthesized arrow parameter",
+                    token.loc,
+                );
+                continue;
+            }
+            const initializer =
+                value.kind === "assign" || value.kind === "destructure" ? value.value : null;
+            const target = value.kind === "assign" ? value.target : value;
+            if (
+                value.kind !== "destructure" &&
+                target.kind !== "identifier" &&
+                target.kind !== "array" &&
+                target.kind !== "object"
+            ) {
+                this.fail(
+                    { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
+                    "expected binding identifier",
+                    token.loc,
+                );
+                continue;
+            }
+            const bindings: DeclarationSite[] = [];
+            const pattern = this.coverBinding(
+                value.kind === "destructure" ? value.pattern : this.assignmentPattern(target),
+                bindings,
+            );
+            for (const site of bindings) {
+                if (params.includes(site.name)) {
+                    this.formalFailure("duplicate arrow parameter: " + site.name, first.loc);
+                }
+                params.push(site.name);
+            }
+            if (rest && i === values.length - 1 && initializer !== null) {
+                this.patternFailure(
+                    "rest parameter cannot have a default",
+                    token.loc,
+                    "parse.unexpected",
+                );
+            }
+            if (pattern.kind === "binding") {
+                parameters.push({ kind: "identifier", site: pattern.site, initializer });
+            } else if (pattern.kind === "array-pattern" || pattern.kind === "object-pattern") {
+                parameters.push({ kind: "pattern", pattern, bindings, initializer });
+            }
+        }
+        return { params, parameters };
+    }
     private parenthesizedExpression(
         first: Token,
         allowIn: boolean,
         allowArrow: boolean,
         asyncPrefix: Token | null = null,
     ): Expr {
+        const yieldStart = this.generatorYields.length,
+            awaitStart = this.awaits.length;
         const outerAwaitCover = this.awaitCoverIdentifiers;
         const asyncAwaitCover: Location[] = [];
         if (asyncPrefix !== null) {
@@ -2420,78 +2489,29 @@ export class Parser {
         this.expect(")");
         this.awaitCoverIdentifiers = outerAwaitCover;
         if (this.at("=>")) {
+            const suspension = takeParameterSuspension(
+                this.awaits,
+                awaitStart,
+                this.generatorYields,
+                yieldStart,
+            );
+            if (suspension !== null) {
+                this.formalFailure(
+                    "arrow parameters cannot contain await or yield",
+                    suspension.loc,
+                    "parse.unexpected",
+                );
+            }
             if (!allowArrow) {
                 this.grammarFailure("arrow requires an assignment expression", first.loc);
             }
-            if (
-                asyncPrefix !== null &&
-                (asyncPrefix.escaped === true ||
-                    lineTerminatorBetween(this.source.text, asyncPrefix, first))
-            ) {
+            if (invalidAsyncPrefix(this.source.text, asyncPrefix, first)) {
                 this.grammarFailure("invalid async arrow prefix", this.current().loc);
             }
             if (asyncPrefix !== null && asyncAwaitCover.length !== 0) {
                 this.bindingFailure("await is reserved in async parameters", asyncAwaitCover[0]);
             }
-            const params: string[] = [],
-                parameters: FormalParameter[] = [];
-            for (let i = 0; i < values.length; i++) {
-                const { value, token, spread } = values[i];
-                if (spread && (i !== values.length - 1 || trailingComma)) {
-                    this.patternFailure(
-                        "rest parameter must be last",
-                        token.loc,
-                        "parse.unexpected",
-                    );
-                }
-                if (this.isParenthesized(value)) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
-                        "parenthesized arrow parameter",
-                        token.loc,
-                    );
-                    continue;
-                }
-                const initializer =
-                    value.kind === "assign" || value.kind === "destructure" ? value.value : null;
-                const target = value.kind === "assign" ? value.target : value;
-                if (
-                    value.kind !== "destructure" &&
-                    target.kind !== "identifier" &&
-                    target.kind !== "array" &&
-                    target.kind !== "object"
-                ) {
-                    this.fail(
-                        { kind: "unsupported-syntax", capabilityCode: "parse.binding-identifier" },
-                        "expected binding identifier",
-                        token.loc,
-                    );
-                    continue;
-                }
-                const bindings: DeclarationSite[] = [];
-                const pattern = this.coverBinding(
-                    value.kind === "destructure" ? value.pattern : this.assignmentPattern(target),
-                    bindings,
-                );
-                for (const site of bindings) {
-                    if (params.includes(site.name)) {
-                        this.formalFailure("duplicate arrow parameter: " + site.name, first.loc);
-                    }
-                    params.push(site.name);
-                }
-                if (rest && i === values.length - 1 && initializer !== null) {
-                    this.patternFailure(
-                        "rest parameter cannot have a default",
-                        token.loc,
-                        "parse.unexpected",
-                    );
-                }
-                if (pattern.kind === "binding") {
-                    parameters.push({ kind: "identifier", site: pattern.site, initializer });
-                } else if (pattern.kind === "array-pattern" || pattern.kind === "object-pattern") {
-                    parameters.push({ kind: "pattern", pattern, bindings, initializer });
-                }
-            }
+            const { params, parameters } = this.coverParameters(first, values, rest, trailingComma);
             return this.arrowBody(
                 asyncPrefix ?? first,
                 params,
@@ -2546,28 +2566,7 @@ export class Parser {
         return { kind: "regexp", loc: token.loc, pattern, flags };
     }
     private generatorYield(keyword: Token, allowIn = true): GeneratorYieldStmt {
-        const loc = keyword.loc;
-        const newline = lineTerminatorBetween(this.source.text, keyword, this.current());
-        const delegate = !newline && this.eat("*");
-        const empty =
-            (!delegate && newline) ||
-            (!delegate && !allowIn && this.at("in")) ||
-            [";", "}", ")", "]", ","].includes(this.current().text) ||
-            this.current().kind === "eof";
-        if (delegate && empty) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                "yield delegation requires an operand",
-                loc,
-            );
-        }
-        const value = empty ? null : this.expression(1, allowIn);
-        const expression: GeneratorYieldStmt = {
-            kind: "yield",
-            loc,
-            value,
-            ...(delegate ? { delegate: true as const } : {}),
-        };
+        const expression = parseGeneratorYield(this, keyword, allowIn);
         this.generatorYields.push(expression);
         return expression;
     }
@@ -2641,20 +2640,9 @@ export class Parser {
         this.expect(")");
         return { kind: "super-call", loc, args };
     }
-    private numericLiteral(token: Token): Expr {
-        const literal: Expr =
-            token.kind === "bigint"
-                ? {
-                      kind: "bigint",
-                      loc: token.loc,
-                      value: token.text.slice(0, -1).replaceAll("_", ""),
-                  }
-                : {
-                      kind: "literal",
-                      loc: token.loc,
-                      value: Number(token.text.replaceAll("_", "")),
-                  };
-        if (this.purpose === "bounded-numeric-assignment-audit") {
+    private literal(token: Token): Expr {
+        const literal = tokenLiteral(token);
+        if (token.kind !== "string" && this.purpose === "bounded-numeric-assignment-audit") {
             this.numericTokens.set(literal, token);
         }
         return literal;
@@ -2699,7 +2687,9 @@ export class Parser {
         }
         if (this.forbiddenReference(t, allowArrow)) {
             this.referenceFailure(t, "parse.unexpected", "reserved identifier: " + t.text);
-            return { kind: "identifier", loc, name: t.text };
+            return (
+                rejectedAwaitOperand(this, t, allowIn) ?? { kind: "identifier", loc, name: t.text }
+            );
         }
         if (this.structuralPlan() && allowCall && t.text === "async") {
             if (
@@ -2838,11 +2828,8 @@ export class Parser {
         ) {
             return { kind: "literal", loc, value: 0 };
         }
-        if (t.kind === "bigint" || t.kind === "number") {
-            return this.numericLiteral(t);
-        }
-        if (t.kind === "string") {
-            return { kind: "literal", loc, value: t.text };
+        if (t.kind === "bigint" || t.kind === "number" || t.kind === "string") {
+            return this.literal(t);
         }
         if (t.kind === "template" || t.kind === "template-head") {
             const strings = [this.templateCooked(t)],

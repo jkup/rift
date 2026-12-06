@@ -128,7 +128,11 @@ for (const strict of [false, true]) {
         );
     }
 }
-for (const other of ["import('veto');", "var q=;", "(".repeat(300) + "0" + ")".repeat(300)]) {
+for (const other of [
+    "import('veto');",
+    "var q=;import('catch-veto');",
+    "(".repeat(300) + "0" + ")".repeat(300),
+]) {
     for (const text of ["try{}catch(x){let x;}" + other, other + "try{}catch(x){let x;}"]) {
         const prepared = prepareBoundedScript(
             { id: "catch-veto", text },

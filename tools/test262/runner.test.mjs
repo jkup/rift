@@ -116,7 +116,7 @@ test("assignment-target certification parses the whole source before accepting a
     for (const [index, source] of [
         "(x + y) = 1; import('x');",
         "(x + y) = 1; @",
-        "(x + y) = 1; let duplicate; let duplicate;",
+        "(x + y) = 1; let duplicate; let duplicate; import('combined-scope-veto');",
     ].entries()) {
         for (const row of await prepare(
             "assignment-unsupported-" + index,
@@ -125,6 +125,16 @@ test("assignment-target certification parses the whole source before accepting a
         )) {
             assert.equal((await executeTest(row, execution)).status, "unsupported", source);
         }
+    }
+    for (const row of await prepare(
+        "assignment-combined-scope",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "throw new Test262Error('body ran'); (x + y) = 1; let duplicate; let duplicate;",
+    )) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass");
+        assert.equal(result.observation.testBodyEvaluated, false);
+        assert.equal(result.observation.result.ruleCode, "grammar-syntax");
     }
     for (const row of await prepare(
         "call-target-mode",
