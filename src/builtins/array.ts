@@ -10,6 +10,7 @@ import { toString, numberToString, type StringCompletion } from "../conversion.j
 import { stringConcat } from "../strings.js";
 import { createArrayWithLength } from "../array-create.js";
 import { arrayFrom } from "../array-from.js";
+import { arrayFromAsync } from "../array-from-async.js";
 import { wellKnownSpecies, wellKnownUnscopables } from "../symbols.js";
 import {
     GuestObject,
@@ -207,6 +208,9 @@ export function registerArray(realm: Realm): GuestObject {
     );
     realm.registerBuiltin(constructor, "from", 1, (receiver, args, context, loc) =>
         arrayFrom(receiver, args, context, loc),
+    );
+    realm.registerBuiltin(constructor, "fromAsync", 1, (receiver, args, context, loc) =>
+        arrayFromAsync(receiver, args, context, loc),
     );
     realm.arrayPrototype.bootstrapDefine("constructor", {
         value: { kind: "object", object: constructor },

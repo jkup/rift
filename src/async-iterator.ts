@@ -66,10 +66,15 @@ export function getAsyncIterator(
     if (sync.type === "throw") {
         return sync;
     }
-    const iterator = new AsyncFromSyncIterator(
-        sync.value,
-        context.realm.asyncFromSyncIteratorPrototype,
-    );
+    return createAsyncFromSyncIterator(sync.value, context, loc);
+}
+
+export function createAsyncFromSyncIterator(
+    sync: IteratorRecord,
+    context: OperationContext,
+    loc: Location,
+): { type: "normal"; value: IteratorRecord } | ThrowCompletion {
+    const iterator = new AsyncFromSyncIterator(sync, context.realm.asyncFromSyncIteratorPrototype);
     const next = iterator.internalGet("next", { kind: "object", object: iterator }, context, loc);
     return next.type === "throw"
         ? next
