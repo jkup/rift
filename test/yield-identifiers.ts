@@ -99,7 +99,7 @@ for (const [text, certified] of [
     ["function* f(){var g=(yield)=>1;}", "unsupported-syntax"],
     ["function* f(){var g=async(yield)=>1;}", "unsupported-syntax"],
     ["function* f(){var g=(x=yield 1)=>x;}import.source('yield-veto');", "unsupported-syntax"],
-    ['"use strict";var yield=1;import x from "x";', "unsupported-syntax"],
+    ['"use strict";var yield=1;import source x from "x";', "unsupported-syntax"],
     ['"use strict";var yield=1;import.source("uncovered-expression");', "unsupported-syntax"],
 ]) {
     const prepared = prepareBoundedScript(

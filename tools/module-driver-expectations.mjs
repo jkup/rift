@@ -1,5 +1,6 @@
 // Literal expectations for the Module semantic drivers in both execution lanes.
 export const moduleDriverExpectations = {
+    "module-script-grammar": { stdout: "Module Script grammar passed\n" },
     "test262-module-host": { stdout: "Test262 module host passed\n" },
     "module-observation": { stdout: "Module observation passed\n" },
     "module-certification": { stdout: "Module certification passed\n" },

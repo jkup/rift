@@ -112,7 +112,7 @@ for (const name of names) {
     );
 }
 for (const text of [
-    '"use strict";var public=1;import x from "x";',
+    '"use strict";var public=1;import source x from "x";',
     '"use strict";var public=1;import.source("veto");',
     '"use strict";var public=1;import.source("uncovered-expression");',
     '"use strict";var public=1;' + "(".repeat(300) + "0" + ")".repeat(300),

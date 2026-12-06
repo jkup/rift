@@ -1,7 +1,7 @@
 import { parseSuperExpression } from "./parser-super-expression.js";
-import { parseImportCall } from "./parser-import-call.js";
+import { parseImportExpression } from "./parser-import-call.js";
 import { parseNewExpression } from "./parser-new-expression.js";
-import { parseImportMeta, parseNewTarget } from "./parser-import-meta.js";
+import { parseNewTarget } from "./parser-import-meta.js";
 import { finishProgram } from "./parser-program.js";
 import { parseModuleBody } from "./parser-module-body.js";
 import type { ModuleSyntax } from "./module-syntax.js";
@@ -2666,11 +2666,8 @@ export class Parser {
         if (t.kind === "word" && t.text === "new" && this.boundedPlan() && this.eat(".")) {
             return parseNewTarget(this, t, this.newTargetAllowed);
         }
-        if (t.kind === "word" && t.text === "import" && this.boundedPlan() && this.at("(")) {
-            return parseImportCall(this, t);
-        }
-        if (t.kind === "word" && t.text === "import" && this.boundedPlan() && this.at(".")) {
-            return parseImportMeta(this, t, this.moduleSyntax !== null);
+        if (t.kind === "word" && t.text === "import" && this.boundedPlan()) {
+            return parseImportExpression(this, t);
         }
         if (t.kind === "word" && t.text === "new" && this.structuralPlan()) {
             return parseNewExpression(this, loc, allowIn);

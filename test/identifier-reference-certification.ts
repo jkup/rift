@@ -109,7 +109,7 @@ check(negatives === 447, "negative denominator");
 
 for (const invalid of ["enum;", "void \\u0074rue;", "({false});"]) {
     for (const unsupported of [
-        'import x from "x";',
+        'import source x from "x";',
         'import.source("x");',
         "import.source('veto');",
         "import.source('uncovered-expression');",

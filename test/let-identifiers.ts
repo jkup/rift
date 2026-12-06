@@ -103,7 +103,7 @@ for (const [text, certified] of [
     ["for(let.x of []){}", "syntax-error"],
     ["for(let[0] in {}){}", "syntax-error"],
     ["for(let[0] in {}){}import.source('binding-veto');", "unsupported-syntax"],
-    ['"use strict";var let=1;import x from "x";', "unsupported-syntax"],
+    ['"use strict";var let=1;import source x from "x";', "unsupported-syntax"],
 ]) {
     const prepared = prepareBoundedScript(
         { id: "let-unsupported", text },

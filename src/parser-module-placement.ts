@@ -4,8 +4,8 @@ import { ModuleSyntax } from "./module-syntax.js";
 import { parseModuleImport } from "./parser-module-imports.js";
 import { parseModuleExport } from "./parser-module-exports.js";
 
-export function misplacedModuleDeclaration(parser: Parser): Stmt | null {
-    if (parser.moduleSyntax === null || (!parser.at("import") && !parser.at("export"))) {
+export function misplacedModuleDeclaration(parser: Parser, bounded: boolean): Stmt | null {
+    if (!bounded || (!parser.at("import") && !parser.at("export"))) {
         return null;
     }
     const next = parser.token(parser.index + 1);
@@ -14,7 +14,9 @@ export function misplacedModuleDeclaration(parser: Parser): Stmt | null {
     }
     const keyword = parser.current();
     parser.grammarFailure(
-        "module declaration requires the top level",
+        parser.moduleSyntax === null
+            ? "module declaration requires Module code"
+            : "module declaration requires the top level",
         keyword.loc,
         "parse.unexpected",
     );

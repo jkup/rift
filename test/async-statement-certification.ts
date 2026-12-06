@@ -113,7 +113,7 @@ for (const text of [
     );
 }
 for (const text of [
-    "while(false)async function f(){};import x from 'x'",
+    "while(false)async function f(){};import source x from 'x'",
     "while(false)async function f(){};import.source('veto');",
     "while(false)async function f(){};import.source('uncovered-expression');",
     "while(false)async function f(){};class C{#x;#x;}import.source('combined-scope-veto');",

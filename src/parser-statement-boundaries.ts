@@ -11,7 +11,7 @@ export function parseStatementBoundary(
 ): Stmt | null {
     const token = parser.current();
     const loc = token.loc;
-    const misplaced = misplacedModuleDeclaration(parser);
+    const misplaced = misplacedModuleDeclaration(parser, bounded);
     if (misplaced !== null) {
         return misplaced;
     }
