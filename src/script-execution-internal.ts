@@ -1,3 +1,4 @@
+import { AsyncActivation, bodyContinuation } from "./script-async-activation.js";
 import { ModuleState } from "./module-state.js";
 import type { ModuleEnvironment } from "./module-environment.js";
 import {
@@ -41,6 +42,7 @@ import {
     functionIntrinsicPrototype,
     functionInstancePrototype,
     functionThisMode,
+    evalSuperContext,
 } from "./script-function-metadata.js";
 import { chargeScriptSource } from "./script-source-budget.js";
 import type { BuiltinPermit } from "./script-execution-types.js";
@@ -2179,7 +2181,12 @@ export function createDynamicFunction(
     );
 }
 class ExecutionKey {}
+export type { ExecutionKey };
 const executionKey = new ExecutionKey();
+// Verification exposes no authority to execute parser-owned bodies.
+export function isExecutionKey(key: ExecutionKey): boolean {
+    return key === executionKey;
+}
 export type { GeneratorResumeCallable };
 class GeneratorResumeCallable {
     readonly kind = "generator-resume";
@@ -2284,59 +2291,6 @@ class GuestGenerator extends GuestObject {
     }
 }
 
-class AsyncActivation {
-    #continuation: ExecutionContinuation | null;
-    #state: "suspended" | "executing" | "completed" = "suspended";
-    constructor(
-        key: ExecutionKey,
-        readonly realm: Realm,
-        readonly capability: PromiseCapability,
-        activation: PreparedFunctionBody,
-    ) {
-        if (key !== executionKey) {
-            throw new Error("invalid async activation");
-        }
-        this.#continuation = {
-            expressionFrames: [],
-            sequences: [
-                {
-                    kind: "sequence",
-                    frame: activation.frame,
-                    body: activation.body,
-                    resourceScope: true,
-                    nextStatement: 0,
-                    depth: 0,
-                },
-            ],
-            yieldLoc: null,
-            receiver: null,
-            delegate: null,
-        };
-    }
-    start(key: ExecutionKey): ExecutionContinuation {
-        if (key !== executionKey || this.#state !== "suspended" || this.#continuation === null) {
-            throw new Error("invalid async resume");
-        }
-        const continuation = this.#continuation;
-        this.#continuation = null;
-        this.#state = "executing";
-        return continuation;
-    }
-    suspend(key: ExecutionKey, continuation: ExecutionContinuation): void {
-        if (key !== executionKey || this.#state !== "executing") {
-            throw new Error("invalid async suspension");
-        }
-        this.#continuation = continuation;
-        this.#state = "suspended";
-    }
-    complete(key: ExecutionKey): void {
-        if (key !== executionKey) {
-            throw new Error("invalid async completion");
-        }
-        this.#continuation = null;
-        this.#state = "completed";
-    }
-}
 export type { AsyncResumeCallable };
 class AsyncResumeCallable {
     readonly kind = "async-resume";
@@ -2555,7 +2509,7 @@ class ScriptSession {
         }
         this.#limits = { maxSteps: limits.maxSteps, maxCalls: limits.maxCalls };
     }
-    static evaluate(session: ScriptSession, record: ExecutableScript): ScriptEvaluation {
+    static #engineFor(session: ScriptSession, record: ExecutableScript): ExecutionEngine {
         if (!(session instanceof ScriptSession) || !(#engine in session)) {
             throw new Error("invalid Script session");
         }
@@ -2571,28 +2525,22 @@ class ScriptSession {
                 executionKey,
             );
         }
-        return session.#engine.runScript(record, executionKey, false).evaluation;
+        return session.#engine;
+    }
+    static evaluate(
+        session: ScriptSession,
+        record: ExecutableScript,
+        module = false,
+    ): ScriptEvaluation {
+        const engine = ScriptSession.#engineFor(session, record);
+        return engine.runScript(record, executionKey, false, false, module).evaluation;
     }
     static evaluateObserved(
         session: ScriptSession,
         record: ExecutableScript,
     ): ObservedScriptEvaluation {
-        if (!(session instanceof ScriptSession) || !(#engine in session)) {
-            throw new Error("invalid Script session");
-        }
-        const state = ExecutableScript.state(record, executionKey);
-        if (state.realm.profile !== "script") {
-            throw new Error("Script Realm required");
-        }
-        if (session.#engine === null) {
-            session.#engine = new ExecutionEngine(
-                state.realm,
-                session.#limits.maxSteps,
-                session.#limits.maxCalls,
-                executionKey,
-            );
-        }
-        return session.#engine.runScript(record, executionKey, true);
+        const engine = ScriptSession.#engineFor(session, record);
+        return engine.runScript(record, executionKey, true);
     }
     static drainJobs(session: ScriptSession): ScriptJobDrain {
         if (!(session instanceof ScriptSession) || !(#engine in session)) {
@@ -2649,6 +2597,14 @@ export function drainScriptJobs(session: ScriptSession): ScriptJobDrain {
 }
 export function evaluateScript(session: ScriptSession, record: ExecutableScript): ScriptEvaluation {
     return ScriptSession.evaluate(session, record);
+}
+// Dependency linking and evaluation order belong to the module graph. This entry
+// evaluates a linked body: synchronous completion, or a promise for a TLA body.
+export function evaluateModuleBody(
+    session: ScriptSession,
+    record: ExecutableScript,
+): ScriptEvaluation {
+    return ScriptSession.evaluate(session, record, true);
 }
 export function evaluateHostScript(
     session: ScriptSession,
@@ -3344,7 +3300,7 @@ class ExecutionEngine {
                     throw new Error("Script new.target AST requires Script execution");
                 }
                 const environment = this.#thisEnvironment(this.#active().lexical);
-                if (environment === null) {
+                if (environment === null || environment.kind === "module") {
                     throw new Error("missing new.target function environment");
                 }
                 return normal(environment.newTarget);
@@ -3943,6 +3899,7 @@ class ExecutionEngine {
         key: ExecutionKey,
         observed: boolean,
         nested = false,
+        module = false,
     ): ObservedScriptEvaluation {
         if (key !== executionKey || !this.#script) {
             throw new Error("invalid Script entry");
@@ -3951,10 +3908,15 @@ class ExecutionEngine {
             throw new Error("Script session already active");
         }
         const state = ExecutableScript.state(record, key);
-        if (state.module !== null) {
-            throw new Error("Module record requires module evaluation");
+        if ((state.module !== null) !== module) {
+            throw new Error(
+                module ? "Module record required" : "Module record requires module evaluation",
+            );
         }
         const realm = state.realm;
+        const environment: ScriptEnvironment = module
+            ? record.moduleEnvironment()
+            : { kind: "global", record: realm.globalEnvironment };
         const savedRealm = this.activeContext.realm;
         const savedFrame = this.#frame,
             savedLegacy = this.#legacyGlobalFunctions,
@@ -3963,28 +3925,29 @@ class ExecutionEngine {
         this.#inspectionSource = null;
         const savedCalls = this.calls,
             savedDepth = this.depth;
-        const global: ScriptEnvironment = { kind: "global", record: realm.globalEnvironment };
         this.#abrupt = null;
         this.#lastAbrupt = null;
         this.#frame = {
             realm,
             record,
             scopeId: 0,
-            lexical: global,
-            variable: global,
+            lexical: environment,
+            variable: environment,
             strict: state.plan.strictness.strict,
-            thisValue: realm.globalThisValue,
+            thisValue: module ? UNDEFINED : realm.globalThisValue,
             function: null,
             privateEnvironment: null,
             phase: "instantiation",
         };
         this.activeContext.realm = realm;
         try {
-            const setup = record.instantiateGlobals(
-                realm.globalEnvironment,
-                this.context,
-                this.#legacyGlobalFunctions,
-            );
+            const setup = module
+                ? record.initializeModuleFunctions(this.context)
+                : record.instantiateGlobals(
+                      realm.globalEnvironment,
+                      this.context,
+                      this.#legacyGlobalFunctions,
+                  );
             if (setup.type === "throw") {
                 this.#capture(setup);
                 return this.#observeEvaluation(
@@ -3994,6 +3957,13 @@ class ExecutionEngine {
             }
             const f = this.#active();
             this.#frame = { ...f, phase: "body" };
+            if (state.module !== null) {
+                const completion = this.#executeModuleBody(
+                    record,
+                    state.module.syntax.hasTopLevelAwait,
+                );
+                return this.#observeEvaluation({ phase: "body", completion }, observed);
+            }
             const result = this.#list(ExecutableScript.readRoot(record, key));
             if (result.type === "throw") {
                 this.#capture(result);
@@ -5078,6 +5048,10 @@ class ExecutionEngine {
         stmt: Extract<Stmt, { kind: "let" | "const" }>,
         sequences: GeneratorFrame[] | null,
     ): ScriptStatementCompletion {
+        const inferredName =
+            this.#active().lexical.kind === "module" && stmt.name === "*default*"
+                ? "default"
+                : stmt.name;
         const disposal = stmt.kind === "const" ? stmt.disposal : undefined;
         if (
             stmt.init !== null &&
@@ -5093,10 +5067,10 @@ class ExecutionEngine {
                     loc: stmt.loc,
                     disposal,
                 },
-                stmt.name,
+                inferredName,
             );
         }
-        const result = stmt.init === null ? normal() : this.#value(stmt.init, stmt.name);
+        const result = stmt.init === null ? normal() : this.#value(stmt.init, inferredName);
         if (result.type === "throw") {
             const abrupt: ThrowCompletion = result;
             return abrupt;
@@ -6832,6 +6806,21 @@ class ExecutionEngine {
             this.activeContext.realm = callerRealm;
         }
     }
+    #executeModuleBody(record: ExecutableScript, asynchronous: boolean): ValueCompletion {
+        const frame = this.#active();
+        const body = ExecutableScript.readRoot(record, executionKey);
+        if (!asynchronous) {
+            const result = this.#runContinuation(bodyContinuation(frame, body), "next", UNDEFINED);
+            if (result.type !== "normal" && result.type !== "throw") {
+                throw new Error("suspension in synchronous module body");
+            }
+            return result;
+        }
+        const capability = intrinsicPromiseCapability(frame.realm);
+        const activation = new AsyncActivation(executionKey, frame.realm, capability, frame, body);
+        const started = this.#resumeAsync(activation, "next", UNDEFINED, { line: 1, column: 1 });
+        return started.type === "throw" ? started : normal(capability.promise);
+    }
     #executeAsyncFunction(
         callee: GuestObject,
         fn: ScriptGuestCallable,
@@ -6852,7 +6841,8 @@ class ExecutionEngine {
             executionKey,
             fn.realm,
             capability,
-            prepared.activation,
+            prepared.activation.frame,
+            prepared.activation.body,
         );
         const started = this.#resumeAsync(activation, "next", UNDEFINED, loc);
         return started.type === "throw" ? started : normal(capability.promise);
@@ -7054,11 +7044,12 @@ class ExecutionEngine {
     }
     #thisEnvironment(
         environment: ScriptEnvironment,
-    ): ScriptFunctionEnvironment | ScriptClassInitializationEnvironment | null {
+    ): ScriptFunctionEnvironment | ScriptClassInitializationEnvironment | ModuleEnvironment | null {
         let current = environment;
         while (current.kind !== "global") {
             if (
                 current.kind === "class-initializer" ||
+                current.kind === "module" ||
                 (current.kind === "function" && current.callable.thisMode !== "lexical")
             ) {
                 return current;
@@ -7101,25 +7092,13 @@ class ExecutionEngine {
                 privateNames.push(name);
             }
         }
-        let superContext: SuperContext = "none";
-        if (
-            functionEnvironment?.kind === "function" &&
-            functionEnvironment.callable.isDerivedClassConstructor
-        ) {
-            superContext = "derived";
-        } else if (
-            functionEnvironment?.kind === "class-initializer" ||
-            (functionEnvironment !== null && functionEnvironment.callable.homeObject !== null)
-        ) {
-            superContext = "method";
-        }
         const prepared = ExecutableScript.prepare(
             { id: "<eval>", text: input.value },
             realm,
             true,
             direct && saved.strict,
-            functionEnvironment !== null,
-            superContext,
+            functionEnvironment !== null && functionEnvironment.kind !== "module",
+            evalSuperContext(functionEnvironment),
             privateNames,
         );
         if (prepared.kind === "profile-rejected") {

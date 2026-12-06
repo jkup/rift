@@ -47,6 +47,7 @@ import {
 import {
     parseLetExpressionStatement,
     parseDeclarationList,
+    parseVarDeclaration,
     declarationLoopAudit,
     resourceDeclarationAhead,
     type ParsedDeclarationList,
@@ -951,25 +952,14 @@ export class Parser {
                   this,
                   allowIn,
                   loopHead,
-                  this.asyncContext && this.functions !== 0,
+                  this.asyncContext,
+                  this.superContext,
+                  this.moduleSyntax,
               )
             : parseDeclarationList(this, allowIn, loopHead);
     }
     varDeclaration(allowIn: boolean): VarStmt {
-        const token = this.take();
-        const bindings: ParsedBinding[] = [];
-        do {
-            bindings.push(this.binding(1, allowIn));
-        } while (this.error === null && this.eat(","));
-        this.bindings.set(token.start, bindings);
-        return {
-            kind: "var",
-            loc: token.loc,
-            declarations: bindings.map((binding) => ({
-                name: binding.site.name,
-                init: binding.init,
-            })),
-        };
+        return parseVarDeclaration(this, allowIn);
     }
     arrayBindingPattern(bindings: ParsedBinding[]): ArrayPattern {
         const loc = this.current().loc;

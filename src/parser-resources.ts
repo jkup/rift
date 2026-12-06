@@ -1,3 +1,5 @@
+import type { ModuleSyntax } from "./module-syntax.js";
+import type { SuperContext } from "./syntax.js";
 import type { Parser } from "./parser.js";
 import {
     patternDeclaration,
@@ -14,13 +16,19 @@ export function parseResourceDeclarationList(
     allowIn: boolean,
     loopHead: boolean,
     asynchronous: boolean,
+    superContext: SuperContext,
+    module: ModuleSyntax | null,
 ): ParsedDeclarationList {
     const keyword = parser.take();
     const disposal = keyword.text === "await" ? "async" : "sync";
     if (disposal === "async") {
         parser.expect("using");
-        if (!asynchronous) {
+        const moduleBody = module !== null && parser.functions === 0 && superContext === "none";
+        if (!asynchronous || (parser.functions === 0 && !moduleBody)) {
             parser.grammarFailure("await using requires an async body", keyword.loc);
+        }
+        if (moduleBody) {
+            module.hasTopLevelAwait = true;
         }
     }
     const declarations: Stmt[] = [],

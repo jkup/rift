@@ -1,3 +1,4 @@
+import type { VarStmt } from "./syntax.js";
 import type { Parser } from "./parser.js";
 import type { Token } from "./lexer.js";
 import type { ParsedBinding } from "./script-declarations.js";
@@ -280,4 +281,21 @@ export function parseLetExpressionStatement(parser: Parser, bounded: boolean): S
     const expression = parser.expression(0);
     parser.statementTerminator();
     return { kind: "expression", loc: keyword.loc, expression };
+}
+
+export function parseVarDeclaration(parser: Parser, allowIn: boolean): VarStmt {
+    const token = parser.take();
+    const bindings: ParsedBinding[] = [];
+    do {
+        bindings.push(parser.binding(1, allowIn));
+    } while (parser.error === null && parser.eat(","));
+    parser.bindings.set(token.start, bindings);
+    return {
+        kind: "var",
+        loc: token.loc,
+        declarations: bindings.map((binding) => ({
+            name: binding.site.name,
+            init: binding.init,
+        })),
+    };
 }
