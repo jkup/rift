@@ -1,3 +1,4 @@
+import { parseModuleDefault } from "./parser-module-default.js";
 import type { Parser } from "./parser.js";
 import type { ModuleSyntax } from "./module-syntax.js";
 import type { Stmt, DestructuringPattern, Location } from "./syntax.js";
@@ -25,12 +26,7 @@ export function parseModuleExport(parser: Parser, module: ModuleSyntax): Stmt {
         return { kind: "empty", loc: keyword.loc };
     }
     if (parser.at("default")) {
-        parser.fail(
-            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-            "default export preparation is not available",
-            parser.current().loc,
-        );
-        return { kind: "empty", loc: keyword.loc };
+        return parseModuleDefault(parser, module);
     }
     if (!["var", "let", "const", "function", "class", "async"].includes(parser.current().text)) {
         parser.grammarFailure("expected export declaration", parser.current().loc);

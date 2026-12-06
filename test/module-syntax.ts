@@ -59,6 +59,19 @@ for (const source of [
     "async function f(){await 1;} export {f};",
     "const obj={await:1, import:'x', export:'y'}; export {obj};",
     "export const matcher=/import|export/; export const text='import export';",
+    "export default 1;",
+    "export default function(){}",
+    "export default function named(){} export {named};",
+    "export default function*(){}",
+    "export default async function(){}",
+    "export default async function* named(){} export {named};",
+    "export default class {}",
+    "export default class Named {} export {Named};",
+    "export default class extends null {}",
+    "export default ()=>1;",
+    "export default (function inner(){});",
+    "export default await 1;",
+    "export default async\nfunction separate(){}",
 ]) {
     ready(source);
 }
@@ -97,6 +110,10 @@ for (const source of [
     "return 1;",
     "{ import x from 'dep'; }",
     "function f(){export let x;}",
+    "export default;",
+    "export default 1,2;",
+    "export default var x;",
+    "export default function await(){}",
 ]) {
     check(parse(source).kind === "blocked", "reject " + source);
 }
@@ -112,6 +129,10 @@ for (const source of [
     "export * as x from 'dep'; export {y as x} from 'other';",
     "export {missing};",
     "{let local;} export {local};",
+    "export default 1; export default 2;",
+    "export default function f(){}; let f;",
+    "export default (function inner(){}); export {inner};",
+    "export default function(){}; export {value as default} from 'dep';",
 ]) {
     const result = parse(source);
     check(
@@ -147,6 +168,28 @@ check(
 check(ready("await 1;").syntax.hasTopLevelAwait, "top-level await flag");
 check(ready("for await (let x of []){}").syntax.hasTopLevelAwait, "top-level for-await flag");
 check(!ready("async function f(){await 1;}").syntax.hasTopLevelAwait, "nested await is separate");
+const anonymousDefault = ready("export default function(){}");
+check(
+    anonymousDefault.bodyPlan.declarations[0].kind === "function" &&
+        anonymousDefault.bodyPlan.declarations[0].site.name === "*default*" &&
+        anonymousDefault.bodyPlan.functions[0].declaration === 0,
+    "anonymous default function is hoisted",
+);
+const namedDefault = ready("export default function named(){}");
+const namedExport = namedDefault.syntax.exports[0];
+check(
+    namedExport.kind === "local" &&
+        namedExport.exportName === "default" &&
+        namedExport.localName === "named",
+    "named default exports the live local binding",
+);
+const expressionDefault = ready("export default (function inner(){});");
+check(
+    expressionDefault.bodyPlan.declarations[0].kind === "const" &&
+        expressionDefault.bodyPlan.functions[0].declaration === null,
+    "default function expression is evaluated later",
+);
+check(ready("export default await 1;").syntax.hasTopLevelAwait, "awaited default value");
 const realm = new Realm((_line: string) => {}, "script");
 for (const source of ["import 'dep';", "export let x=1;", "await 1;"]) {
     check(
