@@ -657,6 +657,38 @@ test("rest and destructuring errors retain parse-only provenance", async () => {
     }
 });
 
+test("Test262 print exposes synchronous output and preserves conversion and realm behavior", async () => {
+    const rows = await prepare(
+        "host-print",
+        "",
+        `
+        var descriptor = Object.getOwnPropertyDescriptor(globalThis, 'print');
+        assert.sameValue(descriptor.writable, true);
+        assert.sameValue(descriptor.enumerable, false);
+        assert.sameValue(descriptor.configurable, true);
+        assert.sameValue(print.length, 1);
+        var converted = 0;
+        var message = { [Symbol.toPrimitive]: function(hint) {
+            assert.sameValue(hint, 'string'); converted++; return 'root';
+        }};
+        var ignored = { toString: function() { throw new Test262Error('extra argument converted'); } };
+        assert.sameValue(print(message, ignored), undefined);
+        assert.sameValue(converted, 1);
+        assert.throws(RangeError, function() { print({ toString: function() { throw new RangeError(); } }); });
+        assert.throws(TypeError, function() { print(Symbol()); });
+        var other = $262.createRealm();
+        assert.sameValue(Object.getPrototypeOf(other.global.print), other.global.Function.prototype);
+        other.global.print('child');
+        print();
+    `,
+    );
+    for (const row of rows) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass", JSON.stringify(result));
+        assert.equal(result.output.replaceAll("\r\n", "\n"), "root\nchild\nundefined\n");
+    }
+});
+
 test("Test262 services preserve globals, realm identity, errors and buffer detachment", async () => {
     const rows = await prepare(
         "host-services",
@@ -1359,10 +1391,28 @@ test("declaration conflict certification preserves scope boundaries and sloppy A
             assert.equal((await executeTest(row, execution)).status, "pass", source);
         }
     }
+    const duplicateFunctions =
+        "{ function f() { return 1; } function f() { return 2; } assert.sameValue(f(), 2); } assert.sameValue(f(), 2);";
+    for (const row of await prepare(
+        "conflict-sloppy-block",
+        "flags: [noStrict]",
+        duplicateFunctions,
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+    for (const row of await prepare(
+        "conflict-strict-block",
+        "flags: [onlyStrict]\nnegative:\n  phase: parse\n  type: SyntaxError",
+        duplicateFunctions,
+    )) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass");
+        assert.equal(result.observation.testBodyEvaluated, false);
+    }
     for (const [index, source] of [
         'let x; let x; import("x");',
         "let x; let x; @",
-        "{ function f() {} function f() {} }",
+        '{ function f() {} function f() {} } import("veto");',
         "let x; let x; try {} catch (e) { let e; }",
     ].entries()) {
         for (const row of await prepare(

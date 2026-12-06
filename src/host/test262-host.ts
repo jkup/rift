@@ -1,3 +1,4 @@
+import { installTest262Print } from "./test262-print.js";
 import { Realm } from "../realm.js";
 import { GuestArrayBuffer } from "../binary-buffer.js";
 import { prepareBoundedScript, type ExecutableScript } from "../script-record.js";
@@ -38,6 +39,7 @@ export class Test262Host {
         private session: ScriptSession,
         private records: Map<ExecutableScript, string>,
         private realmIds: Map<Realm, string>,
+        private output: (text: string) => void,
     ) {}
 
     registrations(): NonNullable<ChildV2["host"]> {
@@ -108,6 +110,7 @@ export class Test262Host {
     }
 
     install(realm: Realm): GuestObject {
+        installTest262Print(realm, this.output);
         const host = realm.createObject();
         host.bootstrapDefine("global", {
             value: realm.globalThisValue,

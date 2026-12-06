@@ -34,6 +34,7 @@ import {
     scriptSourceSite,
     registeredRealmId,
     verifyObservedHistory,
+    verifyScriptCleanup,
 } from "./script-source-site.js";
 import type {
     ChildV2,
@@ -317,7 +318,9 @@ class Attempt {
         });
         this.session = session;
         if (this.test262) {
-            this.host = new Test262Host(session, this.records, this.realms);
+            this.host = new Test262Host(session, this.records, this.realms, (text: string) => {
+                console.log(text);
+            });
             this.host.install(this.realm);
         }
         let steps = 0;
@@ -341,15 +344,7 @@ class Attempt {
             try {
                 observed = evaluateScriptObserved(session, prepared.record);
             } finally {
-                const state = session.inspect();
-                check(
-                    state.active === null &&
-                        state.calls === 0 &&
-                        state.depth === 0 &&
-                        state.steps >= steps,
-                    "Script cleanup/budget",
-                );
-                steps = state.steps;
+                steps = verifyScriptCleanup(session, steps);
             }
             verifyObservedHistory(session, observed.source);
             if (

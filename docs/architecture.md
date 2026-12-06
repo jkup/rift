@@ -72,9 +72,9 @@ measurement is **83,484 / 103,352 (80.78%, 2026-12-04)**, including skips.
 | Proxy | Implemented within scope | All essential traps, revocation, target invariants, receiver forwarding, callable/constructible targets and array branding. Forwarding shares the execution depth budget. |
 | Iterator helpers | Partial | Public Iterator, Iterator.from, lazy map/filter/flatMap/take/drop/chunks/windows and eager toArray, forEach, some, every, find, reduce, includes and join. Iterator disposal is implemented; Iterator.zip and zipKeyed are not yet implemented. |
 | Error objects | Implemented | Standard error constructors, AggregateError and SuppressedError. |
-| Explicit resource management | Partial | Synchronous DisposableStack, including use, adopt, defer, move and disposal with suppressed errors. No using/await using declarations or AsyncDisposableStack. |
+| Explicit resource management | Implemented within scope | using and await using declarations, DisposableStack and AsyncDisposableStack, including suppressed errors and asynchronous disposal. |
 | Date and Temporal | Implemented within scope | Date defaults to UTC with selectable pinned IANA zones; Temporal supports ISO-calendar operations. |
-| RegExp | Partial | Unicode mode, property escapes, backreferences, lookaround, scoped modifiers, RegExp.escape and legacy compile/static accessors; no Unicode sets. |
+| RegExp | Implemented within scope | Unicode and Unicode-set modes, character and string properties, set operations, backreferences, lookaround, scoped modifiers, RegExp.escape and legacy compile/static accessors. Large quantifiers use counted loops; parsing and backtracking remain budgeted. |
 | WeakMap and WeakSet | Partial | Patched native compiler typed weak storage; no weak symbol keys. |
 | Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed and resizable buffers, transfer/detachment, views over the same buffer, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. SharedArrayBuffer, Atomics and immutable buffers remain unavailable. |
 | Modules and Intl | Unsupported | Explicitly skipped by the corpus runner. |

@@ -50,7 +50,9 @@ immediately: Rift has no external timer or I/O source that could settle it later
 Parse-negative bodies remain unevaluated and do not require async completion.
 Async harness controls run before any selected async variants.
 
-`$262.createRealm`, `global`, `evalScript` and `detachArrayBuffer` are supported.
+`print`, `$262.createRealm`, `global`, `evalScript` and `detachArrayBuffer` are supported.
+Synchronous print output is captured under the runner's output-byte limit; async
+attempts retain the completion protocol described above.
 Nested scripts share the execution session and budgets; source/realm registrations
 retain error provenance. Modules, agents, Intl, collection services and unsupported
 host features remain explicit skips. The host-service scan inspects references and

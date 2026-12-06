@@ -281,7 +281,7 @@
             "filename": "src/host/script-observation.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 1145
+            "value": 1140
         },
         {
             "filename": "src/host/script-observation.ts",
