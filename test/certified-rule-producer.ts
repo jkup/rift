@@ -70,7 +70,7 @@ for (const source of [
     "/[/;\nimport('unclosed-veto');",
     "import('initializer-veto'); 1__0;",
     "1__0; @",
-    "/a/v;",
+    "/a/v; import('unicode-set-veto');",
 ]) {
     const child = observeScripts({
         nonce: "blocked",

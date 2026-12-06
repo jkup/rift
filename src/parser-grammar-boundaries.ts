@@ -96,7 +96,10 @@ export function expressionListSeparator(parser: Parser, closing = ")"): boolean 
 
 export function parseRequiredOperand(parser: Parser, min = 0, allowIn = true): Expr {
     const token = parser.current();
-    if (token.kind === "eof" || [")", ";", ":", "}"].includes(token.text)) {
+    if (
+        token.kind === "eof" ||
+        (token.kind === "punct" && [")", ";", ":", "}"].includes(token.text))
+    ) {
         parser.grammarFailure(
             "unsupported or unexpected syntax: " + token.text,
             token.loc,

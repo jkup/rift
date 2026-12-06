@@ -389,7 +389,7 @@ for (const text of [
     "function*g(){(x=yield import('veto'))=>{}}",
     "async()=>{(x=await import('veto'))=>{}}",
     "(async function*(x=await import('veto')){});",
-    "(async function*(x=await /x/v){});",
+    "(async function*(x=await /x/v+import('veto')){});",
     "var --x=import('veto');",
     "(yield import('veto'))=1;",
     "/* var /* x */ =1; */\nimport('veto');",
@@ -578,6 +578,10 @@ for (const text of [
     "function async(){return Object}class C extends async(){}new C() instanceof Object",
     "var name;for(var f=()=>0 in(name=f.name,{})){}name==='f'",
     "var f=()=>{};typeof f==='function'",
+    "var x=0;if(')')x++;while('}') {x++;break;}do{x++;}while(false);x===3",
+    "var x=0;switch(':'){case ')':case ';':case '}':x=1;break;case ':':x=2;}x===2",
+    "var x;for(x in ';'){}x==='0'",
+    "var x;for(x of '}'){}x==='}'",
     "var f=()=>{},g=()=>1;g()===1",
     "var async=0;async\nx=>x;async===0",
     "function f(a,b){return a+b}f(1,2)===3",
@@ -650,4 +654,6 @@ for (const text of [
     );
 }
 
+negative("(async function*(x=await /x/v){});", false, "restricted-identifier");
+negative("(async function*(x=await /x/v){});", true, "restricted-identifier");
 console.log("Grammar boundary certification passed");
