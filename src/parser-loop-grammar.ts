@@ -1,5 +1,31 @@
 import type { Parser } from "./parser.js";
 import type { Expr } from "./syntax.js";
+import type { Location, SuperContext } from "./syntax.js";
+import type { ModuleSyntax } from "./module-syntax.js";
+
+export function validateForAwait(
+    parser: Parser,
+    awaited: boolean,
+    asynchronous: boolean,
+    superContext: SuperContext,
+    module: ModuleSyntax | null,
+    loc: Location,
+): void {
+    if (!awaited) {
+        return;
+    }
+    if (!asynchronous) {
+        parser.controlFailure("for-await requires an async body", loc, "parse.unexpected");
+    }
+    if (parser.functions !== 0) {
+        return;
+    }
+    if (module !== null && superContext === "none") {
+        module.hasTopLevelAwait = true;
+    } else {
+        parser.controlFailure("for-await is forbidden in a static block", loc, "parse.unexpected");
+    }
+}
 
 export function finishLoopHeader(parser: Parser, operand: Expr): Expr;
 export function finishLoopHeader(parser: Parser, operand: Expr | null): Expr | null;

@@ -1,3 +1,6 @@
+import { finishProgram } from "./parser-program.js";
+import { parseModuleBody } from "./parser-module-body.js";
+import type { ModuleSyntax } from "./module-syntax.js";
 import { classMethodValue, classFieldTerminator } from "./parser-class-methods.js";
 import {
     coverCall,
@@ -17,7 +20,7 @@ import {
 } from "./parser-expression-boundaries.js";
 import { parseStatementBoundary, parseStatement } from "./parser-statement-boundaries.js";
 import { parseTryStatement } from "./parser-try-statement.js";
-import { finishLoopHeader } from "./parser-loop-grammar.js";
+import { finishLoopHeader, validateForAwait } from "./parser-loop-grammar.js";
 import {
     propertyNameFailure,
     canInsertSemicolon,
@@ -33,7 +36,7 @@ import {
 import { parseSwitchStatement } from "./parser-switch-statement.js";
 import { parseFunctionDeclaration } from "./parser-function-declaration.js";
 import { expectFunctionParameters, methodAhead } from "./parser-function-grammar.js";
-import { parseResourceDeclarationList, containsResourceDeclaration } from "./parser-resources.js";
+import { parseResourceDeclarationList } from "./parser-resources.js";
 import { literalPropertyName, tokenLiteral } from "./parser-token-values.js";
 import { optionalChain } from "./parser-optional-chain.js";
 import {
@@ -185,7 +188,11 @@ export class Parser {
         private newTargetAllowed = false,
         private superContext: SuperContext = "none",
         private readonly lexer: Lexer | null = null,
-    ) {}
+        private readonly moduleSyntax: ModuleSyntax | null = null,
+    ) {
+        this.asyncContext = moduleSyntax !== null;
+        this.awaitIdentifierReserved = moduleSyntax !== null;
+    }
     private structuralPlan(): boolean {
         return this.purpose !== "legacy" && this.purpose !== "return-audit";
     }
@@ -326,33 +333,20 @@ export class Parser {
         this.fail({ kind: "unsupported-syntax", capabilityCode }, message, token.loc);
     }
     program(): ParseResult {
-        const body = this.list(false, []);
-        for (const statement of body) {
-            if (containsResourceDeclaration(statement)) {
-                this.grammarFailure("resource declarations require a local scope", statement.loc);
-            }
+        const body =
+            this.moduleSyntax === null
+                ? this.list(false, [])
+                : parseModuleBody(this, this.moduleSyntax);
+        if (this.moduleSyntax !== null && this.awaits.length !== 0) {
+            this.moduleSyntax.hasTopLevelAwait = true;
         }
-        for (const cover of this.objectCovers.values()) {
-            if (cover.unsupported !== null) {
-                this.expressionFailure(
-                    cover.unsupported.message,
-                    cover.unsupported.loc,
-                    cover.unsupported.reason,
-                );
-            }
-        }
-        if (this.privateSyntaxEnabled && this.error === null) {
-            for (const scope of this.privateScopes) {
-                const issue = scope.validate();
-                if (
-                    issue !== null &&
-                    (this.privateIssue === null || issue.site.start < this.privateIssue.site.start)
-                ) {
-                    this.privateIssue = issue;
-                }
-            }
-        }
-        return { body, error: this.error, rejection: this.rejection };
+        return finishProgram(
+            this,
+            body,
+            this.objectCovers,
+            this.privateScopes,
+            this.moduleSyntax !== null,
+        );
     }
     list(braced: boolean, parameters: string[]): Stmt[] {
         const body: Stmt[] = [];
@@ -609,16 +603,14 @@ export class Parser {
         }
         if (this.structuralPlan() && this.eat("for")) {
             const awaited = this.eat("await");
-            if (awaited && !this.asyncContext) {
-                this.controlFailure("for-await requires an async body", loc, "parse.unexpected");
-            }
-            if (awaited && this.functions === 0) {
-                this.controlFailure(
-                    "for-await is forbidden in a static block",
-                    loc,
-                    "parse.unexpected",
-                );
-            }
+            validateForAwait(
+                this,
+                awaited,
+                this.asyncContext,
+                this.superContext,
+                this.moduleSyntax,
+                loc,
+            );
             this.expect("(");
             let lexical: {
                 declarationKind: "let" | "const";
@@ -847,7 +839,7 @@ export class Parser {
                 token.text,
                 this.boundedPlan(),
                 this.yieldIdentifierReserved,
-                this.awaitIdentifierReserved,
+                this.awaitIdentifierReserved || this.moduleSyntax !== null,
             )
         );
     }
@@ -2567,7 +2559,7 @@ export class Parser {
         }
         if (token.text === "await") {
             return (
-                this.awaitIdentifierReserved &&
+                (this.awaitIdentifierReserved || this.moduleSyntax !== null) &&
                 (!this.asyncContext || [";", ")", "]", "}", ","].includes(this.current().text))
             );
         }

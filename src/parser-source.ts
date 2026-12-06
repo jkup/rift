@@ -1,3 +1,4 @@
+import type { ModuleSyntax } from "./module-syntax.js";
 import { unmatchedClosingBrace } from "./script-block-scope.js";
 import type { Token } from "./lexer.js";
 import { blockedReturnCoverage } from "./parser-audits.js";
@@ -59,13 +60,14 @@ export function parseStructuralSource(
     newTargetAllowed = false,
     superContext: SuperContext = "none",
     privateNames: readonly string[] = [],
+    module: ModuleSyntax | null = null,
 ): StructuralSource {
     if (audit !== "none" && (!bounded || nodes !== null)) {
         throw new Error("invalid structural audit purpose");
     }
     const lexer = createLexer(
         source.text,
-        true,
+        module === null ? true : "module",
         audit === "separator",
         audit === "token" || audit === "grammar",
     );
@@ -77,6 +79,7 @@ export function parseStructuralSource(
         newTargetAllowed,
         superContext,
         lexer,
+        module,
     );
     parser.allowOuterPrivateNames(privateNames);
     parser.privateSyntaxEnabled = bounded;

@@ -58,7 +58,7 @@ export type Lexer = {
 
 export function createLexer(
     source: string,
-    script = false,
+    script: boolean | "module" = false,
     separatorAudit = false,
     lexicalAudit = false,
 ): Lexer {
@@ -464,7 +464,7 @@ export function createLexer(
                         i === digitsStart ||
                         (bigint && i === digitsStart + 1) ||
                         digit(source.charAt(i)) ||
-                        identifierFollowsNumber(source, i, script)
+                        identifierFollowsNumber(source, i, script !== false)
                     ) {
                         fail(
                             { kind: "unsupported-syntax", capabilityCode: "lex.numeric-literal" },
@@ -500,7 +500,7 @@ export function createLexer(
                     !text.includes("8") &&
                     !text.includes("9")
                 ) {
-                    if (identifierFollowsNumber(source, i, script)) {
+                    if (identifierFollowsNumber(source, i, true)) {
                         fail(
                             { kind: "unsupported-syntax", capabilityCode: "lex.numeric-literal" },
                             "invalid legacy octal literal",
@@ -536,7 +536,7 @@ export function createLexer(
                     text += numericDigits(10, false, true);
                 }
                 const bigint =
-                    script &&
+                    script !== false &&
                     source.charAt(i) === "n" &&
                     !text.includes(".") &&
                     !text.includes("e") &&
@@ -552,7 +552,7 @@ export function createLexer(
                     );
                 }
                 if (
-                    identifierFollowsNumber(source, i, script) ||
+                    identifierFollowsNumber(source, i, script !== false) ||
                     (bigint && digit(source.charAt(i)))
                 ) {
                     fail(
