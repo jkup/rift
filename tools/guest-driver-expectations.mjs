@@ -1,5 +1,6 @@
 // Literal results shared by the Node and native guest driver lanes.
 export const guestDriverExpectations = {
+    "module-namespace": { stdout: "Module namespaces passed\n" },
     "module-environment": { stdout: "Module environments passed\n" },
     "disposable-resource": { stdout: "Disposable resources passed\n" },
     "async-disposable-stack": { stdout: "AsyncDisposableStack passed\n" },
