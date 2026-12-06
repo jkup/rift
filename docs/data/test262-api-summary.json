@@ -1,0 +1,60 @@
+{
+  "revision": "618e21822ff0a8c40c3aa439db0e315022e1676c",
+  "baselineRevision": "9535b845f99b787a68572aad73a62773a7c48c49",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "before": {
+    "skip": 8301,
+    "pass": 91795,
+    "resource-limit": 1445,
+    "fail": 954,
+    "unsupported": 857
+  },
+  "after": {
+    "skip": 8301,
+    "pass": 92459,
+    "resource-limit": 1457,
+    "fail": 278,
+    "unsupported": 857
+  },
+  "knownVariants": 103352,
+  "passPercent": 89.46029104419847,
+  "netPassGain": 664,
+  "percentagePointGain": 0.6424645870423408,
+  "transitions": {
+    "fail -> pass": 664,
+    "fail -> resource-limit": 12
+  },
+  "regressionCount": 0,
+  "regressions": [],
+  "gainsByArea": {
+    "built-ins/Array": 186,
+    "built-ins/Error": 68,
+    "built-ins/Iterator": 216,
+    "built-ins/Math": 20,
+    "built-ins/Promise": 174
+  },
+  "limitsAndFeaturePolicyMatch": true,
+  "variantIdentitiesAndSourceHashesMatch": true,
+  "inputSnapshotHashesMatch": true,
+  "nodeGuestSuite": {
+    "initialPassed": 1056,
+    "total": 1060,
+    "skips": 0,
+    "initialFailures": [
+      "harness-errors-a/eleven",
+      "harness-errors-a/seven",
+      "script-realm-bootstrap-other",
+      "script-realm-bootstrap-seed"
+    ],
+    "inventoryCorrectionsVerifiedInNodeAndNative": 4,
+    "fullSuiteRerunAfterInventoryCorrections": false
+  },
+  "timing": {
+    "totalMs": 729600.3603000001,
+    "buildMs": 20968.183399999994,
+    "executionMs": 613597.6744
+  },
+  "baselineReportSha256": "5419c5bca1938df76e58194262fdffdff9f2641a405fb99a77275b8d4ee97ef4",
+  "reportSha256": "071737ea563aeafa44a73a2b4106193c5aab110863655f455e25e7c151ac9d91",
+  "driverSha256": "a661571efe5d140a50cce1ca8d54dbc39345ee0b8afb1e762ba24850655ab24f"
+}

@@ -1,7 +1,7 @@
 # JavaScript support: current Test262 results
 
-**91,795 / 103,352 variants passed (88.82%) on 2026-12-06.**
-This is the latest full local measurement of Rift source revision `9535b845`, using the Windows x64 native driver.
+**92,459 / 103,352 variants passed (89.46%) on 2026-12-06.**
+This is the latest full local measurement of Rift source revision `618e2182`, using the Windows x64 native driver.
 It does not establish complete ECMAScript support, a Node-lane conformance score,
 or the capabilities of older downloadable previews. The [feature table](architecture.md#supported-features-and-limits)
 describes implemented functionality and its limits.
@@ -16,7 +16,7 @@ proposal tests, so this percentage is not a stable score for an ECMAScript editi
 | Corpus area | Pass / all | Passed / total |
 | --- | ---: | ---: |
 | annexB | 94.4% | 1,300 / 1,377 |
-| built-ins | 92.5% | 43,871 / 47,453 |
+| built-ins | 93.9% | 44,535 / 47,453 |
 | harness | 95.7% | 224 / 234 |
 | intl402 | 0.0% | 0 / 6,788 |
 | language | 98.1% | 43,862 / 44,709 |
@@ -24,11 +24,11 @@ proposal tests, so this percentage is not a stable score for an ECMAScript editi
 
 | Outcome | Variants | Share of all variants |
 | --- | ---: | ---: |
-| pass | 91,795 | 88.82% |
-| fail | 954 | 0.92% |
+| pass | 92,459 | 89.46% |
+| fail | 278 | 0.27% |
 | unsupported | 857 | 0.83% |
 | skip | 8,301 | 8.03% |
-| resource-limit | 1,445 | 1.40% |
+| resource-limit | 1,457 | 1.41% |
 | harness-error | 0 | 0.00% |
 | crash | 0 | 0.00% |
 
@@ -44,27 +44,45 @@ resource stops mean this is not a clean full-suite pass.
 The [resource-limit investigation](test262-resource-limits.md) groups the remaining
 guards and records larger-budget diagnostics separately from this score.
 
-## Script, RegExp and module integration (2026-12-06)
+## Async arrays, joint iterators and additional built-ins (2026-12-06)
 
-The full run adds **7,581 passing variants (+7.34 percentage points)** over the
-December 5 baseline, with **zero pass regressions**. Variant identities, source
-hashes, execution limits and feature policy match. Module execution is now enabled;
-718 previously skipped variants pass, 105 are unsupported, nine fail and 11 remain
-skipped for other host requirements. See the [comparison data](data/test262-subsystems-summary.json).
+The full run adds **664 passing variants (+0.64 percentage points)** over
+revision `9535b845`, with **zero pass regressions**. All variant identities, source
+hashes, input snapshots, execution limits and feature policy match. See the
+[comparison data](data/test262-api-summary.json).
+
+| Implemented unit | Newly passing variants |
+| --- | ---: |
+| Array.fromAsync | 186 |
+| Iterator.concat, zip and zipKeyed | 216 |
+| Promise.allKeyed and allSettledKeyed | 174 |
+| Error.prototype.stack | 68 |
+| Math.sumPrecise | 20 |
+
+Twelve joint-iterator variants now reach resource guards instead of failing. All
+twelve pass in separate larger-budget diagnostics; those passes are excluded from
+this score. The [resource audit](test262-resource-limits.md) records the evidence.
+Error stack strings capture the guest creation site; full call chains and async
+ancestry remain outside the implementation's scope.
 
 The fresh native driver passed static-only compilation, separate zero-dynamic
-coverage and all 24 assertion, async and module harness controls. This run does not
-include a fresh full Node guest-suite measurement. ICU4X bridge work is committed,
-but guest Intl and non-ISO Temporal integration remain unfinished; all 6,788
-intl402 variants remain explicitly skipped.
+coverage and all 24 assertion, async and module harness controls. The full Node
+guest suite initially passed **1,056/1,060 cases with no skips**. Its four
+failures were stale Array constructor and Error prototype inventories; after adding the new
+properties to the explicit assertions, all four affected cases passed focused
+Node/native reruns. The full Node suite was not repeated after those test-only
+corrections. Each new API also has a passing focused Node/native driver. Guest Intl
+and non-ISO Temporal integration remain unfinished; all 6,788 intl402 variants
+remain explicitly skipped. The subsequent inventory correction changes tests only;
+the semantic source is identical to the measured revision.
 
 ## Time and reproducibility
 
 | Measurement | Wall time |
 | --- | ---: |
-| Total runner time | 685.0 seconds |
-| Native driver build and coverage | 69.8 seconds |
-| Variant execution | 551.8 seconds |
+| Total runner time | 729.6 seconds |
+| Native driver build and coverage | 21.0 seconds |
+| Variant execution | 613.6 seconds |
 
 - Test262 revision: [`2e58f87d`](https://github.com/tc39/test262/commit/2e58f87d8350ad51224617a041c6e041d52f8444), clean checkout.
 - Windows x64, Node v26.13.0, **8 workers**; command: `npm run test262 -- --jobs 8`.
@@ -72,9 +90,10 @@ intl402 variants remain explicitly skipped.
   evaluation depth 256, 100,000 source units, 10,000 ms deadline and 1 MiB output cap per variant.
 - Pinned compiler, static-only build, separate zero-dynamic coverage and all 24 assertion/async/module controls passed.
 
-This is one run, not a benchmark average; timing is not a performance comparison. The [current JSON summary](data/test262-summary.json)
+Other validation ran concurrently. This is one run, not a benchmark average;
+timing is not a performance comparison. The [current JSON summary](data/test262-summary.json)
 records counts, groups, limits, policy, environment and report/driver hashes. The raw
-report remains local at `build/test262-runs/run-VPY3Xg/report.json`; no archive for this run is
+report remains local at `build/test262-runs/run-UtfRxB/report.json`; no archive for this run is
 published. The [November 22 snapshot](test262-2026-11-22.md) is historical.
 
 ## Results by API
@@ -88,7 +107,7 @@ cancellations; the JSON retains separate categories.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | AbstractModuleSource | 0.0% | 0 | 0 | 8 | 0 | 0 | 0 |
 | AggregateError | 100.0% | 50 | 0 | 0 | 0 | 0 | 0 |
-| Array | 96.2% | 5,889 | 186 | 0 | 0 | 44 | 0 |
+| Array | 99.3% | 6,075 | 0 | 0 | 0 | 44 | 0 |
 | ArrayBuffer | 83.7% | 370 | 48 | 24 | 0 | 0 | 0 |
 | ArrayIteratorPrototype | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
 | AsyncDisposableStack | 100.0% | 208 | 0 | 0 | 0 | 0 | 0 |
@@ -107,7 +126,7 @@ cancellations; the JSON retains separate categories.
 | DisposableStack | 100.0% | 186 | 0 | 0 | 0 | 0 | 0 |
 | encodeURI | 77.4% | 48 | 0 | 0 | 0 | 14 | 0 |
 | encodeURIComponent | 80.6% | 50 | 0 | 0 | 0 | 12 | 0 |
-| Error | 63.4% | 118 | 68 | 0 | 0 | 0 | 0 |
+| Error | 100.0% | 186 | 0 | 0 | 0 | 0 | 0 |
 | eval | 100.0% | 20 | 0 | 0 | 0 | 0 | 0 |
 | FinalizationRegistry | 0.0% | 0 | 0 | 94 | 0 | 0 | 0 |
 | Function | 97.4% | 870 | 21 | 0 | 0 | 2 | 0 |
@@ -117,18 +136,18 @@ cancellations; the JSON retains separate categories.
 | Infinity | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
 | isFinite | 100.0% | 30 | 0 | 0 | 0 | 0 | 0 |
 | isNaN | 100.0% | 30 | 0 | 0 | 0 | 0 | 0 |
-| Iterator | 83.3% | 1,140 | 228 | 0 | 0 | 0 | 0 |
+| Iterator | 99.1% | 1,356 | 0 | 0 | 0 | 12 | 0 |
 | JSON | 100.0% | 332 | 0 | 0 | 0 | 0 | 0 |
 | Map | 99.5% | 403 | 0 | 2 | 0 | 0 | 0 |
 | MapIteratorPrototype | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
-| Math | 96.0% | 628 | 20 | 0 | 0 | 6 | 0 |
+| Math | 99.1% | 648 | 0 | 0 | 0 | 6 | 0 |
 | NaN | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
 | NativeErrors | 100.0% | 188 | 0 | 0 | 0 | 0 | 0 |
 | Number | 99.7% | 678 | 2 | 0 | 0 | 0 | 0 |
 | Object | 99.9% | 6,792 | 0 | 6 | 0 | 4 | 0 |
 | parseFloat | 98.1% | 106 | 0 | 0 | 0 | 2 | 0 |
 | parseInt | 94.5% | 104 | 0 | 0 | 0 | 6 | 0 |
-| Promise | 88.1% | 1,284 | 174 | 0 | 0 | 0 | 0 |
+| Promise | 100.0% | 1,458 | 0 | 0 | 0 | 0 | 0 |
 | Proxy | 100.0% | 607 | 0 | 0 | 0 | 0 | 0 |
 | Reflect | 100.0% | 306 | 0 | 0 | 0 | 0 | 0 |
 | RegExp | 75.9% | 2,850 | 0 | 0 | 0 | 906 | 0 |
@@ -346,6 +365,20 @@ row, outcomes and skip reasons from that same report, and update this page and
 Keep historical comparisons dated and distinguish source results from release binaries.
 
 ## Historical implementation comparisons
+
+### Script, RegExp and module integration (2026-12-06)
+
+The full run adds **7,581 passing variants (+7.34 percentage points)** over the
+December 5 baseline, with **zero pass regressions**. Variant identities, source
+hashes, execution limits and feature policy match. Module execution is now enabled;
+718 previously skipped variants pass, 105 are unsupported, nine fail and 11 remain
+skipped for other host requirements. See the [comparison data](data/test262-subsystems-summary.json).
+
+The fresh native driver passed static-only compilation, separate zero-dynamic
+coverage and all 24 assertion, async and module harness controls. This run does not
+include a fresh full Node guest-suite measurement. ICU4X bridge work is committed,
+but guest Intl and non-ISO Temporal integration remain unfinished; all 6,788
+intl402 variants remain explicitly skipped.
 
 ### Parser early errors (2026-12-05)
 

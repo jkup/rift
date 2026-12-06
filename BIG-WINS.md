@@ -2,7 +2,7 @@
 
 When you finish and verify an item, delete its section from this file. When you finish the last item, delete `BIG-WINS.md` itself.
 
-The [current full native report](docs/test262.md) passed **91,795 of 103,352 variants (88.82%) on 2026-12-06**, including skips in the denominator. This adds 7,581 passes over the December 5 baseline with zero pass regressions. Script, RegExp and standard module work is integrated. ICU4X foundation work is committed but is not yet enabled in the guest Intl or non-ISO Temporal APIs.
+The [current full native report](docs/test262.md) passed **92,459 of 103,352 variants (89.46%) on 2026-12-06**, including skips in the denominator. This adds 664 passes over revision `9535b845` with zero pass regressions. The small API additions and [resource-limit investigation](docs/test262-resource-limits.md) are complete. Script, RegExp and standard module work is integrated. ICU4X foundation work is committed but is not yet enabled in the guest Intl or non-ISO Temporal APIs.
 
 Counts below come from that full run and identify observed blockers, not guaranteed gains. Proposal APIs are included in this corpus; completing this backlog does not establish conformance to a particular ECMAScript edition. Keep the same corpus revision, feature policy and execution limits for comparisons. Complete and verify each unit before moving to the next.
 

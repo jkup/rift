@@ -1,10 +1,10 @@
 {
   "date": "2026-12-06",
-  "riftRevision": "9535b845f99b787a68572aad73a62773a7c48c49",
+  "riftRevision": "618e21822ff0a8c40c3aa439db0e315022e1676c",
   "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
-  "reportSha256": "5419c5bca1938df76e58194262fdffdff9f2641a405fb99a77275b8d4ee97ef4",
+  "reportSha256": "071737ea563aeafa44a73a2b4106193c5aab110863655f455e25e7c151ac9d91",
   "selectionSha256": "95e99e123fec5a2c7f160698e14f2955afda5f3704b05a03e62b56e5a39731d4",
-  "driverSha256": "12933280a39df3ca0def0ba34c14a8b6efb416c851462b19cf4d728c4857f2d6",
+  "driverSha256": "a661571efe5d140a50cce1ca8d54dbc39345ee0b8afb1e762ba24850655ab24f",
   "environment": {
     "platform": "win32",
     "arch": "x64",
@@ -34,9 +34,9 @@
     }
   },
   "timing": {
-    "totalMs": 684956.1304,
-    "buildMs": 69831.69889999999,
-    "executionMs": 551809.5228
+    "totalMs": 729600.3603000001,
+    "buildMs": 20968.183399999994,
+    "executionMs": 613597.6744
   },
   "discoveredFiles": 53795,
   "selectedFiles": 53795,
@@ -44,9 +44,9 @@
   "unknownVariantFiles": 0,
   "counts": {
     "skip": 8301,
-    "pass": 91795,
-    "resource-limit": 1445,
-    "fail": 954,
+    "pass": 92459,
+    "resource-limit": 1457,
+    "fail": 278,
     "unsupported": 857
   },
   "exitCode": 1,
@@ -98,8 +98,7 @@
       "area": "built-ins/Array",
       "total": 6119,
       "counts": {
-        "pass": 5889,
-        "fail": 186,
+        "pass": 6075,
         "resource-limit": 44
       }
     },
@@ -243,8 +242,7 @@
       "area": "built-ins/Error",
       "total": 186,
       "counts": {
-        "pass": 118,
-        "fail": 68
+        "pass": 186
       }
     },
     {
@@ -316,8 +314,8 @@
       "area": "built-ins/Iterator",
       "total": 1368,
       "counts": {
-        "fail": 228,
-        "pass": 1140
+        "pass": 1356,
+        "resource-limit": 12
       }
     },
     {
@@ -346,9 +344,8 @@
       "area": "built-ins/Math",
       "total": 654,
       "counts": {
-        "pass": 628,
-        "resource-limit": 6,
-        "fail": 20
+        "pass": 648,
+        "resource-limit": 6
       }
     },
     {
@@ -402,8 +399,7 @@
       "area": "built-ins/Promise",
       "total": 1458,
       "counts": {
-        "pass": 1284,
-        "fail": 174
+        "pass": 1458
       }
     },
     {
@@ -1714,9 +1710,9 @@
       "total": 47453,
       "counts": {
         "skip": 1370,
-        "pass": 43871,
-        "fail": 927,
-        "resource-limit": 1238,
+        "pass": 44535,
+        "resource-limit": 1250,
+        "fail": 251,
         "unsupported": 47
       }
     },
@@ -1764,6 +1760,6 @@
     "zeroDynamicCoverage": true,
     "verdict": "PASS"
   },
-  "rawReportLocalPath": "build/test262-runs/run-VPY3Xg/report.json",
+  "rawReportLocalPath": "build/test262-runs/run-UtfRxB/report.json",
   "rawReportPublication": "Local report; no release asset is linked for this run. The 2026-11-22 evidence release is historical."
 }
