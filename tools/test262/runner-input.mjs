@@ -1,7 +1,8 @@
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { metadata, variants, localBytes, sha256, blobHash } from "./input.mjs";
+import { metadata, variants, localBytes, safePath, sha256, blobHash } from "./input.mjs";
 import { needsUnsupportedHost } from "./host-services.mjs";
+import { snapshotModuleInputs } from "./module-inputs.mjs";
 
 const decode = (bytes) => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
 
@@ -64,7 +65,23 @@ export function sourceUnit(bytes, path, role, ordinal, variant = "raw") {
 // immutable inputs, never a mutable external checkout during execution.
 export function inputStore(corpus, directory) {
     const includes = new Map();
+    let modules = null;
+    let started = false;
+    function freezeModules() {
+        if (modules === null) {
+            if (started) {
+                throw new Error("Module inputs must be frozen before preparing any source");
+            }
+            modules = snapshotModuleInputs(corpus, join(directory, "modules"));
+        }
+        return modules;
+    }
+    async function inputBytes(path, prefix = "test/") {
+        safePath(path, prefix);
+        return modules === null ? localBytes(corpus, path, prefix) : (await modules).read(path);
+    }
     async function snapshot(bytes, path, role, variant = "raw") {
+        started = true;
         const value = sourceUnit(bytes, path, role, 0, variant);
         const file = join(directory, `${value.unit.transformedSha256}.js`);
         try {
@@ -77,10 +94,11 @@ export function inputStore(corpus, directory) {
         return { ...value, file };
     }
     async function include(name) {
+        started = true;
         if (!includes.has(name)) {
             includes.set(
                 name,
-                localBytes(corpus, `harness/${name}`, "harness/").then((bytes) =>
+                inputBytes(`harness/${name}`, "harness/").then((bytes) =>
                     snapshot(bytes, `harness/${name}`, "harness"),
                 ),
             );
@@ -119,8 +137,9 @@ export function inputStore(corpus, directory) {
         }
     }
     async function prepare(path, policy) {
+        started = true;
         try {
-            const bytes = await localBytes(corpus, path);
+            const bytes = await inputBytes(path);
             // YAML normalizes CR line endings; preserve the original source
             // bytes for execution, including tests of Function#toString.
             const meta = metadata(decode(bytes).replace(/\r\n?/g, "\n"), { allowRawModule: true });
@@ -132,7 +151,7 @@ export function inputStore(corpus, directory) {
             return [{ path, variant: null, status: "input-error", reason: error.message }];
         }
     }
-    return { prepare, snapshot, include };
+    return { prepare, snapshot, include, freezeModules };
 }
 
 export async function readPolicy() {
