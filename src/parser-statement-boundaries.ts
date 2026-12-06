@@ -1,3 +1,4 @@
+import { misplacedModuleDeclaration } from "./parser-module-placement.js";
 import { parseReservedAssignment } from "./parser-expression-boundaries.js";
 import type { Parser } from "./parser.js";
 import type { Stmt, BlockStmt } from "./syntax.js";
@@ -10,6 +11,10 @@ export function parseStatementBoundary(
 ): Stmt | null {
     const token = parser.current();
     const loc = token.loc;
+    const misplaced = misplacedModuleDeclaration(parser);
+    if (misplaced !== null) {
+        return misplaced;
+    }
     const assignment = bounded ? parseReservedAssignment(parser) : null;
     if (assignment !== null) {
         return assignment;

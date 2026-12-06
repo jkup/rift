@@ -1,3 +1,4 @@
+import { expectGrammarWord } from "./parser-grammar-boundaries.js";
 import type { Parser } from "./parser.js";
 import type { Token } from "./lexer.js";
 import type { DeclarationSite } from "./syntax.js";
@@ -51,5 +52,14 @@ function wellFormedExportName(name: string): boolean {
             return false;
         }
     }
+    return true;
+}
+
+export function consumeModuleWord(parser: Parser, word: string): boolean {
+    const token = parser.current();
+    if (token.kind !== "word" || token.text !== word) {
+        return false;
+    }
+    expectGrammarWord(parser, word);
     return true;
 }

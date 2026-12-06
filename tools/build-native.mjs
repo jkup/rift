@@ -18,7 +18,13 @@ requireZigVersion(pin.buildDependencies.zig);
 mkdirSync(join(root, "build/native"), { recursive: true });
 const run = (args) => runNativeCommand(scriptc, args, { cwd: root });
 const entries = [
-    ["test/json-module.ts", "test/import-call.ts", "test/module-loading.ts", "module-loading"],
+    [
+        "test/module-certification.ts",
+        "test/json-module.ts",
+        "test/import-call.ts",
+        "test/module-loading.ts",
+        "module-loading",
+    ],
     ["test/import-meta.ts", "import-meta"],
     ["test/module-evaluation.ts", "module-evaluation"],
     ["test/module-linker.ts", "module-linker"],

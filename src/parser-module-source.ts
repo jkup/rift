@@ -1,3 +1,4 @@
+import { certifyModuleSyntax } from "./parser-module-audit.js";
 import { ModuleSyntax } from "./module-syntax.js";
 import { parseStructuralSource } from "./parser-source.js";
 import { checkStrictSyntaxPlan } from "./parser-strict-syntax.js";
@@ -38,7 +39,7 @@ export function parseModulePreparation(
             kind: "blocked",
             goal: "Module",
             unit: source,
-            rejection: parsed.rejection,
+            rejection: certifyModuleSyntax(source, parsed.rejection, parsed.diagnostic),
             diagnostic: parsed.diagnostic,
         };
     }

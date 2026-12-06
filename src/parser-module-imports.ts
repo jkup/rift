@@ -2,12 +2,32 @@ import type { Parser } from "./parser.js";
 import type { ModuleSyntax, ImportAttribute } from "./module-syntax.js";
 import type { DeclarationSite, Stmt } from "./syntax.js";
 import { expectGrammarWord } from "./parser-grammar-boundaries.js";
-import { moduleBindingName, moduleExportName, validModuleBinding } from "./parser-module-names.js";
+import {
+    consumeModuleWord,
+    moduleBindingName,
+    moduleExportName,
+    validModuleBinding,
+} from "./parser-module-names.js";
 
 type PendingImport = { readonly importName: string | null; readonly local: DeclarationSite };
 
 export function parseModuleImport(parser: Parser, module: ModuleSyntax): Stmt {
     const keyword = parser.take();
+    const phase = parser.current();
+    const next = parser.token(parser.index + 1);
+    if (
+        phase.kind === "word" &&
+        phase.escaped !== true &&
+        ((phase.text === "source" && validModuleBinding(next) && next.text !== "from") ||
+            (phase.text === "defer" && next.kind === "punct" && next.text === "*"))
+    ) {
+        parser.fail(
+            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+            "import phase is unsupported",
+            phase.loc,
+        );
+        return { kind: "empty", loc: keyword.loc };
+    }
     const bindings: PendingImport[] = [];
     if (parser.current().kind !== "string") {
         if (!parser.at("*") && !parser.at("{")) {
@@ -38,7 +58,7 @@ function importClause(parser: Parser, bindings: PendingImport[]): void {
     while (parser.error === null && !parser.at("}") && parser.current().kind !== "eof") {
         const name = moduleExportName(parser);
         let local: DeclarationSite;
-        if (parser.eat("as")) {
+        if (consumeModuleWord(parser, "as")) {
             local = moduleBindingName(parser);
         } else {
             if (!validModuleBinding(name)) {

@@ -1,3 +1,4 @@
+import { parseSuperExpression } from "./parser-super-expression.js";
 import { parseImportCall } from "./parser-import-call.js";
 import { parseNewExpression } from "./parser-new-expression.js";
 import { parseImportMeta, parseNewTarget } from "./parser-import-meta.js";
@@ -191,7 +192,7 @@ export class Parser {
         private newTargetAllowed = false,
         private superContext: SuperContext = "none",
         private readonly lexer: Lexer | null = null,
-        private readonly moduleSyntax: ModuleSyntax | null = null,
+        readonly moduleSyntax: ModuleSyntax | null = null,
     ) {
         this.asyncContext = moduleSyntax !== null;
         this.awaitIdentifierReserved = moduleSyntax !== null;
@@ -2557,52 +2558,6 @@ export class Parser {
         }
         return token.text === "enum";
     }
-    private superExpression(loc: Location): Expr {
-        const member = this.at(".") || this.at("[");
-        const invalid = member ? this.superContext === "none" : this.superContext !== "derived";
-        if (invalid || (!member && !this.at("("))) {
-            if (member || this.at("(")) {
-                this.expressionFailure("super call requires a derived constructor", loc);
-            } else {
-                this.fail(
-                    { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-                    "super call requires a derived constructor",
-                    loc,
-                );
-            }
-            if (this.error !== null) {
-                return { kind: "literal", loc, value: null };
-            }
-        }
-        if (member) {
-            let key: Expr;
-            if (this.eat(".")) {
-                const token = this.take();
-                if (token.kind !== "word") {
-                    this.grammarFailure(
-                        "expected super property name",
-                        token.loc,
-                        "parse.property-name",
-                    );
-                }
-                key = { kind: "literal", loc: token.loc, value: token.text };
-            } else {
-                this.take();
-                key = this.expression(0);
-                this.expect("]");
-            }
-            return { kind: "super-member", loc, key };
-        }
-        this.take();
-        const args: Argument[] = [];
-        if (!this.at(")")) {
-            do {
-                args.push(this.argument());
-            } while (this.error === null && this.eat(",") && !this.at(")"));
-        }
-        this.expect(")");
-        return { kind: "super-call", loc, args };
-    }
     private literal(token: Token): Expr {
         const literal = tokenLiteral(token);
         if (token.kind !== "string" && this.purpose === "bounded-numeric-assignment-audit") {
@@ -2706,7 +2661,7 @@ export class Parser {
             return this.regexpLiteral(t);
         }
         if (t.kind === "word" && t.text === "super" && this.boundedPlan()) {
-            return this.superExpression(loc);
+            return parseSuperExpression(this, loc, this.superContext);
         }
         if (t.kind === "word" && t.text === "new" && this.boundedPlan() && this.eat(".")) {
             return parseNewTarget(this, t, this.newTargetAllowed);
