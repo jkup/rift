@@ -1,3 +1,4 @@
+import { validateScriptEnvironment } from "./script-environment-validation.js";
 import { createBlockBinding, initializeBlockFunction } from "./script-block-bindings.js";
 import { ScriptGuestCallable } from "./script-guest-callable.js";
 import { BlockActivation, CatchActivation } from "./script-scope-activation.js";
@@ -564,33 +565,7 @@ class ExecutableScript {
         if (state.realm.profile !== "script" || context.realm !== state.realm) {
             throw new Error("invalid Script context Realm");
         }
-        const seen = new Map<ScriptEnvironment, boolean>();
-        let current = environment;
-        while (true) {
-            if (current === null || typeof current !== "object" || seen.has(current)) {
-                throw new Error("invalid Script environment chain");
-            }
-            seen.set(current, true);
-            if (current.kind === "global") {
-                if (current.record !== state.realm.globalEnvironment) {
-                    throw new Error("foreign Script environment terminal");
-                }
-                return;
-            }
-            // Keep this check before tag narrowing for ScriptC's instanceof lowering.
-            const objectEnvironment = current instanceof ScriptObjectEnvironment;
-            if (
-                (current.kind !== "declarative" ||
-                    !(current instanceof ScriptDeclarativeEnvironment)) &&
-                (current.kind !== "function" || !(current instanceof ScriptFunctionEnvironment)) &&
-                (current.kind !== "class-initializer" ||
-                    !(current instanceof ScriptClassInitializationEnvironment)) &&
-                (current.kind !== "object" || !objectEnvironment)
-            ) {
-                throw new Error("invalid Script environment tag");
-            }
-            current = current.outer;
-        }
+        validateScriptEnvironment(environment, state.realm);
     }
     #needsArguments(scopeId: number): boolean {
         const state = this.#readState();
@@ -1198,7 +1173,9 @@ class ExecutableScript {
                 outer = outer.outer;
             }
             boundThis =
-                outer.kind === "function" || outer.kind === "class-initializer"
+                outer.kind === "function" ||
+                outer.kind === "class-initializer" ||
+                outer.kind === "module"
                     ? outer.thisValue
                     : state.realm.globalThisValue;
         } else if (!metadata.strict) {

@@ -1,3 +1,4 @@
+import type { ModuleEnvironment } from "./module-environment.js";
 import type { DisposableResource } from "./disposable-resource.js";
 import { GlobalEnvironment } from "./global-environment.js";
 import { WithEnvironmentRecord } from "./with-environment.js";
@@ -16,6 +17,7 @@ import type { Location } from "./syntax.js";
 import type { ScriptGuestCallable } from "./script-record.js";
 
 export type ScriptEnvironment =
+    | ModuleEnvironment
     | ScriptDeclarativeEnvironment
     | ScriptFunctionEnvironment
     | ScriptClassInitializationEnvironment
@@ -66,7 +68,7 @@ export type ScriptBindingCell = {
     strict: boolean;
     value: Value;
 };
-class ScriptLocalBindings {
+export class ScriptLocalBindings {
     readonly resources: DisposableResource[] = [];
     private readonly bindings: Map<string, ScriptBindingCell> = new Map();
     private readonly deletableNames: Set<string> = new Set();

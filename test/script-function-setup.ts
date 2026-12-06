@@ -1,3 +1,4 @@
+import type { ModuleEnvironment } from "../src/module-environment.js";
 import type { ScriptClassInitializationEnvironment } from "../src/script-environment.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
@@ -24,7 +25,7 @@ import {
     type OperationContext,
     type ThrowCompletion,
 } from "../src/runtime.js";
-import type { GlobalEnvironment } from "../src/global-environment.js";
+import { GlobalEnvironment } from "../src/global-environment.js";
 import type { Location } from "../src/syntax.js";
 function check(ok: boolean, message: string): void {
     if (!ok) {
@@ -156,6 +157,7 @@ function value(
     e:
         | ScriptFunctionEnvironment
         | ScriptDeclarativeEnvironment
+        | ModuleEnvironment
         | ScriptClassInitializationEnvironment
         | GlobalEnvironment,
     name: string,
@@ -177,7 +179,9 @@ function state(
     expected: string,
     identity: Value = UNDEFINED,
 ): void {
-    const present = e.hasBinding(name, loc);
+    // ScriptC needs the global/local receiver narrowed before inherited method dispatch.
+    const present =
+        e instanceof GlobalEnvironment ? e.hasBinding(name, loc) : e.hasBinding(name, loc);
     check(
         present.type === "normal" && present.value === (expected !== "absent"),
         "presence " + name + " " + expected,
