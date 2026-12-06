@@ -3,6 +3,7 @@ import type { ExecutionContinuation } from "./script-continuation.js";
 import type { ScriptFrameSnapshot } from "./script-execution-types.js";
 import type { Realm } from "./realm.js";
 import type { PromiseCapability } from "./promise.js";
+import type { ModuleLinkRecord } from "./module-link-record.js";
 import type { Stmt } from "./syntax.js";
 
 export class AsyncActivation {
@@ -14,6 +15,7 @@ export class AsyncActivation {
         readonly capability: PromiseCapability,
         frame: ScriptFrameSnapshot,
         body: Stmt[],
+        readonly module: ModuleLinkRecord | null = null,
     ) {
         if (!isExecutionKey(key)) {
             throw new Error("invalid async activation");

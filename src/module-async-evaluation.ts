@@ -22,7 +22,7 @@ export function executeLinkedBody(
     const record = module.record;
     return record instanceof SyntheticModuleRecord
         ? record.evaluate(context)
-        : context.executeModule(record);
+        : context.executeModule(record, module);
 }
 
 function completeModule(
@@ -44,6 +44,7 @@ export function rejectAsyncModule(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
+    const source = module.evaluation.bodyFailure?.source ?? module.evaluation.errorSource;
     const pending = [module];
     while (pending.length !== 0) {
         const tick = context.tick(loc);
@@ -56,6 +57,7 @@ export function rejectAsyncModule(
             continue;
         }
         state.error = error;
+        state.errorSource = source;
         state.status = "evaluated";
         state.asyncOrder = "done";
         if (state.capability !== null) {
@@ -190,7 +192,13 @@ export function executeAsyncModule(
             jobContext: OperationContext,
             jobLoc: Location,
         ): ValueCompletion =>
-            rejectAsyncModule(module, guestThrow(args[0] ?? UNDEFINED, jobLoc), jobContext, jobLoc),
+            rejectAsyncModule(
+                module,
+                module.evaluation.bodyFailure?.completion ??
+                    guestThrow(args[0] ?? UNDEFINED, jobLoc),
+                jobContext,
+                jobLoc,
+            ),
     );
     return promise.then(
         null,

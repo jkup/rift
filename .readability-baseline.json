@@ -449,7 +449,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11241
+            "value": 11228
         },
         {
             "filename": "src/script-execution-internal.ts",

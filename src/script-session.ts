@@ -49,7 +49,13 @@ export class ScriptSession {
         module = false,
     ): ScriptEvaluation {
         const engine = ScriptSession.#engineFor(session, record);
-        return engine.runScript(record, session.#key, false, false, module).evaluation;
+        return engine.runScript(
+            record,
+            session.#key,
+            false,
+            false,
+            module ? { kind: "module-body", module: null } : { kind: "script" },
+        ).evaluation;
     }
     static evaluateModuleGraph(session: ScriptSession, module: ModuleLinkRecord): ScriptEvaluation {
         const record = module.record;
@@ -57,7 +63,31 @@ export class ScriptSession {
             throw new Error("session entry requires a source module");
         }
         const engine = ScriptSession.#engineFor(session, record);
-        return engine.runScript(record, session.#key, false, false, true, module).evaluation;
+        return engine.runScript(record, session.#key, false, false, {
+            kind: "module-graph",
+            module,
+        }).evaluation;
+    }
+    static evaluateModuleObserved(
+        session: ScriptSession,
+        module: ModuleLinkRecord,
+        settled: boolean,
+    ): ObservedScriptEvaluation | null {
+        const record = module.record;
+        if (record instanceof SyntheticModuleRecord) {
+            throw new Error("session entry requires a source module");
+        }
+        const engine = ScriptSession.#engineFor(session, record);
+        if (settled) {
+            const root = module.evaluation.cycleRoot ?? module;
+            if (root.evaluation.status !== "evaluated") {
+                return null;
+            }
+        }
+        return engine.runScript(record, session.#key, true, false, {
+            kind: settled ? "module-result" : "module-graph",
+            module,
+        });
     }
     static evaluateObserved(
         session: ScriptSession,

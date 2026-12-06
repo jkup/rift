@@ -1,3 +1,4 @@
+import type { ScriptSourceSnapshot } from "./script-execution-types.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import { executeLinkedBody, executeAsyncModule } from "./module-async-evaluation.js";
 import { intrinsicPromiseCapability, fatalPromiseCompletion } from "./promise.js";
@@ -21,6 +22,7 @@ class ModuleEvaluationWalk {
     private readonly frames: EvaluationFrame[] = [];
     private readonly component: ModuleLinkRecord[] = [];
     private index = 0;
+    private errorSource: ScriptSourceSnapshot | null = null;
     constructor(
         private readonly context: OperationContext,
         private readonly loc: Location,
@@ -46,10 +48,12 @@ class ModuleEvaluationWalk {
             state.ancestor = Math.min(state.ancestor, required.evaluation.ancestor);
         } else {
             if (required.evaluation.error !== null) {
+                this.errorSource = required.evaluation.errorSource;
                 return required.evaluation.error;
             }
             required = required.evaluation.cycleRoot!;
             if (required.evaluation.error !== null) {
+                this.errorSource = required.evaluation.errorSource;
                 return required.evaluation.error;
             }
         }
@@ -68,12 +72,14 @@ class ModuleEvaluationWalk {
             if (state.pendingDependencies === 0) {
                 const started = executeAsyncModule(module, this.context, this.loc);
                 if (started.type === "throw") {
+                    this.errorSource = state.bodyFailure?.source ?? null;
                     return started;
                 }
             }
         } else {
             const executed = executeLinkedBody(module, this.context);
             if (executed.type === "throw") {
+                this.errorSource = state.bodyFailure?.source ?? null;
                 return executed;
             }
         }
@@ -121,6 +127,7 @@ class ModuleEvaluationWalk {
                 for (const module of this.component) {
                     module.evaluation.status = "evaluated";
                     module.evaluation.error = result;
+                    module.evaluation.errorSource = this.errorSource;
                 }
                 return result;
             }
