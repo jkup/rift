@@ -1,3 +1,5 @@
+import type { OperationContext } from "./operation-context.js";
+export type { OperationContext, ScriptJob } from "./operation-context.js";
 import type { ProxyCallable } from "./proxy-state.js";
 import {
     copyDescriptor,
@@ -145,19 +147,6 @@ export function unsupportedFailure(
         origin: { kind: "unsupported-operation", capabilityCode },
     };
 }
-export type ScriptJob = {
-    readonly realm: Realm | null;
-    readonly run: (context: OperationContext) => ValueCompletion;
-};
-export type OperationContext = {
-    enterObjectOperation?: (loc: Location) => ValueCompletion;
-    leaveObjectOperation?: () => void;
-    readonly realm: Realm;
-    call: (callee: Value, receiver: Value, args: Value[], loc: Location) => ValueCompletion;
-    tick: (loc: Location) => ValueCompletion;
-    enqueueJob?: (job: ScriptJob, loc: Location) => ValueCompletion;
-    construct?: (callee: Value, args: Value[], newTarget: Value, loc: Location) => ValueCompletion;
-};
 export type Builtin = (
     receiver: Value,
     args: Value[],

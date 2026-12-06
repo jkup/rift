@@ -2,3 +2,4 @@
 export { prepareModule } from "./script-execution-internal.js";
 export type { ModulePreparation } from "./script-execution-internal.js";
 export { evaluateModuleBody } from "./script-execution-internal.js";
+export { evaluateModuleGraph } from "./script-execution-internal.js";

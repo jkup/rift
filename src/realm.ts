@@ -1,4 +1,5 @@
 import { errorNames } from "./error-names.js";
+import { ModuleRegistry } from "./module-registry.js";
 import { registerDate } from "./builtins/date.js";
 import { registerTemporal } from "./builtins/temporal/temporal.js";
 import { registerBigInt } from "./builtins/bigint.js";
@@ -129,6 +130,7 @@ export class Realm {
         return normal({ kind: "object", object: template });
     }
     randomState: RandomState | null = null;
+    readonly modules = new ModuleRegistry(this);
     clockMilliseconds: (() => number) | null = null;
     readonly dateTimeZone: TemporalTimeZone;
     private legacyGlobal: Environment | null = null;

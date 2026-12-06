@@ -1,3 +1,4 @@
+import type { ExecutableScript } from "./script-record.js";
 import type { ScriptFrameSnapshot } from "./script-execution-types.js";
 import type { ScriptFunctionEnvironment } from "./script-environment.js";
 import type { Stmt } from "./syntax.js";
@@ -53,6 +54,7 @@ export type ActiveOperationContext = {
     call: (callee: Value, receiver: Value, args: Value[], loc: Location) => ValueCompletion;
     tick: (loc: Location) => ValueCompletion;
     enqueueJob?: (job: ScriptJob, loc: Location) => ValueCompletion;
+    executeModule?: (record: ExecutableScript) => ValueCompletion;
     construct?: (callee: Value, args: Value[], newTarget: Value, loc: Location) => ValueCompletion;
 };
 

@@ -413,7 +413,7 @@
             "filename": "src/runtime.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 719
+            "value": 708
         },
         {
             "filename": "src/script-declarations.ts",
@@ -449,7 +449,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11278
+            "value": 11248
         },
         {
             "filename": "src/script-execution-internal.ts",

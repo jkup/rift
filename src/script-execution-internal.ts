@@ -1,3 +1,7 @@
+import type { ModuleLinkRecord } from "./module-link-record.js";
+import { linkModuleGraph } from "./module-linker.js";
+import { evaluateLinkedModuleGraph } from "./module-evaluation.js";
+import { ScriptSession } from "./script-session.js";
 import { scriptThisEnvironment } from "./script-environment.js";
 import { AsyncActivation, bodyContinuation } from "./script-async-activation.js";
 import { ModuleState } from "./module-state.js";
@@ -2504,82 +2508,23 @@ export function consumeScriptConstructorPermit(
     return true;
 }
 export type { ScriptSession };
-class ScriptSession {
-    #engine: ExecutionEngine | null = null;
-    #limits: ScriptLimits;
-    constructor(key: ExecutionKey, limits: ScriptLimits) {
-        if (key !== executionKey) {
-            throw new Error("invalid Script session constructor");
-        }
-        this.#limits = { maxSteps: limits.maxSteps, maxCalls: limits.maxCalls };
+export type { ExecutionEngine };
+export function scriptRecordRealm(record: ExecutableScript, key: ExecutionKey): Realm {
+    const realm = ExecutableScript.state(record, key).realm;
+    if (realm.profile !== "script") {
+        throw new Error("Script Realm required");
     }
-    static #engineFor(session: ScriptSession, record: ExecutableScript): ExecutionEngine {
-        if (!(session instanceof ScriptSession) || !(#engine in session)) {
-            throw new Error("invalid Script session");
-        }
-        const state = ExecutableScript.state(record, executionKey);
-        if (state.realm.profile !== "script") {
-            throw new Error("Script Realm required");
-        }
-        if (session.#engine === null) {
-            session.#engine = new ExecutionEngine(
-                state.realm,
-                session.#limits.maxSteps,
-                session.#limits.maxCalls,
-                executionKey,
-            );
-        }
-        return session.#engine;
-    }
-    static evaluate(
-        session: ScriptSession,
-        record: ExecutableScript,
-        module = false,
-    ): ScriptEvaluation {
-        const engine = ScriptSession.#engineFor(session, record);
-        return engine.runScript(record, executionKey, false, false, module).evaluation;
-    }
-    static evaluateObserved(
-        session: ScriptSession,
-        record: ExecutableScript,
-    ): ObservedScriptEvaluation {
-        const engine = ScriptSession.#engineFor(session, record);
-        return engine.runScript(record, executionKey, true);
-    }
-    static drainJobs(session: ScriptSession): ScriptJobDrain {
-        if (!(session instanceof ScriptSession) || !(#engine in session)) {
-            throw new Error("invalid Script session");
-        }
-        return session.#engine === null
-            ? { completed: 0, failures: [], fatal: false }
-            : session.#engine.drainJobs(executionKey);
-    }
-    static evaluateHost(
-        session: ScriptSession,
-        record: ExecutableScript,
-        context: OperationContext,
-    ): ScriptEvaluation {
-        if (
-            !(session instanceof ScriptSession) ||
-            !(#engine in session) ||
-            session.#engine === null ||
-            session.#engine.context !== context ||
-            pendingBuiltin === null ||
-            !pendingBuiltin.used ||
-            pendingBuiltin.context !== context
-        ) {
-            throw new Error("host Script requires the active builtin session");
-        }
-        return session.#engine.runScript(record, executionKey, false, true).evaluation;
-    }
-    inspect(): ScriptSessionSnapshot {
-        if (!(#engine in this)) {
-            throw new Error("invalid Script session");
-        }
-        return this.#engine === null
-            ? { steps: 0, calls: 0, depth: 0, active: null, lastAbrupt: null }
-            : this.#engine.inspectScript(executionKey);
-    }
+    return realm;
+}
+export function createExecutionEngine(
+    realm: Realm,
+    limits: ScriptLimits,
+    key: ExecutionKey,
+): ExecutionEngine {
+    return new ExecutionEngine(realm, limits.maxSteps, limits.maxCalls, key);
+}
+export function validHostScriptContext(context: OperationContext): boolean {
+    return pendingBuiltin !== null && pendingBuiltin.used && pendingBuiltin.context === context;
 }
 export function createScriptSession(
     limits: ScriptLimits = { maxSteps: 100000, maxCalls: 64 },
@@ -2609,6 +2554,12 @@ export function evaluateModuleBody(
     record: ExecutableScript,
 ): ScriptEvaluation {
     return ScriptSession.evaluate(session, record, true);
+}
+export function evaluateModuleGraph(
+    session: ScriptSession,
+    module: ModuleLinkRecord,
+): ScriptEvaluation {
+    return ScriptSession.evaluateModuleGraph(session, module);
 }
 export function evaluateHostScript(
     session: ScriptSession,
@@ -2673,6 +2624,13 @@ class ExecutionEngine {
             call: (callee, receiver, args, loc) => this.call(callee, receiver, args, loc),
             tick: (loc) => this.tick(loc),
             enqueueJob: (job, loc) => this.#enqueueJob(job, loc),
+            executeModule: (record) => {
+                if (this.#frame === null) {
+                    throw new Error("Module body requires an active context");
+                }
+                return this.runScript(record, executionKey, false, true, true).evaluation
+                    .completion;
+            },
             construct: (callee, args, newTarget, loc) =>
                 this.#construct(callee, args, loc, newTarget),
         };
@@ -3898,12 +3856,29 @@ class ExecutionEngine {
             this.#inspectionSource = savedInspectionSource;
         }
     }
+    #instantiateEntry(
+        record: ExecutableScript,
+        graph: ModuleLinkRecord | null,
+        module: boolean,
+    ): ValueCompletion {
+        if (graph !== null) {
+            return linkModuleGraph(graph, this.context, { line: 1, column: 1 });
+        }
+        return module
+            ? record.initializeModuleFunctions(this.context)
+            : record.instantiateGlobals(
+                  record.realm.globalEnvironment,
+                  this.context,
+                  this.#legacyGlobalFunctions,
+              );
+    }
     runScript(
         record: ExecutableScript,
         key: ExecutionKey,
         observed: boolean,
         nested = false,
         module = false,
+        graph: ModuleLinkRecord | null = null,
     ): ObservedScriptEvaluation {
         if (key !== executionKey || !this.#script) {
             throw new Error("invalid Script entry");
@@ -3918,9 +3893,10 @@ class ExecutionEngine {
             );
         }
         const realm = state.realm;
-        const environment: ScriptEnvironment = module
-            ? record.moduleEnvironment()
-            : { kind: "global", record: realm.globalEnvironment };
+        const environment: ScriptEnvironment =
+            module && graph === null
+                ? record.moduleEnvironment()
+                : { kind: "global", record: realm.globalEnvironment };
         const savedRealm = this.activeContext.realm;
         const savedFrame = this.#frame,
             savedLegacy = this.#legacyGlobalFunctions,
@@ -3945,13 +3921,7 @@ class ExecutionEngine {
         };
         this.activeContext.realm = realm;
         try {
-            const setup = module
-                ? record.initializeModuleFunctions(this.context)
-                : record.instantiateGlobals(
-                      realm.globalEnvironment,
-                      this.context,
-                      this.#legacyGlobalFunctions,
-                  );
+            const setup = this.#instantiateEntry(record, graph, module);
             if (setup.type === "throw") {
                 this.#capture(setup);
                 return this.#observeEvaluation(
@@ -3962,10 +3932,10 @@ class ExecutionEngine {
             const f = this.#active();
             this.#frame = { ...f, phase: "body" };
             if (state.module !== null) {
-                const completion = this.#executeModuleBody(
-                    record,
-                    state.module.syntax.hasTopLevelAwait,
-                );
+                const completion =
+                    graph === null
+                        ? this.#executeModuleBody(record, state.module.syntax.hasTopLevelAwait)
+                        : evaluateLinkedModuleGraph(graph, this.context, { line: 1, column: 1 });
                 return this.#observeEvaluation({ phase: "body", completion }, observed);
             }
             const result = this.#list(ExecutableScript.readRoot(record, key));

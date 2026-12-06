@@ -1,5 +1,6 @@
 // Literal results shared by the Node and native guest driver lanes.
 export const guestDriverExpectations = {
+    "module-evaluation": { stdout: "Module evaluation passed\n" },
     "module-linker": { stdout: "Module linking passed\n" },
     "module-body": { stdout: "Module bodies passed\n" },
     "module-instantiation": { stdout: "Module instantiation passed\n" },

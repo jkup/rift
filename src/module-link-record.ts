@@ -2,12 +2,14 @@ import type { ExecutableScript } from "./script-record.js";
 import type { ModuleSyntax, ExportEntry } from "./module-syntax.js";
 import type { ModuleNamespace } from "./module-namespace.js";
 import type { ThrowCompletion } from "./runtime.js";
+import { ModuleEvaluationState } from "./module-evaluation-state.js";
 
 export type NamedModuleExport = Exclude<ExportEntry, { kind: "star" }>;
 
 // Internal graph state is separate from the opaque, parser-owned executable body.
 // A loader connects requests before resolution; repeated requests retain identity.
 export class ModuleLinkRecord {
+    readonly evaluation = new ModuleEvaluationState();
     readonly syntax: ModuleSyntax;
     readonly namedExports: Map<string, NamedModuleExport> = new Map();
     readonly starRequests: number[] = [];
