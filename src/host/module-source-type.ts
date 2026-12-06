@@ -10,13 +10,16 @@ export function moduleSourceType(
     request: ModuleRequest,
     context: OperationContext,
     loc: Location,
-): { type: "normal"; format: "json" | "javascript" } | ThrowCompletion {
+): { type: "normal"; format: "json" | "javascript" | "text" } | ThrowCompletion {
     const format = id.endsWith(".json") ? "json" : "javascript";
     let requested: string | null = null;
     for (const attribute of request.attributes) {
         if (attribute.key === "type") {
             requested = attribute.value;
         }
+    }
+    if (requested === "text") {
+        return { type: "normal", format: "text" };
     }
     if ((format === "json" && requested !== "json") || (format !== "json" && requested !== null)) {
         return languageFailure(

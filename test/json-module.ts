@@ -69,7 +69,7 @@ drain();
 run("stat.value===again.default && stat.ns===again");
 
 run(
-    "errors=[]; import('object.json').catch(e=>errors.push(e)); import('object.json',{with:{type:'text'}}).catch(e=>errors.push(e)); import('script.js',{with:{type:'json'}}).catch(e=>errors.push(e)); true",
+    "errors=[]; import('object.json').catch(e=>errors.push(e)); import('object.json',{with:{type:'unsupported'}}).catch(e=>errors.push(e)); import('script.js',{with:{type:'json'}}).catch(e=>errors.push(e)); true",
 );
 drain();
 run("errors.length===3 && errors.every(e=>e instanceof TypeError)");

@@ -7,23 +7,34 @@ import type { ModuleLoader } from "./module-loading.js";
 export class ModuleRegistry {
     loader: ModuleLoader | null = null;
     readonly supportedAttributes: Set<string> = new Set();
-    private readonly sources: Map<string, ModuleLinkRecord> = new Map();
+    private readonly sources: Map<string, Map<string, ModuleLinkRecord>> = new Map();
     private readonly records: Map<ExecutableScript | SyntheticModuleRecord, ModuleLinkRecord> =
         new Map();
     private order = 0;
     constructor(private readonly realm: Realm) {}
 
-    source(id: string): ModuleLinkRecord | null {
-        return this.sources.get(id) ?? null;
+    source(id: string, format = "javascript"): ModuleLinkRecord | null {
+        return this.sources.get(format)?.get(id) ?? null;
     }
 
-    registerSource(id: string, record: ExecutableScript | SyntheticModuleRecord): ModuleLinkRecord {
+    registerSource(
+        id: string,
+        record: ExecutableScript | SyntheticModuleRecord,
+        format = "javascript",
+    ): ModuleLinkRecord {
         const module = this.record(record);
-        const existing = this.sources.get(id);
+        // The same canonical file can be imported as executable code or data.
+        // Keep format separate from its identity, without encoding it into a path.
+        let sources = this.sources.get(format);
+        if (sources === undefined) {
+            sources = new Map();
+            this.sources.set(format, sources);
+        }
+        const existing = sources.get(id);
         if (existing !== undefined && existing !== module) {
             throw new Error("module source already registered");
         }
-        this.sources.set(id, module);
+        sources.set(id, module);
         return module;
     }
 

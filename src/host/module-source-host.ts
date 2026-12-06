@@ -82,8 +82,9 @@ export class ModuleSourceHost {
         );
     }
 
-    private prepareJSON(
+    private prepareData(
         unit: ScriptSourceUnit,
+        format: "json" | "text",
         context: OperationContext,
         loc: Location,
     ): ModuleLoadCompletion {
@@ -91,12 +92,18 @@ export class ModuleSourceHost {
         if (charged.type === "throw") {
             return charged;
         }
-        const parsed = new JSONParser(unit.text, context, loc).parse();
+        const parsed =
+            format === "json"
+                ? new JSONParser(unit.text, context, loc).parse()
+                : { type: "normal" as const, value: { kind: "string" as const, value: unit.text } };
         if (parsed.type === "throw") {
             return parsed;
         }
         const record = new SyntheticModuleRecord(this.realm, parsed.value);
-        return { type: "normal", module: this.realm.modules.registerSource(unit.id, record) };
+        return {
+            type: "normal",
+            module: this.realm.modules.registerSource(unit.id, record, format),
+        };
     }
 
     load(
@@ -121,7 +128,7 @@ export class ModuleSourceHost {
         if (type.type === "throw") {
             return type;
         }
-        const cached = this.realm.modules.source(id);
+        const cached = this.realm.modules.source(id, type.format);
         if (cached !== null) {
             return { type: "normal", module: cached };
         }
@@ -134,8 +141,8 @@ export class ModuleSourceHost {
                 loc,
             );
         }
-        return type.format === "json"
-            ? this.prepareJSON({ id, text }, context, loc)
-            : this.prepare({ id, text }, context, loc);
+        return type.format === "javascript"
+            ? this.prepare({ id, text }, context, loc)
+            : this.prepareData({ id, text }, type.format, context, loc);
     }
 }
