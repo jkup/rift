@@ -354,3 +354,20 @@ export function deleteScriptBinding(
     }
     return normal({ kind: "boolean", value: result.value });
 }
+
+export function scriptThisEnvironment(
+    environment: ScriptEnvironment,
+): ScriptFunctionEnvironment | ScriptClassInitializationEnvironment | ModuleEnvironment | null {
+    let current = environment;
+    while (current.kind !== "global") {
+        if (
+            current.kind === "class-initializer" ||
+            current.kind === "module" ||
+            (current.kind === "function" && current.callable.thisMode !== "lexical")
+        ) {
+            return current;
+        }
+        current = current.outer;
+    }
+    return null;
+}

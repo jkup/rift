@@ -1,3 +1,4 @@
+import { scriptThisEnvironment } from "./script-environment.js";
 import { AsyncActivation, bodyContinuation } from "./script-async-activation.js";
 import { ModuleState } from "./module-state.js";
 import type { ModuleEnvironment } from "./module-environment.js";
@@ -351,6 +352,9 @@ class ExecutableScript {
         const scopes = validateScriptAssociations(plan, nodes);
         record.#state = { realm, plan, nodes, scopes, module: new ModuleState(prepared.syntax) };
         return { kind: "ready", record };
+    }
+    get realm(): Realm {
+        return this.#readState().realm;
     }
     inspectModule(): ModuleSyntax | null {
         const module = this.#readState().module;
@@ -3286,7 +3290,7 @@ class ExecutionEngine {
                 if (!this.#script) {
                     return normal(receiver);
                 }
-                const environment = this.#thisEnvironment(this.#active().lexical);
+                const environment = scriptThisEnvironment(this.#active().lexical);
                 return environment instanceof FunctionActivation
                     ? environment.getThisBinding(this.context.realm, expr.loc)
                     : normal(
@@ -3299,7 +3303,7 @@ class ExecutionEngine {
                 if (env !== null) {
                     throw new Error("Script new.target AST requires Script execution");
                 }
-                const environment = this.#thisEnvironment(this.#active().lexical);
+                const environment = scriptThisEnvironment(this.#active().lexical);
                 if (environment === null || environment.kind === "module") {
                     throw new Error("missing new.target function environment");
                 }
@@ -3753,7 +3757,7 @@ class ExecutionEngine {
         }
         const f = this.#frame;
         const a = this.#lastAbrupt;
-        const thisEnvironment = f === null ? null : this.#thisEnvironment(f.lexical);
+        const thisEnvironment = f === null ? null : scriptThisEnvironment(f.lexical);
         let thisValue: Value;
         if (
             thisEnvironment instanceof FunctionActivation &&
@@ -4079,7 +4083,7 @@ class ExecutionEngine {
         return result;
     }
     #superCallEnvironment(): FunctionActivation {
-        const environment = this.#thisEnvironment(this.#active().lexical);
+        const environment = scriptThisEnvironment(this.#active().lexical);
         if (
             !(environment instanceof FunctionActivation) ||
             !environment.callable.isDerivedClassConstructor ||
@@ -4132,7 +4136,7 @@ class ExecutionEngine {
     #superContext(
         loc: Location,
     ): { type: "normal"; homeObject: GuestObject; receiver: Value } | ThrowCompletion {
-        const environment = this.#thisEnvironment(this.#active().lexical);
+        const environment = scriptThisEnvironment(this.#active().lexical);
         if (environment instanceof ScriptClassInitializationEnvironment) {
             return {
                 type: "normal",
@@ -7042,22 +7046,6 @@ class ExecutionEngine {
             this.#inspectionSource = savedInspectionSource;
         }
     }
-    #thisEnvironment(
-        environment: ScriptEnvironment,
-    ): ScriptFunctionEnvironment | ScriptClassInitializationEnvironment | ModuleEnvironment | null {
-        let current = environment;
-        while (current.kind !== "global") {
-            if (
-                current.kind === "class-initializer" ||
-                current.kind === "module" ||
-                (current.kind === "function" && current.callable.thisMode !== "lexical")
-            ) {
-                return current;
-            }
-            current = current.outer;
-        }
-        return null;
-    }
     #currentSource(loc: Location): ScriptSourceSnapshot {
         const frame = this.#active();
         return {
@@ -7077,7 +7065,7 @@ class ExecutionEngine {
         }
         const saved = this.#active(),
             realm = this.context.realm;
-        const functionEnvironment = direct ? this.#thisEnvironment(saved.lexical) : null;
+        const functionEnvironment = direct ? scriptThisEnvironment(saved.lexical) : null;
         const privateNames: string[] = [];
         for (
             let environment = direct ? saved.privateEnvironment : null;
