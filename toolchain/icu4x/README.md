@@ -12,6 +12,14 @@ and formatters remain under implementation. The bridge probe also checks Hebrew
 calendar conversion, invalid inputs and nested callbacks. Guest argument conversion,
 observable option reads, exceptions and object identity remain in Rift.
 
+The calendar fields bridge converts ISO dates to ICU4X calendar fields, including
+month codes, era years and year/month lengths. It uses the field constructor:
+ICU4X's convenience ISO constructor deliberately limits input years to ±9999,
+whereas its field constructor supports the range Temporal needs. The dedicated
+calendar probe checks leap months, Japanese era boundaries, invalid inputs and
+round trips at Temporal's date limits across all 19 exposed ICU4X calendar kinds.
+These conversions are not yet wired into guest Temporal objects.
+
 ## Build and verify
 
 Install the pinned [ScriptC toolchain](../scriptc/README.md), then run:
@@ -31,6 +39,11 @@ downloads are reverified. Rust is not required for this prebuilt-library route.
 The test builds a fresh static-only executable and independently verifies zero
 dynamic statements. Both hosts must match literal expected output. The report is
 `build/icu4x/<platform>-<arch>/validation.json`.
+
+An individual probe can be selected with `npm run test:icu4x -- icu4x-calendar`
+(or `icu4x-bridge`, `intl-locale`). Its report is `<probe>-validation.json` in the
+same directory. Each entry uses only its required FFI declarations because the
+pinned compiler rejects manifest bindings absent from a program.
 
 The Node test preloads `tools/icu4x-node.mjs`, which verifies the addon hash and
 installs the host-only FFI functions. These are never exposed as guest globals.

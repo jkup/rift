@@ -21,4 +21,5 @@ const backend = require(report.addon);
 Object.defineProperties(globalThis, {
     riftIcuLocale: { value: backend.locale },
     riftIcuCalendar: { value: backend.calendar },
+    riftIcuCalendarFields: { value: backend.calendarFields },
 });

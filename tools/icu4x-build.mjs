@@ -33,6 +33,12 @@ function ffiManifest(libraries, systemLibraries) {
                 params: ["i32", "i32", "i32", callback("calendar"), { context: "calendar" }],
                 returns: "i32",
             },
+            {
+                name: "riftIcuCalendarFields",
+                symbol: "rift_icu_calendar_fields",
+                params: ["i32", "i32", "i32", "i32", callback("fields"), { context: "fields" }],
+                returns: "i32",
+            },
         ],
         libraries,
         system_libraries: systemLibraries,
@@ -45,26 +51,32 @@ export async function buildIcu4x(root) {
     const { env, zig } = await linkerEnvironment(root, scriptcPath(root));
     env.ZIG_GLOBAL_CACHE_DIR = join(root, "build/zig-cache");
     const bridge = join(directory, "bridge.o");
+    const calendar = join(directory, "calendar.o");
     const addon = join(directory, "rift-icu4x.node");
     const ffi = join(directory, "ffi.json");
     const systemLibraries =
         process.platform === "win32" ? ["advapi32", "bcrypt", "ntdll", "userenv", "ws2_32"] : [];
-    checkedCommand(
-        zig,
-        [
-            "cc",
-            "-c",
-            "-O2",
-            "-std=c11",
-            "-fPIC",
-            "-I",
-            include,
-            join(root, "toolchain/icu4x/bridge.c"),
-            "-o",
-            bridge,
-        ],
-        { cwd: root, env },
-    );
+    for (const [name, object] of [
+        ["bridge", bridge],
+        ["calendar", calendar],
+    ]) {
+        checkedCommand(
+            zig,
+            [
+                "cc",
+                "-c",
+                "-O2",
+                "-std=c11",
+                "-fPIC",
+                "-I",
+                include,
+                join(root, `toolchain/icu4x/${name}.c`),
+                "-o",
+                object,
+            ],
+            { cwd: root, env },
+        );
+    }
     const platformFlags = process.platform === "darwin" ? ["-Wl,-undefined,dynamic_lookup"] : [];
     checkedCommand(
         zig,
@@ -78,6 +90,7 @@ export async function buildIcu4x(root) {
             nodeInclude,
             join(root, "toolchain/icu4x/addon.c"),
             bridge,
+            calendar,
             libraryPath,
             ...(nodeLibrary === null ? [] : [nodeLibrary]),
             ...systemLibraries.map((name) => "-l" + name),
@@ -89,10 +102,11 @@ export async function buildIcu4x(root) {
     );
     await writeFile(
         ffi,
-        JSON.stringify(ffiManifest([bridge, libraryPath], systemLibraries), null, 2) + "\n",
+        JSON.stringify(ffiManifest([bridge, calendar, libraryPath], systemLibraries), null, 2) +
+            "\n",
     );
     const artifacts = [];
-    for (const path of [bridge, addon, ffi, libraryPath]) {
+    for (const path of [bridge, calendar, addon, ffi, libraryPath]) {
         artifacts.push({ path, sha256: sha256(await readFile(path)) });
     }
     const report = {

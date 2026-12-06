@@ -52,15 +52,28 @@ async function testProbe(name, expectedStdout, bindings) {
     }
     return { name, expectedStdout, build, coverage, node, native, verdict };
 }
-const results = [];
-for (const [name, expected, bindings] of [
+const probes = [
     [
         "icu4x-bridge",
         "he-IL\nzh-Hant-TW\nen\n5785/1/1\nICU4X bridge passed\nICU4X locale aliases passed\n",
         ["riftIcuLocale", "riftIcuCalendar"],
     ],
     ["intl-locale", "Intl locale semantics passed\n", ["riftIcuLocale"]],
-]) {
+    ["icu4x-calendar", "ICU4X calendar fields passed\n", ["riftIcuCalendarFields"]],
+];
+const selection = process.argv[2];
+if (
+    process.argv.length > 3 ||
+    (selection !== undefined && !probes.some(([name]) => name === selection))
+) {
+    throw new Error("Usage: test-icu4x.mjs [icu4x-bridge|intl-locale|icu4x-calendar]");
+}
+const results = [];
+for (const [name, expected, bindings] of probes) {
+    if (selection !== undefined && selection !== name) {
+        continue;
+    }
     results.push(await testProbe(name, expected, bindings));
 }
-await writeFile(join(directory, "validation.json"), JSON.stringify(results, null, 2) + "\n");
+const destination = selection === undefined ? "validation.json" : selection + "-validation.json";
+await writeFile(join(directory, destination), JSON.stringify(results, null, 2) + "\n");
