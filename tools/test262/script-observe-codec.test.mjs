@@ -1,4 +1,7 @@
-import { asyncHostContract } from "./test-support/driver-contract-amendments.mjs";
+import {
+    asyncHostContract,
+    moduleDriverContract,
+} from "./test-support/driver-contract-amendments.mjs";
 import { readFixtureFileSync as readFileSync } from "./test-support/fixture-files.mjs";
 import { sourceStructure } from "./test-support/source-structure.mjs";
 import test from "node:test";
@@ -248,7 +251,7 @@ test("approved closure: exactly the reviewed predicates, rules, capabilities and
                 .replace(guardDeclaration, "")
                 .replace(phaseFrom, "need(guardPhaseAllowed(o.guardCode,op.phase));") + suffix;
         if (name === "script-driver-result.mjs") {
-            amended = asyncHostContract(amended);
+            amended = moduleDriverContract(asyncHostContract(amended));
         }
         assert.deepEqual(sourceStructure(actual), sourceStructure(amended));
         assert.equal(

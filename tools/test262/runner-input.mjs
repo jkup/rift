@@ -27,7 +27,7 @@ export async function discoverTests(root, prefix = "test") {
 }
 
 export function skipReason(meta, path, policy) {
-    for (const flag of ["module", "CanBlockIsTrue", "CanBlockIsFalse"]) {
+    for (const flag of ["CanBlockIsTrue", "CanBlockIsFalse"]) {
         if (meta.flags.includes(flag)) {
             return `profile:${flag}`;
         }
@@ -112,17 +112,16 @@ export function inputStore(corpus, directory) {
             return { ...row, status: "skip", reason };
         }
         try {
-            const harness =
-                variant === "raw"
-                    ? []
-                    : await Promise.all(
-                          [
-                              "assert.js",
-                              "sta.js",
-                              ...(async ? ["doneprintHandle.js"] : []),
-                              ...meta.includes,
-                          ].map(include),
-                      );
+            const harness = meta.flags.includes("raw")
+                ? []
+                : await Promise.all(
+                      [
+                          "assert.js",
+                          "sta.js",
+                          ...(async ? ["doneprintHandle.js"] : []),
+                          ...meta.includes,
+                      ].map(include),
+                  );
             const test = await snapshot(bytes, path, "test", variant);
             const hostService = [...harness, test].some(
                 (value) =>

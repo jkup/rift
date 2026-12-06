@@ -1,6 +1,6 @@
 import type { Guard, RuntimeCapability, SyntaxCapability } from "../outcomes.js";
 
-export type ObservationUnit = { id: string; role: "harness" | "test"; text: string };
+export type ObservationUnit = { id: string; role: "harness" | "test"; text: string; path?: string };
 export type ScriptObservationRequest = {
     nonce: string;
     requestSha256: string;
@@ -9,6 +9,7 @@ export type ScriptObservationRequest = {
     steps: number;
     calls: number;
     units: ObservationUnit[];
+    moduleInputs?: { directory: string; goal: "script" | "module" };
 };
 export type ScriptControlReport = {
     version: 1;
@@ -64,7 +65,8 @@ export type ScriptResult =
               | "missing-completion"
               | "duplicate-completion"
               | "reported-failure"
-              | "job-throw";
+              | "job-throw"
+              | "pending-module";
           diagnostic?: string;
       }
     | {

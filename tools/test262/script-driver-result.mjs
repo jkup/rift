@@ -129,13 +129,15 @@ const inspectionShape = nullable((x) =>
     record(x, { original: originalShape, operation: operationShape }),
 );
 
-function bindingState(b) {
+function bindingState(b, test262) {
+    const moduleInputs = Object.hasOwn(b, "moduleInputsSha256");
+    need(!moduleInputs || (test262 && b.mode === "script-observation"));
     need(
         record(b, {
             nonce: id,
             requestSha256: sha,
             mode: modes,
-            variant: variants,
+            variant: moduleInputs ? one(["strict", "non-strict", "raw", "module"]) : variants,
             units: array(unitShape),
             realms: array(realmShape),
             preflightId: nullable(id),
@@ -144,6 +146,7 @@ function bindingState(b) {
             sources: array((x) =>
                 record(x, { unitId: id, transformedText: (x) => typeof x === "string" }),
             ),
+            ...(moduleInputs ? { moduleInputsSha256: sha } : {}),
         }),
     );
     need(
@@ -218,6 +221,7 @@ function bindingState(b) {
                 limits,
                 preflightId: b.preflightId,
                 action: b.action,
+                ...(moduleInputs ? { moduleInputsSha256: b.moduleInputsSha256 } : {}),
             }),
         ) === b.requestSha256,
     );
@@ -270,6 +274,7 @@ function resultShape(x, parent = false) {
                 "duplicate-completion",
                 "reported-failure",
                 "job-throw",
+                "pending-module",
             ]),
         },
         throw: { phase: one(["runtime"]), original: originalShape, constructor: constructorShape },
@@ -370,12 +375,13 @@ function checkOperation(v, b, s) {
         site(v.source);
     }
     if (o.kind === "async-failure") {
-        need(
-            b.action === "execute-async" &&
-                op.stage === "test" &&
-                op.phase === "body" &&
-                v.inspection === null,
-        );
+        let permitted = b.action === "execute-async";
+        if (o.reasonCode === "pending-module") {
+            permitted = b.variant === "module" && b.action !== "parse-only";
+        } else if (o.reasonCode === "job-throw" && b.moduleInputsSha256 !== undefined) {
+            permitted = b.action !== "parse-only";
+        }
+        need(permitted && op.stage === "test" && op.phase === "body" && v.inspection === null);
     }
     if (op.phase === "parse") {
         need(v.inspection === null && !["throw", "unsupported-operation"].includes(o.kind));
@@ -401,7 +407,15 @@ function checkOperation(v, b, s) {
     }
     if (o.kind === "resource-limit") {
         need(o.limit === b.limits[guards[o.guardCode]]);
-        need(guardPhaseAllowed(o.guardCode, op.phase));
+        const moduleLoading =
+            b.moduleInputsSha256 !== undefined &&
+            b.variant === "module" &&
+            op.stage === "test" &&
+            op.phase === "instantiation";
+        need(
+            guardPhaseAllowed(o.guardCode, op.phase) ||
+                (moduleLoading && ["source-units", "parse-depth"].includes(o.guardCode)),
+        );
     }
     if (v.inspection !== null) {
         need(
@@ -425,11 +439,18 @@ function decode(json, maximum = 65536) {
     return value;
 }
 
-export function parseScriptDriverResult(bytes, binding, test262 = false) {
-    const s = bindingState(binding);
+export function parseScriptDriverResult(bytes, binding, test262 = false, moduleInputs = null) {
+    const s = bindingState(binding, test262);
+    need(
+        binding.moduleInputsSha256 === undefined
+            ? moduleInputs === null
+            : moduleInputs !== null && moduleInputs.sha256 === binding.moduleInputsSha256,
+    );
     need(Buffer.isBuffer(bytes));
     const v = decode(bytes, test262 ? binding.limits.outputBytes : 65536);
-    const fields = test262 ? { host: (host) => registerHost(host, s, binding, v.operation) } : {};
+    const fields = test262
+        ? { host: (host) => registerHost(host, s, binding, v.operation, moduleInputs) }
+        : {};
     need(
         record(v, {
             ...fields,
@@ -459,7 +480,7 @@ export function parseScriptDriverResult(bytes, binding, test262 = false) {
 // Only the Test262 route accepts runtime registrations. The historical closed
 // observation protocol remains unchanged. Every generated source is anchored to
 // a previously registered source, with independently checked location bounds.
-function registerHost(host, state, binding, operation) {
+function registerHost(host, state, binding, operation, moduleInputs) {
     need(
         record(host, {
             realms: array((entry) => record(entry, { id, parent: siteShape })),
@@ -468,6 +489,7 @@ function registerHost(host, state, binding, operation) {
                     id,
                     text: (text) => typeof text === "string" && text.length <= 100000,
                     parent: siteShape,
+                    ...(Object.hasOwn(entry, "modulePath") ? { modulePath: str } : {}),
                 }),
             ),
         }),
@@ -477,6 +499,12 @@ function registerHost(host, state, binding, operation) {
         state.realms.add(entry.id);
     }
     for (const entry of host.sources) {
+        const imported = Object.hasOwn(entry, "modulePath");
+        need(
+            !imported ||
+                (moduleInputs !== null && moduleInputs.matches(entry.modulePath, entry.text)),
+        );
+        need(imported === entry.id.startsWith("module-source"));
         need(!state.units.has(entry.id));
         const parent = state.units.get(entry.parent.unitId);
         need(parent);

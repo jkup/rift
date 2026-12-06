@@ -56,3 +56,65 @@ export function asyncHostContract(source) {
     assert.equal(committed.split(marker).length, 2);
     return source + "\n" + committed.slice(committed.indexOf(marker));
 }
+
+// Module execution adds a digest-bound snapshot only to the Test262 route.
+// Keep each changed predicate explicit; all other syntax must still equal the
+// historical decoder plus the earlier reviewed amendments above.
+export function moduleDriverContract(source) {
+    const changes = [
+        [
+            "need(guardPhaseAllowed(o.guardCode,op.phase));",
+            "const moduleLoading=b.moduleInputsSha256!==undefined && b.variant==='module' && op.stage==='test' && op.phase==='instantiation';need(guardPhaseAllowed(o.guardCode,op.phase) || (moduleLoading && ['source-units','parse-depth'].includes(o.guardCode)));",
+        ],
+        [
+            "function bindingState(b) {",
+            "function bindingState(b,test262) { const moduleInputs=Object.hasOwn(b,'moduleInputsSha256'); need(!moduleInputs || (test262 && b.mode==='script-observation'));",
+        ],
+        [
+            "variant:variants,",
+            "variant:moduleInputs?one(['strict','non-strict','raw','module']):variants,",
+        ],
+        [
+            "sources:array(x=>record(x,{unitId:id,transformedText:x=>typeof x==='string'}))",
+            "sources:array(x=>record(x,{unitId:id,transformedText:x=>typeof x==='string'})),...(moduleInputs?{moduleInputsSha256:sha}:{})",
+        ],
+        [
+            "action:b.action}",
+            "action:b.action,...(moduleInputs?{moduleInputsSha256:b.moduleInputsSha256}:{})}",
+        ],
+        ["'reported-failure','job-throw'", "'reported-failure','job-throw','pending-module'"],
+        [
+            "if (o.kind==='async-failure') need(b.action==='execute-async' && op.stage==='test' && op.phase==='body' && v.inspection===null);",
+            "if(o.kind==='async-failure'){let permitted=b.action==='execute-async';if(o.reasonCode==='pending-module'){permitted=b.variant==='module' && b.action!=='parse-only';}else if(o.reasonCode==='job-throw' && b.moduleInputsSha256!==undefined){permitted=b.action!=='parse-only';}need(permitted && op.stage==='test' && op.phase==='body' && v.inspection===null);}",
+        ],
+        [
+            "function parseScriptDriverResult(bytes,binding,test262=false)",
+            "function parseScriptDriverResult(bytes,binding,test262=false,moduleInputs=null)",
+        ],
+        [
+            "const s=bindingState(binding);",
+            "const s=bindingState(binding,test262);need(binding.moduleInputsSha256===undefined?moduleInputs===null:moduleInputs!==null && moduleInputs.sha256===binding.moduleInputsSha256);",
+        ],
+        [
+            "registerHost(host,s,binding,v.operation)",
+            "registerHost(host,s,binding,v.operation,moduleInputs)",
+        ],
+        [
+            "function registerHost(host, state, binding, operation)",
+            "function registerHost(host, state, binding, operation, moduleInputs)",
+        ],
+        [
+            "                    parent: siteShape,",
+            "                    parent: siteShape,\n...(Object.hasOwn(entry,'modulePath')?{modulePath:str}:{}),",
+        ],
+        [
+            "    for (const entry of host.sources) {",
+            "    for (const entry of host.sources) { const imported=Object.hasOwn(entry,'modulePath');need(!imported || (moduleInputs!==null && moduleInputs.matches(entry.modulePath,entry.text)));need(imported===entry.id.startsWith('module-source'));",
+        ],
+    ];
+    for (const [before, after] of changes) {
+        assert.equal(source.split(before).length, 2, "reviewed module amendment: " + before);
+        source = source.replace(before, after);
+    }
+    return source;
+}

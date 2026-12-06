@@ -872,7 +872,8 @@ test("raw tests receive no harness; unsupported profiles retain variants", async
     assert.ok(skipped.every((row) => row.status === "skip" && row.reason.includes("WeakRef")));
     const module = await prepare("module", "flags: [module]", "export default 1;");
     assert.equal(module[0].variant, "module");
-    assert.equal(module[0].status, "skip");
+    assert.equal(module[0].status, undefined);
+    assert.equal(module[0].inputs.length, 3);
     assert.equal(
         skipReason({ flags: [], features: ["unknown-new-feature"] }, "test/a.js", policy),
         null,
@@ -921,10 +922,16 @@ test("async planning loads completion before includes and retains unsupported ho
             "profile:test262-host-services",
         ],
         ["unflagged-done", "[]", "$DONE();", "profile:test262-host-services"],
-        ["async-module", "[async, module]", "$DONE();", "profile:module"],
+        ["async-module", "[async, module]", "$DONE();", null],
         ["async-agent", "[async, CanBlockIsTrue]", "$DONE();", "profile:CanBlockIsTrue"],
     ]) {
         const skipped = await prepare(name, `flags: ${flags}`, source);
+        if (reason === null) {
+            assert.equal(skipped.length, 1);
+            assert.equal(skipped[0].status, undefined);
+            assert.equal(skipped[0].inputs.length, 4);
+            continue;
+        }
         assert.ok(
             skipped.every((row) => row.status === "skip" && row.reason === reason),
             name,
@@ -1110,8 +1117,10 @@ test("async results are bound to the requested action and validate failure prove
 
 test("current corpus raw modules and CR-only metadata preserve source bytes", async () => {
     const module = await prepare("raw-module", "flags: [module, raw]", "#!");
-    assert.equal(module[0].status, "skip");
+    assert.equal(module[0].status, undefined);
     assert.equal(module[0].variant, "module");
+    assert.equal(module[0].inputs.length, 1);
+    assert.ok(module[0].inputs[0].text.endsWith("#!"));
     const text = "/*---\rdescription: CR-only source\rflags: [noStrict]\r---*/\r1;";
     await writeFile(join(corpus, "test/cr.js"), text);
     const rows = await store.prepare("test/cr.js", policy);

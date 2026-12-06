@@ -1,3 +1,7 @@
+import { readFileSync } from "node:fs";
+import { prepareModule, type ModulePreparation } from "../module-record.js";
+import { test262SourcePath } from "./test262-module-path.js";
+import { projectObservedThrow } from "./script-observed-throw.js";
 import { checkScriptSyntaxRule } from "./script-syntax-rules.js";
 import { Realm } from "../realm.js";
 import {
@@ -12,6 +16,8 @@ import {
 } from "../script-execution.js";
 import {
     evaluateScriptObserved,
+    evaluateModuleObserved,
+    inspectModuleEvaluation,
     type ObservedScriptEvaluation,
 } from "../script-throw-inspection.js";
 import { parse } from "../parser.js";
@@ -28,7 +34,7 @@ import {
 import { GuestArray } from "../array-object.js";
 import { wellKnownSpecies } from "../symbols.js";
 import { mapObject } from "../array-map.js";
-import { AsyncTestCompletion } from "./script-async-completion.js";
+import { AsyncTestCompletion, drainTestJobs } from "./script-async-completion.js";
 import { Test262Host } from "./test262-host.js";
 import {
     scriptSourceSite,
@@ -41,9 +47,7 @@ import type {
     ObservationUnit,
     ScriptObservationRequest,
     ScriptControlReport,
-    ScriptConstructor,
     ScriptOperation,
-    ScriptOriginalThrow,
     ScriptResult,
     ScriptSite,
 } from "./script-observation-types.js";
@@ -123,35 +127,6 @@ class Attempt {
             ? scriptSourceSite(snapshot, this.records, this.realms)
             : this.host.site(snapshot);
     }
-    private original(
-        completion: ThrowCompletion,
-        source: ScriptSourceSnapshot,
-    ): ScriptOriginalThrow {
-        const origin = completion.origin.kind;
-        if (origin !== "guest" && origin !== "engine-diagnostic") {
-            throw new Error("not an ordinary throw");
-        }
-        return { valueKind: completion.value.kind, origin, site: this.site(source) };
-    }
-    private result(completion: ThrowCompletion): ScriptResult {
-        const origin = completion.origin;
-        if (origin.kind === "resource-limit") {
-            return {
-                kind: "resource-limit",
-                guardCode: origin.guardCode,
-                count: origin.count,
-                limit: origin.limit,
-            };
-        }
-        if (origin.kind === "unsupported-operation") {
-            return {
-                kind: "unsupported-operation",
-                phase: "runtime",
-                capabilityCode: origin.capabilityCode,
-            };
-        }
-        throw new Error("ordinary throw requires constructor projection");
-    }
     private envelope(
         operation: ScriptOperation,
         source: ScriptSite | null,
@@ -191,71 +166,20 @@ class Attempt {
             }
             return this.envelope(operation, null, { kind: "normal" });
         }
-        if (observed.source === null) {
-            throw new Error("missing original source");
+        const projected = projectObservedThrow(
+            observed,
+            this.realms,
+            (source: ScriptSourceSnapshot): ScriptSite => this.site(source),
+        );
+        const answer = this.envelope(operation, projected.source, projected.result);
+        if (projected.original !== null) {
+            answer.inspection = { original: projected.original, operation };
         }
-        const source = this.site(observed.source);
-        if (
-            completion.origin.kind === "resource-limit" ||
-            completion.origin.kind === "unsupported-operation"
-        ) {
-            return this.envelope(operation, source, this.result(completion));
-        }
-        const original = this.original(completion, observed.source);
-        const inspection = observed.inspection;
-        if (inspection === null) {
-            throw new Error("missing throw inspection");
-        }
-        const kind = inspection.kind;
-        if (kind === "resource-limit" || kind === "unsupported-operation") {
-            const answer = this.envelope(
-                operation,
-                this.site(inspection.source),
-                this.result(inspection.completion),
-            );
-            answer.inspection = { original, operation };
-            return answer;
-        }
-        let constructor: ScriptConstructor;
-        if (kind === "available" || kind === "non-string-name") {
-            const realmId = this.realms.get(inspection.realm);
-            if (realmId === undefined) {
-                constructor = {
-                    outcome: "unregistered-realm",
-                    name: null,
-                    realmId: null,
-                    secondary: null,
-                };
-            } else if (kind === "available") {
-                constructor = {
-                    outcome: "available",
-                    name: inspection.name,
-                    realmId,
-                    secondary: null,
-                };
-            } else {
-                constructor = { outcome: "non-string-name", name: null, realmId, secondary: null };
-            }
-        } else if (kind === "abrupt") {
-            constructor = {
-                outcome: "abrupt",
-                name: null,
-                realmId: null,
-                secondary: this.original(inspection.completion, inspection.source),
-            };
-        } else {
-            constructor = { outcome: kind, name: null, realmId: null, secondary: null };
-        }
-        return this.envelope(operation, source, {
-            kind: "throw",
-            phase: "runtime",
-            original,
-            constructor,
-        });
+        return answer;
     }
     private rejected(
         unit: ObservationUnit,
-        prepared: Exclude<ScriptPreparation, { kind: "ready" }>,
+        prepared: Exclude<ScriptPreparation | ModulePreparation, { kind: "ready" }>,
     ): ChildV2 {
         const operation: ScriptOperation = {
             stage: unit.role,
@@ -289,7 +213,11 @@ class Attempt {
             });
         }
         // Preserve independent legacy return certification at its original boundary.
-        if (this.request.action === "parse-only" && unit.role === "test") {
+        if (
+            this.request.action === "parse-only" &&
+            unit.role === "test" &&
+            this.request.moduleInputs?.goal !== "module"
+        ) {
             const audit = parse(unit.text);
             if (
                 audit.rejection !== null &&
@@ -311,6 +239,102 @@ class Attempt {
         }
         return this.envelope(operation, site, rejection);
     }
+    private finishTest(
+        unit: ObservationUnit,
+        record: ExecutableScript,
+        session: ScriptSession,
+        answer: ChildV2,
+    ): ChildV2 {
+        const checkpoint = drainTestJobs(session);
+        if (checkpoint !== null) {
+            return this.envelope(
+                answer.operation,
+                checkpoint.source === null ? null : this.site(checkpoint.source),
+                checkpoint.result,
+            );
+        }
+        if (this.request.moduleInputs?.goal === "module") {
+            const observed = inspectModuleEvaluation(session, record.realm.modules.record(record));
+            if (observed === null) {
+                return this.envelope(answer.operation, null, {
+                    kind: "async-failure",
+                    reasonCode: "pending-module",
+                });
+            }
+            verifyObservedHistory(session, observed.source);
+            answer = this.observed(unit, observed);
+        }
+        if (answer.result.kind === "normal" && this.asyncCompletion !== null) {
+            answer.result = this.asyncCompletion.check().result;
+        }
+        if (this.host !== null) {
+            answer.host = this.host.registrations();
+        }
+        return answer;
+    }
+    private runUnit(unit: ObservationUnit, session: ScriptSession): ChildV2 {
+        const module = unit.role === "test" && this.request.moduleInputs?.goal === "module";
+        const source = { id: unit.id, text: unit.text };
+        const realm = this.realmFor(unit);
+        const prepared = module
+            ? prepareModule(source, realm)
+            : prepareBoundedScript(source, realm);
+        if (prepared.kind !== "ready") {
+            return this.rejected(unit, prepared);
+        }
+        this.records.set(prepared.record, unit.id);
+        if (this.request.moduleInputs !== undefined) {
+            this.host!.registerScript(prepared.record, unit.path!);
+        }
+        if (unit.role === "test" && this.request.action === "parse-only") {
+            return this.envelope(
+                { stage: "test", phase: "parse", unitId: unit.id, realmId: "test" },
+                null,
+                { kind: "normal" },
+            );
+        }
+        const observed = module
+            ? evaluateModuleObserved(session, realm.modules.record(prepared.record))
+            : evaluateScriptObserved(session, prepared.record);
+        verifyObservedHistory(session, observed.source);
+        if (
+            this.control.startsWith("guest-") &&
+            unit.id === "u" + (this.request.units.length - 2) &&
+            observed.evaluation.completion.type === "normal"
+        ) {
+            const getter = own(this.realmFor(unit).globalObject, "getter");
+            if (this.target === null) {
+                throw new Error("missing control target");
+            }
+            if (this.control.endsWith("name")) {
+                object(own(this.realm.globalObject, "ctor")).bootstrapDefine("name", {
+                    get: getter,
+                    configurable: true,
+                });
+            } else {
+                this.target.bootstrapDefine("constructor", { get: getter, configurable: true });
+            }
+        }
+        const harnessControl =
+            this.control.startsWith("B") || this.control.startsWith("N") || this.control === "I01";
+        if (
+            harnessControl
+                ? unit.id === "u" + (this.request.units.length - 2)
+                : unit.role === "test"
+        ) {
+            this.verifyControl(observed);
+        }
+
+        const answer = this.observed(unit, observed);
+        if (
+            unit.role === "test" &&
+            answer.result.kind === "normal" &&
+            (this.asyncCompletion !== null || this.request.moduleInputs !== undefined)
+        ) {
+            return this.finishTest(unit, prepared.record, session, answer);
+        }
+        return answer;
+    }
     run(): ChildV2 {
         const session = createScriptSession({
             maxSteps: this.request.steps,
@@ -318,80 +342,33 @@ class Attempt {
         });
         this.session = session;
         if (this.test262) {
-            this.host = new Test262Host(session, this.records, this.realms, (text: string) => {
-                console.log(text);
-            });
+            const inputs = this.request.moduleInputs;
+            this.host = new Test262Host(
+                session,
+                this.records,
+                this.realms,
+                (text: string): void => {
+                    console.log(text);
+                },
+                inputs === undefined
+                    ? null
+                    : (path: string): string => readFileSync(inputs.directory + "/" + path, "utf8"),
+            );
             this.host.install(this.realm);
         }
         let steps = 0;
         for (const unit of this.request.units) {
-            const prepared = prepareBoundedScript(
-                { id: unit.id, text: unit.text },
-                this.realmFor(unit),
-            );
-            if (prepared.kind !== "ready") {
-                return this.rejected(unit, prepared);
-            }
-            this.records.set(prepared.record, unit.id);
-            if (unit.role === "test" && this.request.action === "parse-only") {
-                return this.envelope(
-                    { stage: "test", phase: "parse", unitId: unit.id, realmId: "test" },
-                    null,
-                    { kind: "normal" },
-                );
-            }
-            let observed: ObservedScriptEvaluation;
+            let answer: ChildV2;
             try {
-                observed = evaluateScriptObserved(session, prepared.record);
+                answer = this.runUnit(unit, session);
             } finally {
                 steps = verifyScriptCleanup(session, steps);
             }
-            verifyObservedHistory(session, observed.source);
-            if (
-                this.control.startsWith("guest-") &&
-                unit.id === "u" + (this.request.units.length - 2) &&
-                observed.evaluation.completion.type === "normal"
-            ) {
-                const getter = own(this.realmFor(unit).globalObject, "getter");
-                if (this.target === null) {
-                    throw new Error("missing control target");
-                }
-                if (this.control.endsWith("name")) {
-                    object(own(this.realm.globalObject, "ctor")).bootstrapDefine("name", {
-                        get: getter,
-                        configurable: true,
-                    });
-                } else {
-                    this.target.bootstrapDefine("constructor", { get: getter, configurable: true });
-                }
-            }
-            const harnessControl =
-                this.control.startsWith("B") ||
-                this.control.startsWith("N") ||
-                this.control === "I01";
-            if (
-                harnessControl
-                    ? unit.id === "u" + (this.request.units.length - 2)
-                    : unit.role === "test"
-            ) {
-                this.verifyControl(observed);
-            }
-            const answer = this.observed(unit, observed);
-            // The closed preflight route stops at the actual control harness, even
-            // when its oracle reports false. Never prepare the trailing test.
+            // The closed preflight route stops at the actual control harness.
             if (this.preflightControl && unit.id === "u" + (this.request.units.length - 2)) {
                 return answer;
             }
             if (answer.result.kind !== "normal" || unit.role === "test") {
-                if (answer.result.kind === "normal" && this.asyncCompletion !== null) {
-                    const checkpoint = this.asyncCompletion.finish(session);
-                    answer.result = checkpoint.result;
-                    answer.source =
-                        checkpoint.source === null ? null : this.site(checkpoint.source);
-                    if (this.host !== null) {
-                        answer.host = this.host.registrations();
-                    }
-                }
                 return answer;
             }
         }
@@ -813,6 +790,26 @@ class Attempt {
 }
 
 export function observeScripts(request: ScriptObservationRequest, test262 = false): ChildV2 {
+    const inputs = request.moduleInputs;
+    if (inputs !== undefined) {
+        if (
+            !test262 ||
+            typeof inputs.directory !== "string" ||
+            inputs.directory.length === 0 ||
+            (inputs.goal !== "script" && inputs.goal !== "module")
+        ) {
+            throw new Error("invalid module inputs");
+        }
+        for (const unit of request.units) {
+            if (
+                typeof unit.path !== "string" ||
+                !test262SourcePath(unit.path) ||
+                !unit.path.startsWith(unit.role + "/")
+            ) {
+                throw new Error("invalid module input path");
+            }
+        }
+    }
     if (
         !Number.isSafeInteger(request.steps) ||
         request.steps < 0 ||
