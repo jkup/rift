@@ -42,7 +42,7 @@ function ready(text: string): void {
     );
     check(plan.kind === "complete" && result.kind === "ready", "sloppy call target: " + text);
 }
-expect("function strict(){'use strict';f()=1;} import('veto');", false);
+expect("function strict(){'use strict';f()=1;} import.source('veto');", false);
 const targets = [
     "f()=1;",
     "f()+=1;",
@@ -58,7 +58,7 @@ const targets = [
 for (const head of ["1", "null", "true", "x+1", "new F()", "this", "x?y:z"]) {
     expect("for(" + head + " in {}){}", true);
     expect("for(" + head + " of []){}", true);
-    expect("for(" + head + " of []){} import('x');", false);
+    expect("for(" + head + " of []){} import.source('x');", false);
 }
 for (const target of targets) {
     expect("function strict(){'use strict';" + target + "}", true);
@@ -68,7 +68,7 @@ for (const target of targets) {
     ready(target);
     ready("function strict(){'use strict';}" + target);
     expect("function strict(){'use strict';f()=1;}" + target, true);
-    expect("function strict(){'use strict';" + target + '} import("x");', false);
+    expect("function strict(){'use strict';" + target + '} import.source("x");', false);
 }
 for (const text of [
     "f`x`=1;",

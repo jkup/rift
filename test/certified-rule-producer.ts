@@ -67,10 +67,10 @@ for (const entry of cases) {
     }
 }
 for (const source of [
-    "/[/;\nimport('unclosed-veto');",
-    "import('initializer-veto'); 1__0;",
+    "/[/;\nimport.source('unclosed-veto');",
+    "import.source('initializer-veto'); 1__0;",
     "1__0; @",
-    "/a/v; import('unicode-set-veto');",
+    "/a/v; import.source('unicode-set-veto');",
 ]) {
     const child = observeScripts({
         nonce: "blocked",

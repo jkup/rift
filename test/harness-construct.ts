@@ -611,8 +611,10 @@ for (const source of negatives) {
             }
             throws(run(prefix + "function B(){}new new B();", r, s), "TypeError");
             check(
-                prepareBoundedScript({ id: "nested-veto", text: source + "import('veto');" }, r)
-                    .kind !== "ready",
+                prepareBoundedScript(
+                    { id: "nested-veto", text: source + "import.source('veto');" },
+                    r,
+                ).kind !== "ready",
                 "nested construction retains whole-source veto",
             );
         } else if (source === "new (function named(){})();") {
