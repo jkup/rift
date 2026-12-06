@@ -497,7 +497,7 @@ for (const at of ["constructor", "name"]) {
                 return mapSpecies(other, c, l);
             }
             if (mode === "unsupported") {
-                return unsupportedRegExp(other, c, l);
+                return unsupportedEval(other, c, l);
             }
             return mode === "same" ? original : secondary;
         };
@@ -618,7 +618,7 @@ for (const species of [true, false]) {
         "unsupported",
         obj(
             realm.createBuiltin("unsupported", 0, (_r, _a, c, l) =>
-                species ? mapSpecies(realm, c, l) : unsupportedRegExp(realm, c, l),
+                species ? mapSpecies(realm, c, l) : unsupportedEval(realm, c, l),
             ),
         ),
     );
@@ -630,7 +630,7 @@ for (const species of [true, false]) {
         const completion = abrupt(result);
         check(
             completion.origin.kind === "unsupported-operation" &&
-                completion.origin.capabilityCode === "runtime.regexp-pattern" &&
+                completion.origin.capabilityCode === "runtime.eval-source" &&
                 result.inspection === null,
             "direct actual unsupported bypass",
         );
@@ -737,7 +737,7 @@ for (const mode of ["species", "unsupported", "resource"]) {
                 } else if (mode === "species") {
                     result = mapSpecies(realm, c, l);
                 } else {
-                    result = unsupportedRegExp(realm, c, l);
+                    result = unsupportedEval(realm, c, l);
                 }
                 if (mode === "species") {
                     return result;
@@ -891,7 +891,7 @@ for (const seed of [0, 7]) {
                         return mapSpecies(getterRealm, context, loc);
                     }
                     if (mode === "unsupported") {
-                        const failure = unsupportedRegExp(getterRealm, context, loc);
+                        const failure = unsupportedEval(getterRealm, context, loc);
                         if (failure.type !== "throw") {
                             throw new Error("P unsupported");
                         }
@@ -1254,14 +1254,10 @@ function boxedZero(result: ValueCompletion, realm: Realm): void {
         "Object species boxes zero without length",
     );
 }
-function unsupportedRegExp(
+function unsupportedEval(
     realm: Realm,
     context: Parameters<Builtin>[2],
     loc: Parameters<Builtin>[3],
 ): ValueCompletion {
-    if (context.construct === undefined) {
-        throw new Error("construction unavailable");
-    }
-    const constructor = own(realm.globalObject, "RegExp");
-    return context.construct(constructor, [str("a"), str("v")], constructor, loc);
+    return context.call(own(realm.globalObject, "eval"), UNDEFINED, [str("@veto class C{}")], loc);
 }

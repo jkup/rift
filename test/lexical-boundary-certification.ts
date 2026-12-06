@@ -130,6 +130,7 @@ for (const grammar of ["const x;", "({a:1 b:2});", "({#x(){}});", "for(let x=1 i
     }
 }
 negative("function f(){/*");
+negative("/a\n/v;");
 for (const other of [
     "import('x');",
     "import('veto');",
@@ -160,7 +161,7 @@ for (const text of [
     "/a\nimport('unclosed-literal-veto');",
     "/[a/\nimport('unclosed-class-veto');",
     "/a\\\nimport('unclosed-escape-veto');",
-    "/a\n/v;",
+    "/a\n/v;import('unicode-set-veto');",
     "/a\n/;import('x');",
     "import('veto'); /a\n/;",
     "/a\n/;let x;let x;",

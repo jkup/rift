@@ -165,16 +165,28 @@ passes(
             sameValue(own(realm.globalObject, "closed"), { kind: "number", value: 0 }),
         "supported species leaves infinite iterator bounded without cleanup",
     );
+    const unicodeRealm = fresh();
+    const unicodeSource = source.replace(
+        "let x=[1];x.constructor={};x.constructor[Symbol.species]=function(){};x.map(function(v){return v;});",
+        'new RegExp("a","v");',
+    );
+    const unicodeResult = run(unicodeSource, unicodeRealm);
+    check(
+        unicodeResult.type === "throw" &&
+            unicodeResult.origin.kind === "resource-limit" &&
+            sameValue(own(unicodeRealm.globalObject, "closed"), { kind: "number", value: 0 }),
+        "supported Unicode sets leave infinite iterator bounded without cleanup",
+    );
     const unsupportedRealm = fresh();
     const unsupportedSource = source.replace(
         "let x=[1];x.constructor={};x.constructor[Symbol.species]=function(){};x.map(function(v){return v;});",
-        'new RegExp("a","v");',
+        'eval("@veto class C{}");',
     );
     const stopped = run(unsupportedSource, unsupportedRealm);
     check(
         stopped.type === "throw" &&
             stopped.origin.kind === "unsupported-operation" &&
-            stopped.origin.capabilityCode === "runtime.regexp-pattern" &&
+            stopped.origin.capabilityCode === "runtime.eval-source" &&
             sameValue(own(unsupportedRealm.globalObject, "closed"), { kind: "number", value: 0 }),
         "unsupported callback stops without cleanup",
     );
