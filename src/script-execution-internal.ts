@@ -1,3 +1,10 @@
+import { ModuleState } from "./module-state.js";
+import type { ModuleEnvironment } from "./module-environment.js";
+import {
+    functionNeedsArguments,
+    validateScriptFunction,
+    functionInstantiationName,
+} from "./script-function-association.js";
 import { freshDeclarationNodes } from "./script-declaration-nodes.js";
 import {
     parseModulePreparation,
@@ -278,7 +285,7 @@ export type ModulePreparation =
     | { readonly kind: "profile-rejected"; readonly reason: "realm" }
     | Extract<ModuleDeclarationPreparation, { kind: "blocked" }>;
 type ScriptState = {
-    module: ModuleSyntax | null;
+    module: ModuleState | null;
     realm: Realm;
     plan: ScriptDeclarationPlan;
     nodes: DeclarationNodes;
@@ -340,12 +347,34 @@ class ExecutableScript {
         const record = new ExecutableScript();
         const plan = prepared.bodyPlan;
         const scopes = validateScriptAssociations(plan, nodes);
-        record.#state = { realm, plan, nodes, scopes, module: prepared.syntax };
+        record.#state = { realm, plan, nodes, scopes, module: new ModuleState(prepared.syntax) };
         return { kind: "ready", record };
     }
     inspectModule(): ModuleSyntax | null {
         const module = this.#readState().module;
-        return module === null ? null : copyModuleSyntax(module);
+        return module === null ? null : copyModuleSyntax(module.syntax);
+    }
+    allocateModuleEnvironment(context: OperationContext): ValueCompletion {
+        const state = this.#readState();
+        if (state.module === null) {
+            throw new Error("Module record required");
+        }
+        return state.module.allocate(state.plan, state.realm, context);
+    }
+    moduleEnvironment(): ModuleEnvironment {
+        const module = this.#readState().module;
+        if (module === null || module.environment === null) {
+            throw new Error("module environment has not been allocated");
+        }
+        return module.environment;
+    }
+    initializeModuleFunctions(context: OperationContext): ValueCompletion {
+        const state = this.#readState();
+        const environment = this.moduleEnvironment();
+        this.#validateEnvironment(environment, context);
+        return state.module!.initialize(state.plan, context, (scope: number): ValueCompletion =>
+            this.materializeFunction(scope, environment, null, context),
+        );
     }
     // These seams require the unexported execution key and never return bodies
     // to a host callback, context, facade or inspection result.
@@ -584,82 +613,11 @@ class ExecutableScript {
     }
     #needsArguments(scopeId: number): boolean {
         const state = this.#readState();
-        let used =
-            state.nodes.argumentsScopes !== undefined && state.nodes.argumentsScopes.has(scopeId);
-        if (!used && state.plan.legacyBlockFunctions !== undefined) {
-            for (const id of state.plan.legacyBlockFunctions) {
-                const declaration = state.plan.declarations[id];
-                if (
-                    declaration.variableScope === scopeId &&
-                    declaration.site.name === "arguments"
-                ) {
-                    used = true;
-                }
-            }
-        }
-        if (!used) {
-            return false;
-        }
-        const entry = this.#function(scopeId);
-        if (entry.source.arrow === true) {
-            return false;
-        }
-        for (const formal of entry.scope.formals) {
-            if (formal.name === "arguments") {
-                return false;
-            }
-        }
-        if (!hasParameterExpressions(entry.node.parameters)) {
-            if (entry.scope.lexicalNames.includes("arguments")) {
-                return false;
-            }
-            for (const id of entry.scope.varDeclarations) {
-                const declaration = state.plan.declarations[id];
-                if (declaration.kind === "function" && declaration.site.name === "arguments") {
-                    return false;
-                }
-            }
-        }
-        return true;
+        return functionNeedsArguments(state.plan, state.nodes, scopeId);
     }
     #function(scopeId: number) {
         const state = this.#readState();
-        if (!Number.isInteger(scopeId) || scopeId < 0 || scopeId >= state.plan.scopes.length) {
-            throw new Error("invalid Script function scope");
-        }
-        const scope = state.plan.scopes[scopeId];
-        const entry = state.nodes.scopes.get(scopeId);
-        const fn = state.plan.functions.find((candidate) => candidate.scope === scopeId);
-        if (
-            scope.kind !== "function" ||
-            fn === undefined ||
-            scope.strict !== fn.strictness.strict ||
-            entry === undefined ||
-            entry.node === null ||
-            entry.node.kind !== "function"
-        ) {
-            throw new Error("invalid Script function association");
-        }
-        if (
-            scope.parent === null ||
-            fn.strictness.inheritedStrict !== state.plan.scopes[scope.parent].strict ||
-            scope.strict !== (fn.strictness.ownStrict || fn.strictness.inheritedStrict)
-        ) {
-            throw new Error("invalid Script function strictness");
-        }
-        const node = entry.node;
-        const source = node.source;
-        if (
-            source === null ||
-            source.source !== state.nodes.source ||
-            source.source.text !== state.plan.unit.text ||
-            source.start !== fn.start ||
-            source.end !== fn.end ||
-            entry.body !== node.body
-        ) {
-            throw new Error("invalid Script function provenance");
-        }
-        return { scope, fn, node, source };
+        return validateScriptFunction(state.plan, state.nodes, scopeId);
     }
     #classDefinition(scopeId: number): ClassExpr {
         const state = this.#readState();
@@ -1021,18 +979,12 @@ class ExecutableScript {
         ) {
             throw new Error("invalid Script inferred name");
         }
-        let name: string;
-        if (entry.source.name !== undefined) {
-            name = entry.source.name.name;
-        } else if (entry.fn.declaration === null) {
-            if (inferredName === null) {
-                name = "";
-            } else {
-                name = inferredName;
-            }
-        } else {
-            name = state.plan.declarations[entry.fn.declaration].site.name;
-        }
+        const name = functionInstantiationName(
+            entry.source,
+            entry.fn.declaration === null ? null : state.plan.declarations[entry.fn.declaration],
+            inferredName,
+            state.module !== null,
+        );
         const budget = context.tick({ line: entry.node.loc.line, column: entry.node.loc.column });
         if (budget.type === "throw") {
             return budget;

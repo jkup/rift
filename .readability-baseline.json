@@ -449,13 +449,13 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11362
+            "value": 11314
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutableScript.materializeFunction.callback",
             "rule": "functionLines",
-            "value": 134
+            "value": 128
         },
         {
             "filename": "src/script-execution-internal.ts",
