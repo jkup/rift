@@ -2,10 +2,9 @@ import type { ModuleLinkRecord } from "./module-link-record.js";
 import {
     isExecutionKey,
     scriptRecordRealm,
-    createExecutionEngine,
     validHostScriptContext,
     type ExecutionKey,
-    type ExecutionEngine,
+    ExecutionEngine,
     type ExecutableScript,
 } from "./script-execution-internal.js";
 import type {
@@ -34,7 +33,12 @@ export class ScriptSession {
         }
         const realm = scriptRecordRealm(record, session.#key);
         if (session.#engine === null) {
-            session.#engine = createExecutionEngine(realm, session.#limits, session.#key);
+            session.#engine = new ExecutionEngine(
+                realm,
+                session.#limits.maxSteps,
+                session.#limits.maxCalls,
+                session.#key,
+            );
         }
         return session.#engine;
     }

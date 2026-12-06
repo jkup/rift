@@ -20,6 +20,7 @@ class Graph {
     readonly session = createScriptSession({ maxSteps: 1000000, maxCalls: 64 });
     readonly modules: ModuleLinkRecord[] = [];
     constructor(sources: string[]) {
+        this.realm.modules.supportedAttributes.add("type");
         this.expose("out", { kind: "string", value: "" });
         for (let index = 0; index < sources.length; index++) {
             const prepared = prepareModule({ id: "m" + index, text: sources[index] }, this.realm);

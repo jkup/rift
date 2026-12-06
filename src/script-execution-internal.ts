@@ -1,3 +1,4 @@
+import { loadModuleGraph } from "./module-loading.js";
 import { scriptThisBinding } from "./script-this-binding.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import { linkModuleGraph } from "./module-linker.js";
@@ -2509,20 +2510,12 @@ export function consumeScriptConstructorPermit(
     return true;
 }
 export type { ScriptSession };
-export type { ExecutionEngine };
 export function scriptRecordRealm(record: ExecutableScript, key: ExecutionKey): Realm {
     const realm = ExecutableScript.state(record, key).realm;
     if (realm.profile !== "script") {
         throw new Error("Script Realm required");
     }
     return realm;
-}
-export function createExecutionEngine(
-    realm: Realm,
-    limits: ScriptLimits,
-    key: ExecutionKey,
-): ExecutionEngine {
-    return new ExecutionEngine(realm, limits.maxSteps, limits.maxCalls, key);
 }
 export function validHostScriptContext(context: OperationContext): boolean {
     return pendingBuiltin !== null && pendingBuiltin.used && pendingBuiltin.context === context;
@@ -2579,7 +2572,7 @@ export function evaluateScriptObserved(
 // OperationContext is readonly to helpers, but this canonical projection is
 // engine-writable. Script callbacks capture their owner; hosts must not mutate it.
 
-class ExecutionEngine {
+export class ExecutionEngine {
     #frame: ScriptFrameSnapshot | null = null;
     #jobs: (QueuedScriptJob | null)[] = [];
     #legacyGlobalFunctions: Set<number> = new Set();
@@ -3861,7 +3854,9 @@ class ExecutionEngine {
         module: boolean,
     ): ValueCompletion {
         if (graph !== null) {
-            return linkModuleGraph(graph, this.context, { line: 1, column: 1 });
+            const loc = { line: 1, column: 1 };
+            const loaded = loadModuleGraph(graph, this.context, loc);
+            return loaded.type === "throw" ? loaded : linkModuleGraph(graph, this.context, loc);
         }
         return module
             ? record.initializeModuleFunctions(this.context)

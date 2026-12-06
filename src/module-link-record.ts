@@ -16,6 +16,7 @@ export class ModuleLinkRecord {
     private readonly dependencies: (ModuleLinkRecord | null)[] = [];
     namespace: ModuleNamespace | null = null;
     linked = false;
+    loaded = false;
     linkFailure: ThrowCompletion | null = null;
 
     constructor(readonly record: ExecutableScript) {
@@ -67,6 +68,13 @@ export class ModuleLinkRecord {
             throw new Error("module request already resolved");
         }
         this.dependencies[request] = target;
+    }
+
+    loadedDependency(request: number): ModuleLinkRecord | null {
+        if (!Number.isInteger(request) || request < 0 || request >= this.dependencies.length) {
+            throw new Error("invalid module request");
+        }
+        return this.dependencies[request];
     }
 
     dependency(request: number): ModuleLinkRecord {

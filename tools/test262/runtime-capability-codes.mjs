@@ -10,6 +10,7 @@ export const runtimeCodes = Object.freeze([
     "runtime.filter-species",
     "runtime.flat-species",
     "runtime.flatmap-species",
+    "runtime.module-source",
     "runtime.dynamic-function-source",
     "runtime.eval-source",
     "runtime.regexp-pattern",

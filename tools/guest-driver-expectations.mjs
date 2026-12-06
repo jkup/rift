@@ -1,14 +1,8 @@
+import { moduleDriverExpectations } from "./module-driver-expectations.mjs";
+
 // Literal results shared by the Node and native guest driver lanes.
 export const guestDriverExpectations = {
-    "import-meta": { stdout: "import.meta passed\n" },
-    "module-evaluation": { stdout: "Module evaluation passed\n" },
-    "module-linker": { stdout: "Module linking passed\n" },
-    "module-body": { stdout: "Module bodies passed\n" },
-    "module-instantiation": { stdout: "Module instantiation passed\n" },
-    "module-record": { stdout: "Module records passed\n" },
-    "module-syntax": { stdout: "Module syntax passed\n" },
-    "module-namespace": { stdout: "Module namespaces passed\n" },
-    "module-environment": { stdout: "Module environments passed\n" },
+    ...moduleDriverExpectations,
     "disposable-resource": { stdout: "Disposable resources passed\n" },
     "async-disposable-stack": { stdout: "AsyncDisposableStack passed\n" },
     "resource-declarations": { stdout: "Resource declarations passed\n" },

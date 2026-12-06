@@ -1,0 +1,114 @@
+import { prepareModule } from "../module-record.js";
+import type { ExecutableScript } from "../script-record.js";
+import type { ModuleRequest } from "../module-syntax.js";
+import type { ModuleLoadCompletion } from "../module-loading.js";
+import type { ScriptSourceUnit } from "../script-metadata.js";
+import type { Realm } from "../realm.js";
+import type { Location } from "../syntax.js";
+import { chargeScriptSource } from "../script-source-budget.js";
+import {
+    languageFailure,
+    resourceFailure,
+    unsupportedFailure,
+    type OperationContext,
+} from "../runtime.js";
+
+// The embedding supplies resolution and reads. Canonical identities and parsed
+// records stay in the owning Realm, so separate import paths share guest state.
+export class ModuleSourceHost {
+    constructor(
+        private readonly realm: Realm,
+        private readonly resolve: (referrer: string, request: ModuleRequest) => string | null,
+        private readonly read: (id: string) => string | null,
+    ) {}
+
+    install(): void {
+        this.realm.modules.loader = (
+            referrer: ExecutableScript,
+            request: ModuleRequest,
+            context: OperationContext,
+            loc: Location,
+        ): ModuleLoadCompletion => this.load(referrer, request, context, loc);
+    }
+
+    prepare(
+        unit: ScriptSourceUnit,
+        context: OperationContext,
+        loc: Location,
+    ): ModuleLoadCompletion {
+        if (context.realm !== this.realm) {
+            throw new Error("foreign module host context");
+        }
+        const cached = this.realm.modules.source(unit.id);
+        if (cached !== null) {
+            return { type: "normal", module: cached };
+        }
+        const charged = chargeScriptSource(unit.text, context, loc);
+        if (charged.type === "throw") {
+            return charged;
+        }
+        const prepared = prepareModule(unit, this.realm);
+        if (prepared.kind === "profile-rejected") {
+            throw new Error("invalid module host Realm");
+        }
+        if (prepared.kind === "ready") {
+            return {
+                type: "normal",
+                module: this.realm.modules.registerSource(unit.id, prepared.record),
+            };
+        }
+        const rejection = prepared.rejection;
+        if (rejection.kind === "resource-limit") {
+            return resourceFailure(
+                rejection.guardCode,
+                rejection.count,
+                rejection.limit,
+                prepared.diagnostic.message,
+                loc,
+            );
+        }
+        if (rejection.kind === "syntax-error") {
+            return languageFailure(this.realm, "SyntaxError", prepared.diagnostic.message, loc);
+        }
+        return unsupportedFailure(
+            "runtime.module-source",
+            "SyntaxError",
+            prepared.diagnostic.message,
+            loc,
+        );
+    }
+
+    private load(
+        referrer: ExecutableScript,
+        request: ModuleRequest,
+        context: OperationContext,
+        loc: Location,
+    ): ModuleLoadCompletion {
+        if (referrer.realm !== this.realm || context.realm !== this.realm) {
+            throw new Error("foreign module host context");
+        }
+        const id = this.resolve(referrer.inspect().unit.id, request);
+        if (id === null) {
+            return languageFailure(
+                this.realm,
+                "TypeError",
+                "cannot resolve module: " + request.specifier,
+                loc,
+            );
+        }
+        const cached = this.realm.modules.source(id);
+        if (cached !== null) {
+            return { type: "normal", module: cached };
+        }
+        const text = this.read(id);
+        if (text === null) {
+            return languageFailure(
+                this.realm,
+                "TypeError",
+                "cannot load module: " + request.specifier,
+                loc,
+            );
+        }
+        return this.prepare({ id, text }, context, loc);
+    }
+}
