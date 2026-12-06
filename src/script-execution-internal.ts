@@ -1,3 +1,6 @@
+import { scriptLiteral } from "./script-literal.js";
+import { importCall } from "./import-call.js";
+import { resumeValueExpression } from "./generator-value-expression.js";
 import { loadModuleGraph } from "./module-loading.js";
 import { scriptThisBinding } from "./script-this-binding.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
@@ -597,6 +600,13 @@ class ExecutableScript {
     }
     belongsTo(realm: Realm): boolean {
         return this.#readState().realm === realm;
+    }
+    importReferrer(): ExecutableScript {
+        let record: ExecutableScript = this;
+        while (record.#dynamicParent !== null) {
+            record = record.#dynamicParent.record;
+        }
+        return record;
     }
     inspectDynamicSource(): { text: string; unitId: string; parent: ScriptSourceSnapshot } | null {
         const parent = this.#dynamicParent;
@@ -3216,32 +3226,29 @@ export class ExecutionEngine {
                     expr.loc,
                 );
             }
-            case "bigint": {
-                for (let i = 0; i < expr.value.length; i++) {
-                    const work = this.context.tick(expr.loc);
-                    if (work.type === "throw") {
-                        return work;
-                    }
-                }
-                return normal({ kind: "bigint", value: BigInt(expr.value) });
-            }
-            case "literal": {
-                const value = expr.value;
-                if (value === null) {
-                    return normal({ kind: "null" });
-                }
-                if (typeof value === "number") {
-                    return normal({ kind: "number", value });
-                }
-                if (typeof value === "boolean") {
-                    return normal({ kind: "boolean", value });
-                }
-                return normal({ kind: "string", value });
-            }
+            case "bigint":
+            case "literal":
+                return scriptLiteral(expr, this.context);
             case "this":
                 return this.#script
                     ? scriptThisBinding(this.#active().lexical, this.context, expr.loc)
                     : normal(receiver);
+            case "import-call": {
+                const specifier = this.#value(expr.specifier);
+                if (specifier.type === "throw") {
+                    return specifier;
+                }
+                const options = expr.options === null ? normal() : this.#value(expr.options);
+                return options.type === "throw"
+                    ? options
+                    : importCall(
+                          this.#active().record.importReferrer(),
+                          specifier.value,
+                          options.value,
+                          this.context,
+                          expr.loc,
+                      );
+            }
             case "import-meta": {
                 const state = ExecutableScript.state(this.#active().record, executionKey);
                 if (state.module === null) {
@@ -7803,7 +7810,8 @@ export class ExecutionEngine {
                 if (
                     expression.kind === "yield" ||
                     expression.kind === "await" ||
-                    ((expression.kind === "private-in" ||
+                    ((expression.kind === "import-call" ||
+                        expression.kind === "private-in" ||
                         expression.kind === "class" ||
                         expression.kind === "chain" ||
                         expression.kind === "destructure" ||
@@ -8185,6 +8193,11 @@ export class ExecutionEngine {
                             frames.push({ kind: "member-base", expression });
                         }
                         expression = expression.base;
+                        continue;
+                    }
+                    if (expression.kind === "import-call") {
+                        frames.push({ kind: "import-specifier", expression });
+                        expression = expression.specifier;
                         continue;
                     }
                     if (expression.kind === "private-in") {
@@ -9285,16 +9298,6 @@ export class ExecutionEngine {
                 value = result.value;
                 continue;
             }
-            if (frame.kind === "conditional") {
-                frames.push({ kind: "branch", expression: frame.expression });
-                expression = truthy(value)
-                    ? frame.expression.consequent
-                    : frame.expression.alternate;
-                continue;
-            }
-            if (frame.kind === "branch") {
-                continue;
-            }
             if (frame.kind === "await-operand") {
                 continuation.yieldLoc = frame.expression.loc;
                 return {
@@ -9324,39 +9327,35 @@ export class ExecutionEngine {
                 }
                 return { type: "yield", result: result.value };
             }
-            if (frame.kind === "unary") {
-                const computed = applyUnaryValueOperator(
-                    frame.expression.op,
-                    value,
+            if (frame.kind === "import-specifier" && frame.expression.options !== null) {
+                frames.push({
+                    kind: "import-options",
+                    expression: frame.expression,
+                    specifier: value,
+                });
+                expression = frame.expression.options;
+                continue;
+            }
+            if (frame.kind === "import-specifier" || frame.kind === "import-options") {
+                const result = importCall(
+                    this.#active().record.importReferrer(),
+                    frame.kind === "import-specifier" ? value : frame.specifier,
+                    frame.kind === "import-specifier" ? UNDEFINED : value,
                     this.context,
                     frame.expression.loc,
                 );
-                if (computed.type === "throw") {
-                    return computed;
+                if (result.type === "throw") {
+                    return result;
                 }
-                value = computed.value;
+                value = result.value;
                 continue;
             }
-            const node = frame.expression;
-            if (frame.kind === "left") {
-                if (skipsRightOperand(node.op, value)) {
-                    continue;
-                }
-                frames.push({ kind: "right", expression: node, left: value });
-                expression = node.right;
-                continue;
+            const resumed = resumeValueExpression(frame, value, frames, this.context);
+            if (resumed.type === "throw") {
+                return resumed;
             }
-            if (node.op === "??" || node.op === "&&" || node.op === "||" || node.op === ",") {
-                continue;
-            }
-            const computed =
-                node.op === "instanceof"
-                    ? instanceofOperator(frame.left, value, this.context, node.loc)
-                    : applyBinaryOperator(node.op, frame.left, value, this.context, node.loc);
-            if (computed.type === "throw") {
-                return computed;
-            }
-            value = computed.value;
+            expression = resumed.expression;
+            value = resumed.value;
         }
     }
     #patternProperty(

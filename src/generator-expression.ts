@@ -24,6 +24,7 @@ import type {
     UnaryExpr,
     GeneratorYieldStmt,
     AwaitExpr,
+    ImportCallExpr,
     Expr,
 } from "./syntax.js";
 import type { GuestObject, PropertyKey, Value } from "./runtime.js";
@@ -42,6 +43,8 @@ export type SuperPropertyOperation =
     | { kind: "delete"; expression: UnaryExpr }
     | { kind: "chain"; expression: ChainExpr; consumer: ChainConsumer };
 export type GeneratorExpressionFrame =
+    | { kind: "import-specifier"; expression: ImportCallExpr }
+    | { kind: "import-options"; expression: ImportCallExpr; specifier: Value }
     | { kind: "invalid-call-target"; expression: CallExpr }
     | { kind: "left"; expression: BinaryExpr }
     | {
@@ -158,7 +161,8 @@ export function isSuspendingGeneratorExpression(expression: Expr | null): boolea
         expression !== null &&
         (expression.kind === "yield" ||
             expression.kind === "await" ||
-            ((expression.kind === "private-in" ||
+            ((expression.kind === "import-call" ||
+                expression.kind === "private-in" ||
                 expression.kind === "class" ||
                 expression.kind === "chain" ||
                 expression.kind === "destructure" ||

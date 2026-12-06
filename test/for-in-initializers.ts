@@ -75,9 +75,9 @@ for (const context of [
     );
 }
 for (const other of [
-    "import('x');",
-    "import('veto');",
-    "import('uncovered-expression');",
+    "import.source('x');",
+    "import.source('veto');",
+    "import.source('uncovered-expression');",
     "let q;let q;",
 ]) {
     for (const text of [

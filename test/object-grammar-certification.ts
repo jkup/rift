@@ -96,10 +96,10 @@ for (const text of [
 }
 for (const object of ["({#x(){}});", "({1});", "({get x:1});"]) {
     for (const other of [
-        "import('x');",
-        "import('veto');",
-        "import('uncovered-expression');",
-        "let q;let q;import('combined-scope-veto');",
+        "import.source('x');",
+        "import.source('veto');",
+        "import.source('uncovered-expression');",
+        "let q;let q;import.source('combined-scope-veto');",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [object + other, other + object]) {
@@ -115,12 +115,12 @@ for (const object of ["({#x(){}});", "({1});", "({get x:1});"]) {
     }
 }
 for (const text of [
-    "({#x(){import('x')}});",
-    "({#x:import('x')});",
-    "({get [import('x')]:1});",
-    "({get x:import('x')});",
-    "({[import('x')]});",
-    "({#x(){return this.#missing}});import('private-method-veto');",
+    "({#x(){import.source('x')}});",
+    "({#x:import.source('x')});",
+    "({get [import.source('x')]:1});",
+    "({get x:import.source('x')});",
+    "({[import.source('x')]});",
+    "({#x(){return this.#missing}});import.source('private-method-veto');",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "object-nested-veto", text },

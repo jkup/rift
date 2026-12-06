@@ -73,10 +73,10 @@ for (const invalid of [
     "for(async of[]){}",
 ]) {
     for (const other of [
-        "import('x');",
-        "import('veto');",
-        "import('uncovered-expression');",
-        "let q;let q;import('combined-scope-veto');",
+        "import.source('x');",
+        "import.source('veto');",
+        "import.source('uncovered-expression');",
+        "let q;let q;import.source('combined-scope-veto');",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [invalid + other, other + invalid]) {

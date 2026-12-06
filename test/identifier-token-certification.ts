@@ -91,9 +91,9 @@ for (const text of ["#;", "#!1;", "#\\u0021", "class C{#;}", "class C{#=1;}"]) {
 }
 for (const invalid of ["var \\u0000;", "class C{# x;}", ";#!1;", "var \\u{00_76};"]) {
     for (const other of [
-        "import('x');",
-        "import('veto');",
-        "import('uncovered-expression');",
+        "import.source('x');",
+        "import.source('veto');",
+        "import.source('uncovered-expression');",
         "let x;let x;",
         "class D{m(){return this.#missing}}",
         "(".repeat(300) + "0" + ")".repeat(300),

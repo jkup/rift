@@ -243,6 +243,13 @@ export type NewExpr = {
     args: Argument[];
     suspends?: true;
 };
+export type ImportCallExpr = {
+    kind: "import-call";
+    loc: Location;
+    specifier: Expr;
+    options: Expr | null;
+    suspends?: true;
+};
 export type CallExpr = {
     kind: "call";
     tagged?: true;
@@ -317,6 +324,7 @@ export type Expr =
     | ConditionalExpr
     | MemberExpr
     | NewExpr
+    | ImportCallExpr
     | CallExpr
     | {
           kind: "function";

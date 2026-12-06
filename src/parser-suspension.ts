@@ -113,6 +113,8 @@ function expressionChildren(node: Expr): Expr[] {
             }
             return children;
         }
+        case "import-call":
+            return node.options === null ? [node.specifier] : [node.specifier, node.options];
         case "call":
         case "new":
             return [node.callee, ...argumentExpressions(node.args)];
@@ -132,6 +134,9 @@ function expressionChildren(node: Expr): Expr[] {
 function markSuspending(node: Expr): void {
     // ScriptC requires a single union variant for each property write.
     switch (node.kind) {
+        case "import-call":
+            node.suspends = true;
+            break;
         case "private-in":
             node.suspends = true;
             break;

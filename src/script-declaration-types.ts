@@ -101,3 +101,30 @@ export type ParsedBinding = {
     init: Expr | null;
     initializer: { start: number; end: number } | null;
 };
+
+export type MutableScope = {
+    id: number;
+    kind:
+        | "script"
+        | "function"
+        | "block"
+        | "catch"
+        | "switch"
+        | "for-of"
+        | "for-in"
+        | "for-lexical"
+        | "class"
+        | "field-initializer"
+        | "static-block";
+    parent: number | null;
+    catchParameter: DeclarationSite | null;
+    catchBindings?: DeclarationSite[];
+    start: number;
+    end: number;
+    strict: boolean;
+    formals: DeclarationSite[];
+    lexicalDeclarations: number[];
+    varDeclarations: number[];
+    lexicalNames: string[];
+    varNames: string[];
+};

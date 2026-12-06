@@ -152,7 +152,7 @@ for (const text of [
         "ordinary duplicate supported",
     );
     const prepared = prepareBoundedScript(
-        { id: "duplicate-sloppy", text: text + "import('duplicate-veto');" },
+        { id: "duplicate-sloppy", text: text + "import.source('duplicate-veto');" },
         fresh(),
     );
     check(

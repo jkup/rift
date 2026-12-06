@@ -17,6 +17,9 @@ export function parseNewExpression(parser: Parser, loc: Location, allowIn: boole
         return { kind: "literal", loc, value: null };
     }
     let callee = parser.primary(allowIn, false, false);
+    if (callee.kind === "import-call" && !parser.isParenthesized(callee)) {
+        parser.expressionFailure("import call is not a constructor operand", first.loc);
+    }
     if (callee.kind === "super-call" && !parser.isParenthesized(callee)) {
         parser.expressionFailure("super call is not a constructor operand", first.loc);
     }

@@ -1,5 +1,6 @@
 // Literal expectations for the Module semantic drivers in both execution lanes.
 export const moduleDriverExpectations = {
+    "import-call": { stdout: "Dynamic imports passed\n" },
     "module-loading": { stdout: "Module loading passed\n" },
     "import-meta": { stdout: "import.meta passed\n" },
     "module-evaluation": { stdout: "Module evaluation passed\n" },

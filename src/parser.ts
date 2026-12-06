@@ -1,5 +1,6 @@
+import { parseImportCall } from "./parser-import-call.js";
 import { parseNewExpression } from "./parser-new-expression.js";
-import { parseImportMeta } from "./parser-import-meta.js";
+import { parseImportMeta, parseNewTarget } from "./parser-import-meta.js";
 import { finishProgram } from "./parser-program.js";
 import { parseModuleBody } from "./parser-module-body.js";
 import type { ModuleSyntax } from "./module-syntax.js";
@@ -27,7 +28,6 @@ import {
     propertyNameFailure,
     canInsertSemicolon,
     expectGrammarToken,
-    expectGrammarWord,
     expressionListSeparator,
     skipInvalidBindingPrefix,
     rejectedAwaitOperand,
@@ -2709,11 +2709,10 @@ export class Parser {
             return this.superExpression(loc);
         }
         if (t.kind === "word" && t.text === "new" && this.boundedPlan() && this.eat(".")) {
-            expectGrammarWord(this, "target");
-            if (!this.newTargetAllowed) {
-                this.expressionFailure("new.target requires a function context", loc);
-            }
-            return { kind: "new-target", loc };
+            return parseNewTarget(this, t, this.newTargetAllowed);
+        }
+        if (t.kind === "word" && t.text === "import" && this.boundedPlan() && this.at("(")) {
+            return parseImportCall(this, t);
         }
         if (t.kind === "word" && t.text === "import" && this.boundedPlan() && this.at(".")) {
             return parseImportMeta(this, t, this.moduleSyntax !== null);

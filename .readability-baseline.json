@@ -329,7 +329,7 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2909
+            "value": 2908
         },
         {
             "filename": "src/parser.ts",
@@ -365,7 +365,7 @@
             "filename": "src/parser.ts",
             "name": "Parser.primary.callback",
             "rule": "functionLines",
-            "value": 289
+            "value": 288
         },
         {
             "filename": "src/realm.ts",
@@ -419,7 +419,7 @@
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 1932
+            "value": 1902
         },
         {
             "filename": "src/script-declarations.ts",
@@ -431,7 +431,7 @@
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.visitExpression.callback",
             "rule": "functionLines",
-            "value": 198
+            "value": 192
         },
         {
             "filename": "src/script-declarations.ts",
@@ -449,7 +449,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11242
+            "value": 11241
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -473,7 +473,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.expression.callback#2",
             "rule": "functionLines",
-            "value": 413
+            "value": 410
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -539,7 +539,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.evaluateSuspendingExpression.callback",
             "rule": "functionLines",
-            "value": 1594
+            "value": 1586
         },
         {
             "filename": "src/script-execution-internal.ts",

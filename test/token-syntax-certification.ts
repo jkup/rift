@@ -87,9 +87,9 @@ negative("3in [];", false);
 negative("3instanceof Object;", true);
 for (const expression of ["'\\x'", "1abc", "`\\u`"]) {
     for (const suffix of [
-        "import('x');",
-        "import('veto');",
-        "import('uncovered-expression');",
+        "import.source('x');",
+        "import.source('veto');",
+        "import.source('uncovered-expression');",
         "let q;let q;",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {

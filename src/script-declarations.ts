@@ -1,3 +1,5 @@
+import { recordIdentifierUse } from "./script-identifier-use.js";
+import type { MutableScope } from "./script-declaration-types.js";
 import { firstStrictLegacyLiteral, type StrictLegacyLiteral } from "./script-strict-literal.js";
 import { selectLegacyBlockFunctions } from "./script-function-selection.js";
 import { blockScopeSpan } from "./script-block-scope.js";
@@ -63,32 +65,6 @@ export function planScriptDeclarations(unit: ScriptSourceUnit): DeclarationPlanR
     return parseDeclarationPlan(unit);
 }
 
-type MutableScope = {
-    id: number;
-    kind:
-        | "script"
-        | "function"
-        | "block"
-        | "catch"
-        | "switch"
-        | "for-of"
-        | "for-in"
-        | "for-lexical"
-        | "class"
-        | "field-initializer"
-        | "static-block";
-    parent: number | null;
-    catchParameter: DeclarationSite | null;
-    catchBindings?: DeclarationSite[];
-    start: number;
-    end: number;
-    strict: boolean;
-    formals: DeclarationSite[];
-    lexicalDeclarations: number[];
-    varDeclarations: number[];
-    lexicalNames: string[];
-    varNames: string[];
-};
 type Work =
     | { kind: "class-initializer"; node: ClassInitializer; scope: number }
     | { kind: "switch"; node: SwitchStmt; scope: number; variableScope: number }
@@ -1254,6 +1230,12 @@ class DeclarationCollector {
                 }
                 this.expression(node.operand, scope, variableScope);
                 break;
+            case "import-call":
+                if (node.options !== null) {
+                    this.expression(node.options, scope, variableScope);
+                }
+                this.expression(node.specifier, scope, variableScope);
+                break;
             case "private-in":
                 this.expression(node.right, scope, variableScope);
                 break;
@@ -1313,27 +1295,15 @@ class DeclarationCollector {
                 break;
             case "identifier": {
                 this.strictIdentifier(node.name, scope, node.loc);
-                if (node.name !== "arguments" && node.name !== "eval") {
-                    break;
-                }
-                let current: number | null = scope;
-                while (current !== null) {
-                    const parent: MutableScope = this.scopes[current];
-                    if (parent.kind === "function" && !this.arrowScopes.has(current)) {
-                        this.nodes?.argumentsScopes?.add(current);
-                        break;
-                    }
-                    if (parent.kind === "field-initializer" || parent.kind === "static-block") {
-                        if (node.name === "arguments") {
-                            this.initializerArguments.push(node.loc);
-                        }
-                        break;
-                    }
-                    current = parent.parent;
-                }
-                if (current === null && node.name === "arguments") {
-                    this.nodes?.freeArguments?.push(node.loc);
-                }
+                recordIdentifierUse(
+                    node.name,
+                    node.loc,
+                    scope,
+                    this.scopes,
+                    this.arrowScopes,
+                    this.nodes,
+                    this.initializerArguments,
+                );
                 break;
             }
             case "literal":

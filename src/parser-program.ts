@@ -3,6 +3,7 @@ import type { ObjectCover } from "./parser-structural-types.js";
 import type { PrivateSyntaxScope } from "./private-syntax.js";
 import type { Expr, Stmt } from "./syntax.js";
 import { containsResourceDeclaration } from "./parser-resources.js";
+import { admitSuspendingStatements } from "./parser-suspension.js";
 
 export function finishProgram(
     parser: Parser,
@@ -11,6 +12,9 @@ export function finishProgram(
     privateScopes: PrivateSyntaxScope[],
     module: boolean,
 ): ParseResult {
+    if (module) {
+        admitSuspendingStatements(body);
+    }
     if (!module) {
         for (const statement of body) {
             if (containsResourceDeclaration(statement)) {

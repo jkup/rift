@@ -114,11 +114,11 @@ for (const text of [
 }
 for (const text of [
     "while(false)async function f(){};import x from 'x'",
-    "while(false)async function f(){};import('veto');",
-    "while(false)async function f(){};import('uncovered-expression');",
-    "while(false)async function f(){};class C{#x;#x;}import('combined-scope-veto');",
+    "while(false)async function f(){};import.source('veto');",
+    "while(false)async function f(){};import.source('uncovered-expression');",
+    "while(false)async function f(){};class C{#x;#x;}import.source('combined-scope-veto');",
     "while(false)async function f(){};" + "(".repeat(300) + "0" + ")".repeat(300),
-    "while(false)async function f(){};return;import('return-veto');",
+    "while(false)async function f(){};return;import.source('return-veto');",
 ]) {
     const unit = { id: "unsupported", text };
     const original = parseBoundedScriptDeclarationPlan(unit);

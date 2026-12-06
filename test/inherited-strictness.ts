@@ -89,7 +89,12 @@ for (const inherited of [false, true]) {
 }
 const block = "{function f(){} function f(){}}";
 check(prepare(block, false).plan.kind === "complete", "sloppy duplicate functions admitted");
-rejection(block + "import('duplicate-veto');", false, "unsupported-syntax", "parse.unexpected");
+rejection(
+    block + "import.source('duplicate-veto');",
+    false,
+    "unsupported-syntax",
+    "parse.unexpected",
+);
 rejection(block, true, "syntax-error", "duplicate-block-lexical-function");
 const parameters = "\nfunction f(a,a){}";
 check(prepare(parameters, false).plan.kind === "complete", "sloppy duplicate parameters admitted");

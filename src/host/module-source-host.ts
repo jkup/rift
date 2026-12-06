@@ -84,7 +84,7 @@ export class ModuleSourceHost {
         context: OperationContext,
         loc: Location,
     ): ModuleLoadCompletion {
-        if (referrer.realm !== this.realm || context.realm !== this.realm) {
+        if (context.realm !== this.realm) {
             throw new Error("foreign module host context");
         }
         const id = this.resolve(referrer.inspect().unit.id, request);

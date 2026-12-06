@@ -151,7 +151,7 @@ for (const [text, kind] of [
     ["1=2;({x=1});", "syntax-error"],
     ["if(false)let a;({x=1});", "syntax-error"],
     ["0x_F;({x=1});", "unsupported-syntax"],
-    ["1=2;({x=1});import('veto');", "unsupported-syntax"],
+    ["1=2;({x=1});import.source('veto');", "unsupported-syntax"],
 ]) {
     const prepared = prepareBoundedScript(
         { id: "cover-veto", text },

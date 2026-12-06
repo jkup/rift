@@ -110,11 +110,11 @@ for (const source of [
 }
 for (const grammar of ["const x;", "({a:1 b:2});", "({#x(){}});", "for(let x=1 in{}){}"]) {
     for (const other of [
-        "import('resource');",
-        "async function f(){await import('resource');}",
-        "import('x');",
-        "import('veto');",
-        "import('uncovered-expression');",
+        "import.source('resource');",
+        "async function f(){await import.source('resource');}",
+        "import.source('x');",
+        "import.source('veto');",
+        "import.source('uncovered-expression');",
         "let q;let q;",
     ]) {
         for (const text of [grammar + "'\\x';" + other, other + grammar + "'\\x';"]) {
@@ -132,9 +132,9 @@ for (const grammar of ["const x;", "({a:1 b:2});", "({#x(){}});", "for(let x=1 i
 negative("function f(){/*");
 negative("/a\n/v;");
 for (const other of [
-    "import('x');",
-    "import('veto');",
-    "import('uncovered-expression');",
+    "import.source('x');",
+    "import.source('veto');",
+    "import.source('uncovered-expression');",
     "let q;let q;",
 ]) {
     for (const text of [
@@ -154,21 +154,21 @@ for (const other of [
     }
 }
 for (const text of [
-    "function f(){#!import('hashbang-tail-veto');}",
-    "function f(#!x=import('hashbang-parameter-veto')){}",
-    "function f(){import('veto');/*",
+    "function f(){#!import.source('hashbang-tail-veto');}",
+    "function f(#!x=import.source('hashbang-parameter-veto')){}",
+    "function f(){import.source('veto');/*",
     "var x=`unfinished",
-    "/a\nimport('unclosed-literal-veto');",
-    "/[a/\nimport('unclosed-class-veto');",
-    "/a\\\nimport('unclosed-escape-veto');",
-    "/a\n/v;import('unicode-set-veto');",
-    "/a\n/;import('x');",
-    "import('veto'); /a\n/;",
+    "/a\nimport.source('unclosed-literal-veto');",
+    "/[a/\nimport.source('unclosed-class-veto');",
+    "/a\\\nimport.source('unclosed-escape-veto');",
+    "/a\n/v;import.source('unicode-set-veto');",
+    "/a\n/;import.source('x');",
+    "import.source('veto'); /a\n/;",
     "/a\n/;let x;let x;",
-    "/a\n/;import('uncovered-operand');",
-    "import('unclosed-prefix-veto');/a",
+    "/a\n/;import.source('uncovered-operand');",
+    "import.source('unclosed-prefix-veto');/a",
     "/a\nlet x;let x;",
-    "`x${import('x')}",
+    "`x${import.source('x')}",
     "/*" + "x".repeat(100001),
 ]) {
     const prepared = prepareBoundedScript(
