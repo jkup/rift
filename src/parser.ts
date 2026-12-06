@@ -1,4 +1,4 @@
-import { classMethodValue } from "./parser-class-methods.js";
+import { classMethodValue, classFieldTerminator } from "./parser-class-methods.js";
 import {
     coverCall,
     coverSequence,
@@ -11,7 +11,7 @@ import {
     auditTarget,
     privateInAhead,
     singleArrowAhead,
-    continueArrowExpression,
+    continueAssignmentExpression,
     checkNullishMixing,
     objectExpressionTail,
 } from "./parser-expression-boundaries.js";
@@ -723,11 +723,6 @@ export class Parser {
             this.loops--;
             return { kind: "while", loc, test, body };
         }
-        if (this.generatorContext && this.eat("yield")) {
-            const statement = this.generatorYield(this.token(this.index - 1));
-            this.statementTerminator();
-            return statement;
-        }
         if (this.at("return") || this.at("throw")) {
             const keyword = this.take();
             const kind = keyword.text === "return" ? "return" : "throw";
@@ -799,7 +794,7 @@ export class Parser {
         }
         const expression = this.expression(0);
         this.statementTerminator();
-        return { kind: "expression", loc, expression };
+        return expression.kind === "yield" ? expression : { kind: "expression", loc, expression };
     }
     controlFailure(message: string, loc: Location, capabilityCode: SyntaxCapability): void {
         if (auditsRule(this.purpose, "bounded-control-audit")) {
@@ -1554,11 +1549,6 @@ export class Parser {
         } else {
             left = singleArrow ? this.arrow(allowIn) : this.primary(allowIn, min <= 1);
         }
-        const arrow =
-            singleArrow ||
-            (left.kind === "function" &&
-                left.source?.arrow === true &&
-                !this.parenthesized.has(left));
         // A unary operand may already have consumed the postfix token. Its
         // enclosing expression must not reopen the member/call suffix chain.
         const lastPrimaryToken = this.token(Math.max(0, this.index - 1));
@@ -1567,7 +1557,7 @@ export class Parser {
             (lastPrimaryToken.kind === "punct" &&
                 (lastPrimaryToken.text === "++" || lastPrimaryToken.text === "--"));
         while (this.error === null) {
-            if (arrow && !continueArrowExpression(this, min, allowIn)) {
+            if (!continueAssignmentExpression(this, left, min, allowIn, this.parenthesized)) {
                 break;
             }
             if (this.current().kind === "template" || this.current().kind === "template-head") {
@@ -1927,7 +1917,7 @@ export class Parser {
                     this.classFailure("invalid class field name", token.loc);
                 }
                 const initializer = this.eat("=") ? this.classFieldInitializer() : null;
-                this.statementTerminator();
+                classFieldTerminator(this, token, initializer === null);
                 if (key.kind === "private-name") {
                     this.privateScope.declare(key, "field", isStatic);
                 }
@@ -2681,7 +2671,7 @@ export class Parser {
         }
         const t = this.take();
         const loc = t.loc;
-        if (t.text === "...") {
+        if (t.kind === "punct" && t.text === "...") {
             this.expressionFailure("spread is not an expression", loc);
             return this.expression(1, allowIn);
         }
@@ -2691,7 +2681,7 @@ export class Parser {
                 rejectedAwaitOperand(this, t, allowIn) ?? { kind: "identifier", loc, name: t.text }
             );
         }
-        if (this.structuralPlan() && allowCall && t.text === "async") {
+        if (t.kind === "word" && this.structuralPlan() && allowCall && t.text === "async") {
             if (
                 t.escaped !== true &&
                 t.loc.line === this.current().loc.line &&
@@ -2727,7 +2717,7 @@ export class Parser {
                 return this.parenthesizedExpression(first, allowIn, allowArrow, t);
             }
         }
-        if (this.asyncContext && t.text === "await") {
+        if (t.kind === "word" && this.asyncContext && t.text === "await") {
             const expression: AwaitExpr = {
                 kind: "await",
                 loc,
@@ -2736,7 +2726,7 @@ export class Parser {
             this.awaits.push(expression);
             return expression;
         }
-        if (this.generatorContext && t.text === "yield") {
+        if (t.kind === "word" && this.generatorContext && t.text === "yield") {
             return this.generatorYield(t, allowIn);
         }
         if (this.structuralPlan() && t.kind === "punct" && (t.text === "/" || t.text === "/=")) {
@@ -2757,9 +2747,7 @@ export class Parser {
             // Only primary/member syntax here; parentheses can contain calls.
             if (
                 (first.kind === "word" || first.kind === "punct") &&
-                ["new", "-", "+", "!", "~", "delete", "typeof", "void", "++", "--"].includes(
-                    first.text,
-                )
+                ["-", "+", "!", "~", "delete", "typeof", "void", "++", "--"].includes(first.text)
             ) {
                 this.fail(
                     { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },

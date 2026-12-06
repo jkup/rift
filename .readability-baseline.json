@@ -329,19 +329,19 @@
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 3008
+            "value": 2996
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.statementInner.callback",
             "rule": "functionLines",
-            "value": 252
+            "value": 247
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.expression.callback",
             "rule": "functionLines",
-            "value": 282
+            "value": 277
         },
         {
             "filename": "src/parser.ts",
@@ -365,7 +365,7 @@
             "filename": "src/parser.ts",
             "name": "Parser.primary.callback",
             "rule": "functionLines",
-            "value": 351
+            "value": 349
         },
         {
             "filename": "src/realm.ts",

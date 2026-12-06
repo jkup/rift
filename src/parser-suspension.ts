@@ -390,7 +390,9 @@ export function parseGeneratorYield(
     const empty =
         (!delegate && newline) ||
         (!delegate && !allowIn && parser.at("in")) ||
-        [";", "}", ")", "]", ","].includes(parser.current().text) ||
+        [";", "}", ")", "]", ",", ":"].includes(parser.current().text) ||
+        parser.current().kind === "template-middle" ||
+        parser.current().kind === "template-tail" ||
         parser.current().kind === "eof";
     if (delegate && empty) {
         parser.fail(

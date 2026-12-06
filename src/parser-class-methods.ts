@@ -1,3 +1,4 @@
+import { canInsertSemicolon } from "./parser-grammar-boundaries.js";
 import type { Parser } from "./parser.js";
 import type { Token } from "./lexer.js";
 import type { Expr, FormalParameter, FunctionSource, Stmt } from "./syntax.js";
@@ -27,4 +28,25 @@ export function classMethodValue(
         body: fn.body,
         source: { ...source, method: true },
     };
+}
+
+export function classFieldTerminator(parser: Parser, token: Token, uninitialized: boolean): void {
+    // Auto-accessors belong to the decorators proposal. Do not certify their
+    // still-unsupported grammar as an invalid ordinary field declaration.
+    if (
+        uninitialized &&
+        token.kind === "word" &&
+        token.text === "accessor" &&
+        token.escaped !== true &&
+        !canInsertSemicolon(parser) &&
+        !parser.at(";")
+    ) {
+        parser.fail(
+            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
+            "decorator auto-accessors are unsupported",
+            token.loc,
+        );
+        return;
+    }
+    parser.statementTerminator();
 }

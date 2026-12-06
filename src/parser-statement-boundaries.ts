@@ -14,6 +14,10 @@ export function parseStatementBoundary(
     if (assignment !== null) {
         return assignment;
     }
+    if (bounded && parser.eat("debugger")) {
+        parser.statementTerminator();
+        return { kind: "empty", loc };
+    }
     if (parser.eat(";")) {
         return { kind: "empty", loc };
     }

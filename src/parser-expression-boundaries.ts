@@ -61,7 +61,7 @@ function generatorPropertyAhead(parser: Parser): boolean {
     );
 }
 
-export function continueArrowExpression(parser: Parser, min: number, allowIn: boolean): boolean {
+function continueArrowExpression(parser: Parser, min: number, allowIn: boolean): boolean {
     if (!allowIn && parser.at("in")) {
         return false;
     }
@@ -271,4 +271,26 @@ export function parseReservedAssignment(parser: Parser): Stmt | null {
     const expression = parser.expression(0);
     parser.statementTerminator();
     return { kind: "expression", loc: token.loc, expression };
+}
+
+export function continueAssignmentExpression(
+    parser: Parser,
+    left: Expr,
+    min: number,
+    allowIn: boolean,
+    parenthesized: Map<Expr, boolean>,
+): boolean {
+    if (parenthesized.has(left)) {
+        return true;
+    }
+    if (left.kind === "yield") {
+        // Yield consumes its own AssignmentExpression operand. Only a comma
+        // can extend it; a newline ends an operand-free yield before the next statement.
+        return min === 0 && parser.at(",");
+    }
+    return (
+        left.kind !== "function" ||
+        left.source?.arrow !== true ||
+        continueArrowExpression(parser, min, allowIn)
+    );
 }
