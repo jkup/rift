@@ -97,6 +97,12 @@
       "url": "https://raw.githubusercontent.com/unicode-org/cldr/96e54b273d2da4ec6fbad350ba19ff23fa24a588/common/bcp47/variant.xml",
       "bytes": 1562,
       "sha256": "e5500779baa55e838c5bf1529561c3b441fe2c331caac6ceddecffb4e425a514"
+    },
+    {
+      "path": "likelySubtags.xml",
+      "url": "https://raw.githubusercontent.com/unicode-org/cldr/96e54b273d2da4ec6fbad350ba19ff23fa24a588/common/supplemental/likelySubtags.xml",
+      "bytes": 928588,
+      "sha256": "114019e183cffd98262c8c137d40d215124f80d9ba474a594d6ffa1b551b0a96"
     }
   ]
 }

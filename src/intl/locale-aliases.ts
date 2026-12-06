@@ -1,6 +1,8 @@
 // Generated from CLDR 49 by tools/generate-locale-aliases.mjs.
 // Hashes: docs/data/locale-alias-provenance.json. License: docs/data/cldr-license.txt.
 // Supplements ICU4X issue #746; only well-formed Unicode/t extension values occur here.
+export const defaultLikelySubtags = "en-Latn-US";
+
 const aliases = new Map<string, string>([
     ["t-d0-name", "charname"],
     ["t-m0-beta-metsehaf", "betamets"],

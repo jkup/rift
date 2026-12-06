@@ -80,6 +80,12 @@ for (const pair of [
     ["und-Latn-t-und-hani-m0-names", "und-Latn-t-und-hani-m0-prprname"],
     ["en-t-m0-true", "en-t-m0-true"],
     ["en-u-attr-attr-kn-true-kn-false", "en-u-attr-kn"],
+    ["ABCDE-latn-us-u-ca-true-foo", "abcde-Latn-US-u-ca-true-foo"],
+    ["en-t-abcdefgh-latn-us-m0-names", "en-t-abcdefgh-latn-us-m0-prprname"],
+    ["en-u-kn-foo-true-z-bar-x-private", "en-u-kn-foo-true-z-bar-x-private"],
+    ["en-u-kn-foo-true-kn-false", "en-u-kn-foo-true"],
+    ["en-u-kn-false-kn-foo-true", "en-u-kn-false"],
+    ["en-u-kn-true-true", "en-u-kn-true-true"],
     ["en-x-u-ca-islamicc", "en-x-u-ca-islamicc"],
     ["en-a-foo-u-ca-islamicc-x-kn-yes", "en-a-foo-u-ca-islamic-civil-x-kn-yes"],
 ]) {
@@ -108,3 +114,15 @@ for (const invalid of [
     }
 }
 console.log("ICU4X locale aliases passed");
+
+for (const pair of [
+    ["und", "en-Latn-US", "en"],
+    ["und-AQ", "en-Latn-AQ", "en-AQ"],
+    ["und-fonipa-u-kn-foo-true", "en-Latn-US-fonipa-u-kn-foo-true", "en-fonipa-u-kn-foo-true"],
+    ["abcde", "abcde", "abcde"],
+    ["abcde-Latn-US", "abcde-Latn-US", "abcde-Latn-US"],
+]) {
+    if (canonicalLocaleId(pair[0], 1) !== pair[1] || canonicalLocaleId(pair[0], 2) !== pair[2]) {
+        throw new Error("likely-subtag mismatch: " + pair[0]);
+    }
+}

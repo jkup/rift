@@ -50,18 +50,25 @@ function collect(text) {
     }
 }
 
-let license;
+let license, defaultLikelySubtags;
 for (const file of manifest.files) {
     const bytes = readFileSync(resolve(directory, file.path));
     assert.equal(bytes.length, file.bytes, file.path);
     assert.equal(hash(bytes), file.sha256, file.path);
     if (file.path === "LICENSE") {
         license = bytes;
+    } else if (file.path === "likelySubtags.xml") {
+        const match = bytes
+            .toString("utf8")
+            .match(/<likelySubtag from="und" to="([a-z]+_[A-Z][a-z]+_[A-Z]+)"\s*\/>/);
+        assert(match, "missing default likely subtags");
+        defaultLikelySubtags = match[1].replaceAll("_", "-");
     } else {
         collect(bytes.toString("utf8"));
     }
 }
 assert(license);
+assert(defaultLikelySubtags);
 for (const [id, target] of aliases) {
     assert(!aliases.has(id.slice(0, 5) + target), `alias chain: ${id}`);
 }
@@ -69,6 +76,8 @@ const entries = [...aliases].sort(([left], [right]) => (left < right ? -1 : 1));
 const source = `// Generated from CLDR ${manifest.version} by tools/generate-locale-aliases.mjs.
 // Hashes: docs/data/locale-alias-provenance.json. License: docs/data/cldr-license.txt.
 // Supplements ICU4X issue #746; only well-formed Unicode/t extension values occur here.
+export const defaultLikelySubtags = ${JSON.stringify(defaultLikelySubtags)};
+
 const aliases = new Map<string, string>([
 ${entries.map(([key, value]) => `    [${JSON.stringify(key)}, ${JSON.stringify(value)}],`).join("\n")}
 ]);

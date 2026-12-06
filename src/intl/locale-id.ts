@@ -1,4 +1,10 @@
 import { canonicalExtensionValue } from "./locale-aliases.js";
+import {
+    backendLocale,
+    restoreLocaleLanguage,
+    completeLikelySubtags,
+    restoreCompoundTrueValues,
+} from "./locale-adapter.js";
 
 // ScriptC binds this declaration to the pinned C bridge. The Node entry point
 // installs the same bridge through Node-API; neither lane uses the host's Intl.
@@ -65,7 +71,7 @@ function canonicalExtensions(locale: string): string {
 
 // Callers charge the guest work budget before passing an indivisible string to
 // ICU4X. Null denotes an invalid Unicode locale identifier, never a backend error.
-export function canonicalLocaleId(input: string, operation = 0): string | null {
+function backendOperation(input: string, operation: number): string | null {
     let result = "";
     const status = riftIcuLocale(input, operation, (text: string): void => {
         result = text;
@@ -76,5 +82,25 @@ export function canonicalLocaleId(input: string, operation = 0): string | null {
     if (status !== 0 || result === "") {
         throw new Error("ICU4X locale bridge failed");
     }
-    return canonicalExtensions(result);
+    return result;
+}
+
+export function canonicalLocaleId(input: string, operation = 0): string | null {
+    const prepared = backendLocale(input);
+    let result = backendOperation(prepared.text, operation === 2 ? 1 : operation);
+    if (result === null) {
+        return null;
+    }
+    if (operation === 1 || operation === 2) {
+        result = completeLikelySubtags(result);
+    }
+    if (operation === 2) {
+        const minimal = backendOperation(result, 2);
+        if (minimal === null) {
+            throw new Error("ICU4X rejected its own maximized locale");
+        }
+        result = minimal;
+    }
+    const canonical = canonicalExtensions(restoreLocaleLanguage(result, prepared));
+    return restoreCompoundTrueValues(input, canonical);
 }
