@@ -36,6 +36,9 @@ export type Instruction =
           ignoreCase: boolean;
           multiline: boolean;
       }
+    | { kind: "count-reset"; slot: number }
+    | { kind: "repeat"; slot: number; min: number; max: number | null; exit: number; lazy: boolean }
+    | { kind: "repeat-end"; slot: number; min: number; target: number }
     | { kind: "split"; first: number; second: number }
     | { kind: "jump"; target: number }
     | { kind: "save"; slot: number }
@@ -154,7 +157,31 @@ class PatternCompiler {
         }
         this.atom(term.atom, flags, backward);
     }
+    private countedTerm(term: RegExpTerm, flags: RegExpMatchFlags, backward: boolean): void {
+        const slot = this.marks;
+        this.marks += 2; // Completed iterations and the current iteration's starting position.
+        this.emit({ kind: "count-reset", slot });
+        const target = this.instructions.length;
+        const repeat = {
+            kind: "repeat" as const,
+            slot,
+            min: term.min,
+            max: term.max,
+            exit: 0,
+            lazy: term.lazy,
+        };
+        this.emit(repeat);
+        this.iteration(term, flags, backward);
+        this.emit({ kind: "repeat-end", slot, min: term.min, target });
+        repeat.exit = this.instructions.length;
+    }
     private term(term: RegExpTerm, flags: RegExpMatchFlags, backward: boolean): void {
+        // Small repeats retain their straight-line instructions. Large bounds must
+        // not expand the program or spend execution budgets before matching begins.
+        if (term.min > 8 || (term.max !== null && term.max > 8)) {
+            this.countedTerm(term, flags, backward);
+            return;
+        }
         for (let i = 0; i < term.min && this.failure === null; i++) {
             this.iteration(term, flags, backward);
         }

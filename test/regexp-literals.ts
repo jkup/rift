@@ -178,7 +178,9 @@ for (const text of [
         "literal uses executing code Realm",
     );
 }
-const limited = run("/a{1000000000}/", undefined, 100);
+const compact = run("/a{1000000000}/", undefined, 100);
+check(compact.type === "normal" && compact.value.kind === "object", "compact literal compilation");
+const limited = run("/(?:a{8}){8}/", undefined, 100);
 check(
     limited.type === "throw" && limited.origin.kind === "resource-limit",
     "literal compilation is budgeted at evaluation",

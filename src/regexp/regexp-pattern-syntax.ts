@@ -547,7 +547,7 @@ export class PatternParser {
     private decimal(): number {
         let value = 0;
         while (this.failure === null && digit(this.current())) {
-            value = value * 10 + this.take().charCodeAt(0) - 48;
+            value = value * 10 + (this.take().charCodeAt(0) - 48);
             if (value > 9007199254740991) {
                 this.reject("unsupported", "quantifier bound exceeds the exact integer range");
             }

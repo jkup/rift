@@ -219,6 +219,55 @@ class PatternMatcher {
         state.position = ends[0];
         return true;
     }
+    private assertion(
+        instruction: Extract<Instruction, { kind: "assertion" }>,
+        state: MatchState,
+    ): boolean {
+        let before = this.program.unicode
+            ? this.codePoint(this.containingStart(state.position - 1))
+            : this.input.charCodeAt(state.position - 1);
+        let after = this.program.unicode
+            ? this.codePoint(state.position)
+            : this.input.charCodeAt(state.position);
+        if (this.program.unicode && instruction.ignoreCase) {
+            before = simpleCaseFold(before);
+            after = simpleCaseFold(after);
+        }
+        if (instruction.name === "start") {
+            return state.position === 0 || (instruction.multiline && lineTerminator(before));
+        } else if (instruction.name === "end") {
+            return (
+                state.position === this.input.length ||
+                (instruction.multiline && lineTerminator(after))
+            );
+        } else {
+            return (word(before) !== word(after)) === (instruction.name === "word");
+        }
+    }
+    private repeat(
+        instruction: Extract<Instruction, { kind: "repeat" }>,
+        state: MatchState,
+        stack: MatchState[],
+    ): void {
+        const count = state.marks[instruction.slot];
+        if (instruction.max !== null && count >= instruction.max) {
+            state.pc = instruction.exit;
+            return;
+        }
+        state.marks[instruction.slot + 1] = state.position;
+        if (count < instruction.min) {
+            return;
+        }
+        stack.push({
+            pc: instruction.lazy ? state.pc : instruction.exit,
+            position: state.position,
+            captures: this.copy(state.captures),
+            marks: this.copy(state.marks),
+        });
+        if (instruction.lazy) {
+            state.pc = instruction.exit;
+        }
+    }
     match(start: number, sticky: boolean): RegExpMatchResult {
         if (this.program.unicode) {
             start = this.containingStart(start);
@@ -304,6 +353,16 @@ class PatternMatcher {
                         }
                         state.captures[i] = -1;
                     }
+                } else if (instruction.kind === "count-reset") {
+                    state.marks[instruction.slot] = 0;
+                } else if (instruction.kind === "repeat") {
+                    this.repeat(instruction, state, stack);
+                } else if (instruction.kind === "repeat-end") {
+                    accepted =
+                        state.marks[instruction.slot] < instruction.min ||
+                        state.marks[instruction.slot + 1] !== state.position;
+                    state.marks[instruction.slot]++;
+                    state.pc = instruction.target;
                 } else if (instruction.kind === "mark") {
                     state.marks[instruction.slot] = state.position;
                 } else if (instruction.kind === "progress") {
@@ -311,27 +370,7 @@ class PatternMatcher {
                 } else if (instruction.kind === "class-set") {
                     accepted = this.classSet(instruction.program, state, stack);
                 } else if (instruction.kind === "assertion") {
-                    let before = this.program.unicode
-                        ? this.codePoint(this.containingStart(state.position - 1))
-                        : this.input.charCodeAt(state.position - 1);
-                    let after = this.program.unicode
-                        ? this.codePoint(state.position)
-                        : this.input.charCodeAt(state.position);
-                    if (this.program.unicode && instruction.ignoreCase) {
-                        before = simpleCaseFold(before);
-                        after = simpleCaseFold(after);
-                    }
-                    if (instruction.name === "start") {
-                        accepted =
-                            state.position === 0 ||
-                            (instruction.multiline && lineTerminator(before));
-                    } else if (instruction.name === "end") {
-                        accepted =
-                            state.position === this.input.length ||
-                            (instruction.multiline && lineTerminator(after));
-                    } else {
-                        accepted = (word(before) !== word(after)) === (instruction.name === "word");
-                    }
+                    accepted = this.assertion(instruction, state);
                 } else if (
                     instruction.kind === "backreference" ||
                     instruction.kind === "named-backreference"

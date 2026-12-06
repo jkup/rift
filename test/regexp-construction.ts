@@ -223,7 +223,7 @@ for (const source of ["RegExp('a','u')", "RegExp('a','v')", "RegExp('(?=a)+')"])
     );
 }
 for (const source of [
-    "RegExp('a{1000000000}')",
+    "RegExp('(?:a{8}){8}')",
     "RegExp('" + "a".repeat(1000) + "')",
     "RegExp('[a-z]','i')",
 ]) {
@@ -241,6 +241,7 @@ for (const source of [
         "constructor budget: " + source,
     );
 }
+string("String(RegExp('a{1000000000}').test('a'))", "false");
 string("RegExp('a/b').source", "a\\/b");
 string("RegExp('[/]').source", "[/]");
 string("RegExp('a\\nb\\rc\\u2028d\\u2029').source", "a\\nb\\rc\\u2028d\\u2029");
