@@ -236,13 +236,7 @@ export class Parser {
         }
     }
     expect(text: string): void {
-        if (!this.eat(text)) {
-            this.fail(
-                { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
-                "expected '" + text + "', found '" + this.current().text + "'",
-                this.current().loc,
-            );
-        }
+        expectGrammarToken(this, text);
     }
     statementTerminator(): void {
         if (this.eat(";")) {

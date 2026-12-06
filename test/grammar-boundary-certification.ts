@@ -600,4 +600,54 @@ for (const text of [
         "value: " + text,
     );
 }
+
+// Missing delimiters retain every following expression and scope in the audit.
+for (const text of [
+    "async function f(){for await await(let x of []){}}",
+    "function f() 0",
+    "async function f() 0",
+    "function fa,b){return a+b;}",
+    "const f=(a,b=>a+b;",
+    "class C extends Object{constructor(){super(;}m(){return super.x;}}",
+    "const o={m(a){return a;},[f(]:2};",
+    "for(var i=0;i<2;i++{f(i);}",
+    "for(let x of [1,2){f(x);}",
+    "for(const x in {}f(x);",
+    "if(x){f(;}else{g();}",
+    "try{f();}catch({x){g(x);}finally{h();}",
+    "const x=f(a,[b,{c:1});",
+    "const x=(a+b*c;",
+]) {
+    negative(text, false);
+    negative(text, true);
+    for (const source of [
+        "import('delimiter-veto');" + text,
+        text + ";import('delimiter-veto');",
+    ]) {
+        const prepared = prepareBoundedScript(
+            { id: "delimiter-veto", text: source },
+            new Realm((_line: string) => {}, "script"),
+        );
+        check(
+            prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax",
+            "retained unsupported syntax: " + source,
+        );
+    }
+}
+for (const text of [
+    "function f(a,b}{return a+b;}",
+    "function f(a,b)return a+b;}",
+    "class C;m(){}}",
+    "async function f(a)await a;}",
+]) {
+    const prepared = prepareBoundedScript(
+        { id: "unmatched-audit-brace", text },
+        new Realm((_line: string) => {}, "script"),
+    );
+    check(
+        prepared.kind === "blocked" && prepared.rejection.kind === "unsupported-syntax",
+        "unmatched brace cannot supply scope proof: " + text,
+    );
+}
+
 console.log("Grammar boundary certification passed");

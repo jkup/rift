@@ -1,3 +1,5 @@
+import { unmatchedClosingBrace } from "./script-block-scope.js";
+import type { Token } from "./lexer.js";
 import { blockedReturnCoverage } from "./parser-audits.js";
 import { lex } from "./lexer.js";
 import type { ParseResult } from "./parser.js";
@@ -114,7 +116,9 @@ export function parseStructuralSource(
     if (last.kind !== "eof" || last.start !== end || last.end !== end) {
         throw new Error("declaration plan did not reach EOF");
     }
-    const deferred = deferredSyntaxRejection(parser, source, audit);
+    const deferred =
+        (audit === "none" ? null : unmatchedAuditBrace(source, lexical.tokens)) ??
+        deferredSyntaxRejection(parser, source, audit);
     if (deferred !== null) {
         return deferred;
     }
@@ -217,4 +221,28 @@ export function auditPrivateClassSyntax(source: string): PrivateClassSyntaxResul
         return { kind: "invalid", issue: parser.privateIssue };
     }
     return { kind: "valid" };
+}
+
+function unmatchedAuditBrace(
+    source: ScriptSourceUnit,
+    tokens: readonly Token[],
+): Extract<StructuralSource, { kind: "blocked" }> | null {
+    const token = unmatchedClosingBrace(tokens);
+    if (token === null) {
+        return null;
+    }
+    // Recovered delimiters cannot justify a scope map for unmatched raw braces.
+    // Keep the original rejection unsupported instead of reaching collector invariants.
+    return {
+        kind: "blocked",
+        goal: "Script",
+        unit: source,
+        rejection: { kind: "unsupported-syntax", capabilityCode: "parse.expected-token" },
+        diagnostic: {
+            phase: "parse",
+            name: "SyntaxError",
+            message: "unmatched closing brace",
+            loc: token.loc,
+        },
+    };
 }

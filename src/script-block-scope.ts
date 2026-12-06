@@ -31,3 +31,21 @@ export function blockScopeSpan(
     }
     return { start: opening.start, end: closingEnd };
 }
+
+export function unmatchedClosingBrace(tokens: readonly Token[]): Token | null {
+    let depth = 0;
+    for (const token of tokens) {
+        if (token.kind !== "punct") {
+            continue;
+        }
+        if (token.text === "{") {
+            depth++;
+        } else if (token.text === "}") {
+            if (depth === 0) {
+                return token;
+            }
+            depth--;
+        }
+    }
+    return null;
+}

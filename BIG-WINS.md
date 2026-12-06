@@ -12,16 +12,6 @@ All 6,788 `intl402` variants were skipped. Of those, 4,080 live under `intl402/T
 
 Trace ISO assumptions in `src/temporal/temporal-calendar.ts` and `src/temporal/temporal-calendar-parse.ts`. Choose a source of locale and calendar data usable in both execution lanes. A first slice is calendar identifier handling and `Temporal.PlainDate` field conversion for one non-ISO calendar. For Intl builtins, start with locale canonicalization and negotiation shared by constructors. Enable the slice in the runner and compare `intl402/Temporal/PlainDate` and `intl402/Locale` separately.
 
-## Parser early errors · difficulty 4/5
-
-The December 5 full report classified 4,280 parse-negative variants as unsupported, before the subsequent parser changes. This includes grammar Rift cannot yet distinguish from an early error; it is not a count of immediately recoverable passes.
-
-Bounded Script preparation now certifies covered identifier and declaration conflicts, class definitions, formal parameters, control-flow restrictions, declaration placement, expression restrictions and rest/destructuring patterns after complete-source auditing. Sloppy call assignment targets have runtime semantics, simple duplicate sloppy generator parameters are supported, and ordinary functions accept valid trailing parameter commas. The latest focused native `ary-ptrn-rest` selection passes **3,316/3,316** variants, up from 2,212, with identical selection/limits and no pass regressions. Other focused results and validation are recorded in [issue #115](https://github.com/jkup/rift/issues/115); they are not a refreshed full-suite measurement.
-
-Contextual super/new.target errors, malformed numeric and identifier tokens, escape errors, and covered statement/property boundaries now have rejection-only audits too. Sloppy `with` statements now preserve object binding lookup, unscopables, eval, closures and suspension; the focused native `statements/with` selection passes **182/182**, and `unscopables` passes **66/66**. Resource declarations now support synchronous and asynchronous cleanup across block, function, static-block and loop exits, including suspension. The focused native `using` selection passes **417/432**, up from 31, with 13 module skips and two unchanged resource stops; the stack API selections pass **394/394**. Catch binding conflicts now receive whole-source early-error certification too. Remaining Script work includes malformed statement, expression and token boundaries. Keep module-specific grammar and RegExp Unicode sets with their respective subsystems below. Preserve unsupported results wherever complete-source grammar coverage is still missing.
-
-Pair each invalid rule with nearby valid strict/sloppy scripts. Trace rejection through `src/script-record.ts`, `src/host/script-observation.ts`, and the runner verdict; verify that a parse-negative body never executes. Complete the Script subsystem before moving to the next backlog item.
-
 ## ES modules and dynamic import · difficulty 5/5
 
 The current run has 843 module-profile skips. Of 1,900 dynamic-import variants, 1,862 are unsupported and 38 are skipped; 0 pass. Some dynamic imports occur in ordinary scripts. The runner's async completion support can now measure their promise settlement.
