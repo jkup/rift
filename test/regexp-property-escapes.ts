@@ -1,3 +1,7 @@
+import {
+    stringPropertyIndex,
+    stringPropertyText,
+} from "../src/unicode/unicode-string-properties.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
@@ -25,6 +29,39 @@ function passes(text: string, realm = new Realm((_line: string) => {}, "script")
     check(result.type === "normal" && result.value.kind === "boolean" && result.value.value, text);
     check(session.inspect().active === null && session.inspect().calls === 0, "caller restored");
 }
+// Independent byte-level checks also exercise ScriptC's UTF-16 literal decoding.
+for (const row of [
+    { name: "Basic_Emoji", count: 1400, checksum: 1737536633 },
+    { name: "Emoji_Keycap_Sequence", count: 12, checksum: 388068221 },
+    { name: "RGI_Emoji_Flag_Sequence", count: 259, checksum: 769056775 },
+    { name: "RGI_Emoji_Modifier_Sequence", count: 665, checksum: 1490762946 },
+    { name: "RGI_Emoji_Tag_Sequence", count: 3, checksum: 332639595 },
+    { name: "RGI_Emoji_ZWJ_Sequence", count: 1614, checksum: 597342664 },
+    { name: "RGI_Emoji", count: 3953, checksum: 999049994 },
+]) {
+    const text = stringPropertyText(stringPropertyIndex(row.name));
+    const entries = text.split("|");
+    check(
+        entries.length === row.count && new Set(entries).size === row.count,
+        row.name + " inventory",
+    );
+    let checksum = 0;
+    for (let i = 0; i < text.length; i++) {
+        checksum = (checksum * 33 + text.charCodeAt(i)) % 2147483647;
+    }
+    check(checksum === row.checksum, row.name + " UTF-16 checksum");
+}
+check(
+    stringPropertyIndex("basic_emoji") === -1 && stringPropertyIndex("RGI_Emoji=Yes") === -1,
+    "string properties require exact names",
+);
+check(
+    stringPropertyText(stringPropertyIndex("Emoji_Keycap_Sequence"))
+        .split("|")
+        .includes("#\ufe0f\u20e3"),
+    "keycap sequence",
+);
+
 for (const text of [
     "/^\\p{Letter}+$/u.test('α𐐀') && !/^\\p{L}+$/u.test('a1')",
     "/^\\p{sc=Greek}$/u.test('α') && !/^\\p{Script=Greek}$/u.test('A')",
