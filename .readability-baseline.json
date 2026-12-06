@@ -377,7 +377,7 @@
             "filename": "src/regexp/regexp-matcher.ts",
             "name": "PatternMatcher.match.callback",
             "rule": "functionLines",
-            "value": 170
+            "value": 161
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",

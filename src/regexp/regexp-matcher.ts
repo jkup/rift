@@ -35,10 +35,13 @@ function lineTerminator(code: number): boolean {
     return code === 10 || code === 13 || code === 0x2028 || code === 0x2029;
 }
 type MatchState = { pc: number; position: number; captures: number[]; marks: number[] };
-type AssertionFrame = { resume: MatchState; backtrackDepth: number; negative: boolean };
+type Checkpoint = { pc: number; position: number; changes: number };
+type RegisterChange = { capture: boolean; slot: number; previous: number };
+type AssertionFrame = { resume: Checkpoint; backtrackDepth: number; negative: boolean };
 
 class PatternMatcher {
     private failure: ThrowCompletion | null = null;
+    private changes: RegisterChange[] = [];
     constructor(
         private readonly program: RegExpProgram,
         private readonly input: string,
@@ -56,15 +59,27 @@ class PatternMatcher {
         }
         return true;
     }
-    private copy(values: number[]): number[] {
-        const result: number[] = [];
-        for (const value of values) {
-            if (!this.tick()) {
-                break;
-            }
-            result.push(value);
+    private checkpoint(pc: number, position: number): Checkpoint {
+        return { pc, position, changes: this.changes.length };
+    }
+    private write(state: MatchState, capture: boolean, slot: number, value: number): void {
+        const registers = capture ? state.captures : state.marks;
+        if (registers[slot] !== value) {
+            this.changes.push({ capture, slot, previous: registers[slot] });
+            registers[slot] = value;
         }
-        return result;
+    }
+    private restore(state: MatchState, checkpoint: Checkpoint): void {
+        while (this.changes.length > checkpoint.changes && this.tick()) {
+            const change = this.changes.pop();
+            if (change === undefined) {
+                throw new Error("RegExp register journal invariant");
+            }
+            const registers = change.capture ? state.captures : state.marks;
+            registers[change.slot] = change.previous;
+        }
+        state.pc = checkpoint.pc;
+        state.position = checkpoint.position;
     }
     private codePoint(index: number): number {
         const lead = this.input.charCodeAt(index),
@@ -203,15 +218,10 @@ class PatternMatcher {
         }
         return accepted;
     }
-    private classSet(program: CompiledClassSet, state: MatchState, stack: MatchState[]): boolean {
+    private classSet(program: CompiledClassSet, state: MatchState, stack: Checkpoint[]): boolean {
         const ends = matchClassSet(program, this.input, state.position, () => this.tick());
-        for (let i = ends.length - 1; i > 0; i--) {
-            stack.push({
-                pc: state.pc,
-                position: ends[i],
-                captures: this.copy(state.captures),
-                marks: this.copy(state.marks),
-            });
+        for (let i = ends.length - 1; i > 0 && this.tick(); i--) {
+            stack.push(this.checkpoint(state.pc, ends[i]));
         }
         if (ends.length === 0) {
             return false;
@@ -247,23 +257,18 @@ class PatternMatcher {
     private repeat(
         instruction: Extract<Instruction, { kind: "repeat" }>,
         state: MatchState,
-        stack: MatchState[],
+        stack: Checkpoint[],
     ): void {
         const count = state.marks[instruction.slot];
         if (instruction.max !== null && count >= instruction.max) {
             state.pc = instruction.exit;
             return;
         }
-        state.marks[instruction.slot + 1] = state.position;
+        this.write(state, false, instruction.slot + 1, state.position);
         if (count < instruction.min) {
             return;
         }
-        stack.push({
-            pc: instruction.lazy ? state.pc : instruction.exit,
-            position: state.position,
-            captures: this.copy(state.captures),
-            marks: this.copy(state.marks),
-        });
+        stack.push(this.checkpoint(instruction.lazy ? state.pc : instruction.exit, state.position));
         if (instruction.lazy) {
             state.pc = instruction.exit;
         }
@@ -294,8 +299,9 @@ class PatternMatcher {
                 }
                 marks.push(-1);
             }
-            let state: MatchState = { pc: 0, position: attempt, captures, marks };
-            const stack: MatchState[] = [];
+            this.changes.length = 0;
+            const state: MatchState = { pc: 0, position: attempt, captures, marks };
+            const stack: Checkpoint[] = [];
             const assertions: AssertionFrame[] = [];
             while (this.tick()) {
                 const instruction = this.program.instructions[state.pc++];
@@ -311,12 +317,7 @@ class PatternMatcher {
                     };
                 } else if (instruction.kind === "lookaround") {
                     assertions.push({
-                        resume: {
-                            pc: instruction.end,
-                            position: state.position,
-                            captures: this.copy(state.captures),
-                            marks: this.copy(state.marks),
-                        },
+                        resume: this.checkpoint(instruction.end, state.position),
                         backtrackDepth: stack.length,
                         negative: instruction.negative,
                     });
@@ -325,46 +326,43 @@ class PatternMatcher {
                     if (assertion === undefined) {
                         throw new Error("lookaround frame invariant");
                     }
-                    const captures = state.captures;
                     // A successful assertion commits its first match; later failure cannot re-enter it.
                     stack.length = assertion.backtrackDepth;
-                    state = assertion.resume;
                     if (assertion.negative) {
+                        this.restore(state, assertion.resume);
                         accepted = false;
                     } else {
-                        state.captures = captures;
+                        // Positive assertions retain capture changes. Their private
+                        // repeat registers cannot be referenced outside the assertion.
+                        state.pc = assertion.resume.pc;
+                        state.position = assertion.resume.position;
                     }
                 } else if (instruction.kind === "jump") {
                     state.pc = instruction.target;
                 } else if (instruction.kind === "split") {
-                    stack.push({
-                        pc: instruction.second,
-                        position: state.position,
-                        captures: this.copy(state.captures),
-                        marks: this.copy(state.marks),
-                    });
+                    stack.push(this.checkpoint(instruction.second, state.position));
                     state.pc = instruction.first;
                 } else if (instruction.kind === "save") {
-                    state.captures[instruction.slot] = state.position;
+                    this.write(state, true, instruction.slot, state.position);
                 } else if (instruction.kind === "clear") {
                     for (let i = instruction.from; i <= instruction.to; i++) {
                         if (!this.tick()) {
                             break;
                         }
-                        state.captures[i] = -1;
+                        this.write(state, true, i, -1);
                     }
                 } else if (instruction.kind === "count-reset") {
-                    state.marks[instruction.slot] = 0;
+                    this.write(state, false, instruction.slot, 0);
                 } else if (instruction.kind === "repeat") {
                     this.repeat(instruction, state, stack);
                 } else if (instruction.kind === "repeat-end") {
                     accepted =
                         state.marks[instruction.slot] < instruction.min ||
                         state.marks[instruction.slot + 1] !== state.position;
-                    state.marks[instruction.slot]++;
+                    this.write(state, false, instruction.slot, state.marks[instruction.slot] + 1);
                     state.pc = instruction.target;
                 } else if (instruction.kind === "mark") {
-                    state.marks[instruction.slot] = state.position;
+                    this.write(state, false, instruction.slot, state.position);
                 } else if (instruction.kind === "progress") {
                     accepted = state.marks[instruction.slot] !== state.position;
                 } else if (instruction.kind === "class-set") {
@@ -416,7 +414,7 @@ class PatternMatcher {
                         assertions.length === 0 ? undefined : assertions[assertions.length - 1];
                     if (assertion !== undefined && stack.length === assertion.backtrackDepth) {
                         assertions.pop();
-                        state = assertion.resume;
+                        this.restore(state, assertion.resume);
                         accepted = assertion.negative;
                         continue;
                     }
@@ -424,7 +422,7 @@ class PatternMatcher {
                     if (previous === undefined) {
                         break;
                     }
-                    state = previous;
+                    this.restore(state, previous);
                     accepted = true;
                 }
                 if (!accepted) {
