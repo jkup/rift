@@ -90,6 +90,12 @@ export function appendAttempt(ledger, id, record, retryReason = null) {
 
 export function report(ledger) {
     const { selection, attempts } = ledger;
+    const firstAttempts = new Map();
+    for (const attempt of attempts) {
+        if (!firstAttempts.has(attempt.id)) {
+            firstAttempts.set(attempt.id, attempt);
+        }
+    }
     const counts = Object.fromEntries(STATUSES.map((status) => [status, 0]));
     const files = [];
     let plannedVariants = 0,
@@ -113,7 +119,7 @@ export function report(ledger) {
             plannedVariants++;
             // Initial outcomes are the headline. An explicit retry remains an attached
             // attempt, never a silent replacement or another denominator entry.
-            const first = attempts.find((a) => a.id === variant.id);
+            const first = firstAttempts.get(variant.id);
             const status = first?.record.classification.status ?? null;
             statuses.push({ variant: variant.variant, status });
             if (first) {

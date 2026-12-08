@@ -214,6 +214,33 @@ test("T16 retries require explicit policy and retain initial failure", () => {
     assert.equal(r.counts.pass, 0);
     assert.equal(ledger.attempts[1].record.classification.status, "pass");
 });
+
+test("reports retain selection order, missing slots and first outcomes across interleaved retries", () => {
+    const pass = synthetic();
+    const fail = synthetic({ observation: thrown() });
+    const ledger = newLedger(selectionFor([pass, pass, fail]));
+    appendAttempt(ledger, "synthetic-2", fail);
+    appendAttempt(ledger, "synthetic-0", pass);
+    appendAttempt(ledger, "synthetic-2", pass, "rerun failure");
+    appendAttempt(ledger, "synthetic-0", fail, "rerun success");
+    const snapshot = structuredClone(ledger);
+    const result = report(ledger);
+    assert.deepEqual(
+        result.files.map((file) => file.statuses[0].status),
+        ["pass", null, "fail"],
+    );
+    assert.equal(result.attempts, 4);
+    assert.equal(result.plannedVariants, 3);
+    assert.equal(result.completed, 2);
+    assert.equal(result.missing, 1);
+    assert.equal(result.counts.pass, 1);
+    assert.equal(result.counts.fail, 1);
+    assert.equal(result.passOverPlanned, null);
+    assert.deepEqual(result.conditionalPass, { numerator: 1, denominator: 2 });
+    assert.deepEqual(ledger, snapshot);
+    appendAttempt(ledger, "synthetic-1", pass);
+    assert.deepEqual(report(ledger).passOverPlanned, { numerator: 2, denominator: 3 });
+});
 test("T17 no cache path; all identity/input changes remain distinct records", async () => {
     const original = synthetic();
     for (const mutate of [

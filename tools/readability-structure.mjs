@@ -26,7 +26,11 @@ function nesting(node, depth = 0, parent = null) {
     }
     const elseIf = parent?.type === "IfStatement" && parent.alternate === node;
     const next = depth + (controls.has(node.type) && !elseIf ? 1 : 0);
-    return Math.max(next, ...children(node).map((child) => nesting(child, next, node)));
+    let maximum = next;
+    for (const child of children(node)) {
+        maximum = Math.max(maximum, nesting(child, next, node));
+    }
+    return maximum;
 }
 
 function nameOf(node) {
@@ -39,13 +43,17 @@ export function measureStructure(filename, source) {
         throw new Error(`Cannot measure invalid source: ${filename}`);
     }
     // Keep positions and line breaks intact while excluding comment-only lines.
-    let withoutComments = source;
-    for (const comment of [...parsed.comments].reverse()) {
-        withoutComments =
-            withoutComments.slice(0, comment.start) +
-            source.slice(comment.start, comment.end).replace(/[^\r\n]/g, " ") +
-            withoutComments.slice(comment.end);
+    const chunks = [];
+    let offset = 0;
+    for (const comment of parsed.comments) {
+        chunks.push(
+            source.slice(offset, comment.start),
+            source.slice(comment.start, comment.end).replace(/[^\r\n]/g, " "),
+        );
+        offset = comment.end;
     }
+    chunks.push(source.slice(offset));
+    const withoutComments = chunks.join("");
     const lines = (node) =>
         withoutComments
             .slice(node.start, node.end)

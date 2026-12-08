@@ -31,6 +31,30 @@ test("size excludes blank and comment-only lines and exempts test matrices", () 
     assert.equal(testMetrics[1].functionLines, 0);
 });
 
+test("wide syntax trees do not exhaust the host argument limit", () => {
+    const source = `const values = [${"0,".repeat(150_000)}];`;
+    assert.deepEqual(measureStructure("src/wide.ts", source), [
+        { filename: "src/wide.ts", name: "<module>", depth: 0, fileLines: 1 },
+    ]);
+});
+
+test("comment masking preserves code, UTF-16 offsets and mixed line endings", () => {
+    const source = [
+        "// header 😀\r\n",
+        "function check() { /* inline 😀 */\r\n",
+        "/* multiline\r\n",
+        "   comment */\n",
+        '  const text = "/* not a comment 😀 */"; // trailing\n',
+        "  /* before */ use(text); /* after */\r\n",
+        "}\n",
+        "/* footer */",
+    ].join("");
+    assert.deepEqual(measureStructure("src/comments.ts", source), [
+        { filename: "src/comments.ts", name: "<module>", depth: 0, fileLines: 4 },
+        { filename: "src/comments.ts", name: "check", depth: 0, functionLines: 4 },
+    ]);
+});
+
 test("baseline fails for growth, new violations, stale allowances and invalid records", () => {
     const entry = { filename: "src/example.ts", name: "inspect", rule: "depth", value: 5 };
     assert.deepEqual(compareStructure([entry], [entry]), []);
