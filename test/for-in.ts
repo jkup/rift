@@ -1,4 +1,5 @@
-import { Realm } from "../src/realm.js";
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import {
     GuestObject,
     sameValue,
@@ -10,14 +11,6 @@ import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parseDeclarationPlan } from "../src/parser.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(text: string, realm = fresh(), steps = 20000): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "for-in", text }, realm);
     if (prepared.kind !== "ready") {

@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { formatDateISO, formatDateString } from "../src/date-format.js";
 import { parseDateISO } from "../src/date-iso-parse.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 check(formatDateISO(0) === "1970-01-01T00:00:00.000Z", "ISO epoch");
 check(formatDateISO(-1) === "1969-12-31T23:59:59.999Z", "ISO negative millisecond");
 check(formatDateString(0, "date") === "Thu Jan 01 1970", "date display");

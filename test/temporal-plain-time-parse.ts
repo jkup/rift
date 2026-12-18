@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { parseTemporalPlainTime } from "../src/temporal/temporal-plain-time-parse.js";
 import { formatTemporalTime } from "../src/temporal/temporal-time-format.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function parses(text: string, expected: string): void {
     const time = parseTemporalPlainTime(text);
     check(time !== null && formatTemporalTime(time) === expected, text + " => " + expected);

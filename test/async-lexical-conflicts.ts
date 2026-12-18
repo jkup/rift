@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import {
@@ -6,14 +8,6 @@ import {
     type ScriptSession,
 } from "../src/script-execution.js";
 import type { ValueCompletion } from "../src/runtime.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(text: string, realm: Realm, session: ScriptSession): ValueCompletion {
     const p = prepareBoundedScript({ id: "async-lexical-conflicts", text }, realm);
     if (p.kind !== "ready") {

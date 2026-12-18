@@ -1,3 +1,6 @@
+import { check } from "./support/check.js";
+import { obj } from "./support/values.js";
+import { define } from "./support/script-realm.js";
 import { scriptGlobalKeys } from "./current-builtin-inventory.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
@@ -23,18 +26,10 @@ import {
 } from "../src/script-execution.js";
 import { wellKnownToStringTag } from "../src/symbols.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function fresh(): Realm {
     return new Realm((_line: string) => {
         throw new Error("unexpected output");
     }, "script");
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
 }
 function string(value: string): Value {
     return { kind: "string", value };
@@ -66,9 +61,6 @@ function run(
     check(result.phase === "body", "body phase");
     idle(session);
     return result.completion;
-}
-function define(realm: Realm, name: string, value: Value): void {
-    realm.defineScriptGlobal(name, { value, writable: true, enumerable: true, configurable: true });
 }
 function keysEqual(object: GuestObject, expected: string[]): boolean {
     const actual = object.ownPropertyKeys();

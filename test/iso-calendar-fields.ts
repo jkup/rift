@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     epochDayToISODate,
     isoDateToEpochDay,
@@ -10,11 +11,6 @@ import {
     isoWeekOfYear,
 } from "../src/temporal/iso-calendar-fields.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const cases = [
     [1970, 1, 1, 1, 1970, 1],
     [2000, 1, 1, 1, 1999, 52],

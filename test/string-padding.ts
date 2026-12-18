@@ -1,10 +1,7 @@
-import { Realm } from "../src/realm.js";
+import { fresh } from "./support/script-realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function string(text: string, expected: string): void {
     const prepared = prepareBoundedScript({ id: "string-padding", text }, fresh());
     if (prepared.kind !== "ready") {

@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { ModuleSourceHost } from "../src/host/module-source-host.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { prepareModule, evaluateModuleGraph } from "../src/module-record.js";
@@ -5,11 +6,6 @@ import { createScriptSession, evaluateScript, drainScriptJobs } from "../src/scr
 import { Realm } from "../src/realm.js";
 import type { ModuleRequest } from "../src/module-syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 const session = createScriptSession({ maxSteps: 1000000, maxCalls: 64 });
 const sources = new Map<string, string>();

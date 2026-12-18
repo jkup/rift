@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj, str, num } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import {
@@ -26,24 +28,10 @@ import {
     type ObservedScriptEvaluation,
 } from "../src/script-throw-inspection.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function fresh(): Realm {
     return new Realm((_line: string) => {
         throw new Error("output");
     }, "script");
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
 }
 function data(object: GuestObject, key: string, value: Value): void {
     object.bootstrapDefine(key, { value, writable: true, configurable: true });

@@ -1,31 +1,7 @@
+import { check } from "./support/check.js";
+import { run } from "./support/script-runner.js";
 import { Realm } from "../src/realm.js";
-import { prepareBoundedScript } from "../src/script-record.js";
-import {
-    createScriptSession,
-    evaluateScript,
-    drainScriptJobs,
-    type ScriptSession,
-} from "../src/script-execution.js";
-import { type ValueCompletion } from "../src/runtime.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function run(
-    source: string,
-    realm: Realm,
-    session: ScriptSession = createScriptSession(),
-): ValueCompletion {
-    const prepared = prepareBoundedScript({ id: "generator-start", text: source }, realm);
-    if (prepared.kind !== "ready") {
-        throw new Error("prepare " + prepared.kind + ": " + source);
-    }
-    const result = evaluateScript(session, prepared.record).completion;
-    const state = session.inspect();
-    check(state.active === null && state.calls === 0 && state.depth === 0, "caller state restored");
-    return result;
-}
+import { createScriptSession, drainScriptJobs } from "../src/script-execution.js";
 
 const cases: string[] = [
     'function* f(){return `a${yield 1}b`}var g=f();g.next();g.next(7).value==="a7b"',

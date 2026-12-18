@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj, num } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import { Evaluator } from "../src/evaluator.js";
@@ -31,17 +33,6 @@ import {
 } from "../src/script-execution.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
 const loc: Location = { line: 1, column: 1 };
 function data(o: GuestObject, k: PropertyKey, v: Value): void {
     o.bootstrapDefine(k, { value: v, writable: true, configurable: true });

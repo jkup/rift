@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { combineISODateTime, isoDateTimeWithinLimits } from "../src/temporal/iso-date-time.js";
 import {
     isoDateTimeFromEpochNanoseconds,
@@ -7,11 +8,6 @@ import {
 } from "../src/temporal/iso-calendar.js";
 import { NANOSECONDS_PER_DAY } from "../src/temporal/temporal-time.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const midnight = { hour: 0, minute: 0, second: 0, millisecond: 0, microsecond: 0, nanosecond: 0 };
 const minDate = { year: -271821, month: 4, day: 19 },
     maxDate = { year: 275760, month: 9, day: 13 };

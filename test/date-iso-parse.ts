@@ -1,9 +1,5 @@
+import { check } from "./support/check.js";
 import { parseDateISO } from "../src/date-iso-parse.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (const text of [
     "1970",
     "1970-01",

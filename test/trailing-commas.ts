@@ -1,17 +1,10 @@
-import { Realm } from "../src/realm.js";
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { sameValue } from "../src/runtime.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parse } from "../src/parser.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 for (const prefix of ["", "'use strict';"]) {
     for (const source of [
         "var o={a:1,b:2,};Object.keys(o).join(',')==='a,b';",

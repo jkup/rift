@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { GuestArguments, createArgumentsObject } from "../src/arguments-object.js";
 import { Realm } from "../src/realm.js";
 import {
@@ -12,11 +13,6 @@ import type { ScriptBindingCell } from "../src/script-environment.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function number(value: number): Value {
     return { kind: "number", value };
 }

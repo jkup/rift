@@ -1,3 +1,6 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
+import { obj } from "./support/values.js";
 import { Realm } from "../src/realm.js";
 import {
     normal,
@@ -11,17 +14,6 @@ import { createScriptSession, evaluateScript } from "../src/script-execution.js"
 import { wellKnownToPrimitive, wellKnownToStringTag, wellKnownSpecies } from "../src/symbols.js";
 import { roundToFloat16 } from "../src/builtins/math-f16.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function own(object: GuestObject, key: string): Value {
     const descriptor = object.getOwnProperty(key);
     if (descriptor === undefined || descriptor.kind !== "data") {

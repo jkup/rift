@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { prepareModule } from "../src/module-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 const declarations = [
     "import value from 'x';",

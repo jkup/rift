@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { getAsyncIterator } from "../src/async-iterator.js";
 import { normal, UNDEFINED, type ValueCompletion } from "../src/runtime.js";
@@ -8,11 +9,6 @@ import {
     drainScriptJobs,
     type ScriptSession,
 } from "../src/script-execution.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function fresh(): Realm {
     const realm = new Realm((_line: string) => {}, "script");
     const adapt = realm.createBuiltin(

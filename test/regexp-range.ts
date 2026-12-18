@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { foldedRangeContains } from "../src/unicode/unicode-properties.js";
 import { simpleCaseFold } from "../src/unicode/unicode-case-fold.js";
 import { parseRegExpSyntax } from "../src/regexp/regexp-pattern-syntax.js";
@@ -12,11 +13,6 @@ import {
     type ValueCompletion,
 } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (let code = 0; code <= 0x10ffff; code++) {
     const canonical = simpleCaseFold(code);
     check(foldedRangeContains(code, code, canonical), "singleton equivalence");

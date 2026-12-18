@@ -1,3 +1,6 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
+import { obj, num } from "./support/values.js";
 import { Realm } from "../src/realm.js";
 import { GuestArray } from "../src/array-object.js";
 import {
@@ -11,20 +14,6 @@ import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { wellKnownSpecies } from "../src/symbols.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
 function seed(r: Realm, name: string, value: Value): void {
     r.defineScriptGlobal(name, { value, writable: true, configurable: true });
 }

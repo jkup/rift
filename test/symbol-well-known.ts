@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { sameValue, type Value } from "../src/runtime.js";
 import {
@@ -20,11 +21,6 @@ import {
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function seed(realm: Realm, name: string, value: Value): void {
     realm.defineScriptGlobal(name, { value, writable: true, configurable: true });
 }

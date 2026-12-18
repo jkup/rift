@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { validatePropertyDescriptorUpdate } from "../src/runtime.js";
 import { readFileSync } from "node:fs";
 import {
@@ -24,11 +25,6 @@ import {
 import { Realm } from "../src/realm.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function number(value: number): Value {
     return { kind: "number", value };
 }

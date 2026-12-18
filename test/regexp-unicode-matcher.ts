@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { parseRegExpSyntax } from "../src/regexp/regexp-pattern-syntax.js";
 import {
     compileRegExpPattern,
@@ -11,11 +12,6 @@ import {
     type OperationContext,
     type ValueCompletion,
 } from "../src/runtime.js";
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script"),
     loc = { line: 1, column: 1 };
 let work = 0;

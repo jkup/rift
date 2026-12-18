@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type { OperationContext } from "../src/runtime.js";
 import type { PropertyKey } from "../src/runtime.js";
 import { readFileSync } from "node:fs";
@@ -17,11 +18,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function seed(active: Evaluator, name: string, value: Value): void {
     active.context.realm.global.bindings.set(name, { initialized: true, mutable: true, value });
 }

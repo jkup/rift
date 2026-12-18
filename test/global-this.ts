@@ -1,11 +1,9 @@
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { sameValue, type ValueCompletion } from "../src/runtime.js";
 
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function evaluate(text: string, realm: Realm): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "global-this", text }, realm);
     if (prepared.kind !== "ready") {

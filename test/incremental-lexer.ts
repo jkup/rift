@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { createLexer, lex, lexNumericSeparatorAudit, type Token } from "../src/lexer.js";
 
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 function token(
     value: Token,
     kind: string,

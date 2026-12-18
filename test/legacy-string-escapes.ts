@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { lex } from "../src/lexer.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function execute(text: string, expected: string): void {
     const output: string[] = [],
         realm = new Realm((line) => {

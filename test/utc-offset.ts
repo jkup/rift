@@ -1,9 +1,5 @@
+import { check } from "./support/check.js";
 import { parseUTCOffset, formatUTCOffsetMinutes } from "../src/time-zone/utc-offset.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const forms = [
     "+00",
     "-00",

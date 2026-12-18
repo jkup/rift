@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parseRegExpSyntax } from "../src/regexp/regexp-pattern-syntax.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const cases = [
     String.raw`/\k<x>/.exec('k<x>')[0]==='k<x>'&&/\k<>/.exec('k<>')[0]==='k<>'&&/\k<1>/.exec('k<1>')[0]==='k<1>'&&/\k</.exec('k<')[0]==='k<'&&/\k/.exec('k')[0]==='k'&&/[\k<>]/.exec('k')[0]==='k'`,
 

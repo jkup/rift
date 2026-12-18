@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { lex } from "../src/lexer.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const cases = [
     "class C{1n;static 0xffn;}var c=new C();Object.hasOwn(c,1)&&c[1]===undefined&&Object.hasOwn(C,255)&&C[255]===undefined",
     '0n===BigInt(0)&&-0n===0n&&typeof 1n==="bigint"',

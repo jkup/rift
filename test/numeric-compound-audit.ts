@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { auditBoundedScriptNumericAssignments } from "../src/parser.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (const literal of [
     "0",
     "42",

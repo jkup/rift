@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     dateTimeZoneOffsetMilliseconds,
     dateLocalTime,
@@ -18,11 +19,6 @@ import {
     type TemporalTimeZone,
 } from "../src/temporal/temporal-time-zone-parse.js";
 
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 function zone(name: string): TemporalTimeZone {
     const value = parseTemporalTimeZone(name);
     if (value === null) {

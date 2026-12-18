@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { prepareModule, evaluateModuleBody } from "../src/module-record.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import {
@@ -10,11 +11,6 @@ import { Realm } from "../src/realm.js";
 import { normal, type OperationContext, type Value, type ValueCompletion } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 const session = createScriptSession({ maxSteps: 1000000, maxCalls: 64 });
 const loc: Location = { line: 1, column: 1 };

@@ -1,3 +1,6 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
+import { num, str, obj } from "./support/values.js";
 import { Realm } from "../src/realm.js";
 import {
     GuestObject,
@@ -14,23 +17,6 @@ import { createScriptSession, evaluateScript } from "../src/script-execution.js"
 import { wellKnownToPrimitive } from "../src/symbols.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function own(object: GuestObject, key: string): Value {
     const d = object.getOwnProperty(key);
     if (d === undefined || d.kind !== "data") {

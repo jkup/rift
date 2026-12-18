@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import {
     GuestObject,
@@ -11,11 +12,6 @@ import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parse } from "../src/parser.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function run(
     text: string,
     realm = new Realm((_line: string) => {}, "script"),

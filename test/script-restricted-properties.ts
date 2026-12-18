@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import { Evaluator } from "../src/evaluator.js";
@@ -13,19 +15,11 @@ import {
     type ThrowCompletion,
 } from "../src/runtime.js";
 const loc = { line: 7, column: 9 };
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function exactKeys(object: GuestObject, expected: string[]): boolean {
     const actual = object.ownPropertyKeys();
     return (
         actual.length === expected.length && actual.every((key, index) => key === expected[index])
     );
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
 }
 function accessor(object: GuestObject, key: string): Value {
     const d = object.getOwnProperty(key);

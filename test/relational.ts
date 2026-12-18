@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type { OperationContext } from "../src/runtime.js";
 import { GuestSymbol } from "../src/symbols.js";
 import { readFileSync } from "node:fs";
@@ -18,11 +19,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function seed(realm: Realm, name: string, value: Value): void {
     realm.global.bindings.set(name, { initialized: true, mutable: true, value });
 }

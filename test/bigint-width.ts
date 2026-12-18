@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import {
@@ -6,11 +7,6 @@ import {
     type ScriptSession,
 } from "../src/script-execution.js";
 import type { ValueCompletion } from "../src/runtime.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(
     text: string,
     realm: Realm,

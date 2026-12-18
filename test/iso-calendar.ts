@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     epochDayToISODate,
     isoDateToEpochDay,
@@ -11,11 +12,6 @@ import {
     type ISODateTime,
 } from "../src/temporal/iso-calendar.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function sameDate(actual: ISODate | null, expected: ISODate): boolean {
     return (
         actual !== null &&

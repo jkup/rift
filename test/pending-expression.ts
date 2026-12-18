@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { own, define } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import {
@@ -20,11 +22,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(
     source: string,
     realm: Realm,
@@ -38,16 +35,6 @@ function run(
     const state = session.inspect();
     check(state.active === null && state.calls === 0 && state.depth === 0, "session restored");
     return result;
-}
-function own(realm: Realm, name: string): Value {
-    const property = realm.globalObject.getOwnProperty(name);
-    if (property === undefined || property.kind !== "data") {
-        throw new Error("missing " + name);
-    }
-    return property.value;
-}
-function define(realm: Realm, name: string, value: Value): void {
-    realm.defineScriptGlobal(name, { value, writable: true, enumerable: true, configurable: true });
 }
 function expect(source: string, realm: Realm): void {
     const result = run(source, realm);

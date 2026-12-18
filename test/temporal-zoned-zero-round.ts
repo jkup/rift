@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { roundZonedDateTimeDifference } from "../src/temporal/temporal-zoned-difference-round.js";
 import { parseTemporalTimeZoneIdentifier } from "../src/temporal/temporal-time-zone-parse.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const zone = parseTemporalTimeZoneIdentifier("UTC"),
     max = 8640000000000000000000n;
 if (zone === null) {

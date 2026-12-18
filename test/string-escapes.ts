@@ -1,18 +1,11 @@
-import { Realm } from "../src/realm.js";
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { sameValue, type ValueCompletion } from "../src/runtime.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { lex } from "../src/lexer.js";
 import { parse } from "../src/parser.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(text: string, realm = fresh()): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "string-escapes", text }, realm);
     if (prepared.kind !== "ready") {

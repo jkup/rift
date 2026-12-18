@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     parseModulePreparation,
     type ModuleDeclarationPreparation,
@@ -6,11 +7,6 @@ import { prepareBoundedScript } from "../src/script-record.js";
 import { Realm } from "../src/realm.js";
 import type { DeclarationNodes } from "../src/script-declaration-types.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function parse(text: string): ModuleDeclarationPreparation {
     const nodes: DeclarationNodes = {
         source: { text: "" },

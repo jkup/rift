@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type { OperationContext } from "../src/runtime.js";
 import { GuestSymbol } from "../src/symbols.js";
 import type { PropertyKey } from "../src/runtime.js";
@@ -18,11 +19,6 @@ import type { Location } from "../src/syntax.js";
 
 const active = new Evaluator(new Realm((_line) => {}));
 const loc: Location = { line: 7, column: 13 };
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function boolean(result: InternalBooleanCompletion, expected: boolean): void {
     check(result.type === "normal" && result.value === expected, "boolean completion");
 }

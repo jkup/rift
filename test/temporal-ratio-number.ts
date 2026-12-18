@@ -1,9 +1,5 @@
+import { check } from "./support/check.js";
 import { temporalRatioToNumber } from "../src/temporal/temporal-ratio-number.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const numerators = [
     0n,
     1n,

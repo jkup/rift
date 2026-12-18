@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { sameValue, type Value } from "../src/runtime.js";
 import { parse } from "../src/parser.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function expect(text: string, expected: Value): void {
     const realm = new Realm((_line: string) => {}, "script");
     const prepared = prepareBoundedScript({ id: "asi", text }, realm);

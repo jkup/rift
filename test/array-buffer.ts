@@ -1,16 +1,10 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { GuestArrayBuffer } from "../src/binary-buffer.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function evaluate(text: string, realm: Realm = fresh()): string {
     const prepared = prepareBoundedScript({ id: "array-buffer", text }, realm);
     if (prepared.kind !== "ready") {

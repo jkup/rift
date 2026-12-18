@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj, num, str } from "./support/values.js";
 import { scriptGlobalKeys, objectConstructorKeys } from "./current-builtin-inventory.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
@@ -40,20 +42,6 @@ class Poison extends GuestObject {
     internalGet(_k: PropertyKey, _r: Value, _c: OperationContext, _l: Location): ValueCompletion {
         throw new Error("identity path Get");
     }
-}
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
 }
 const loc: Location = { line: 1, column: 1 };
 function fresh(): Realm {

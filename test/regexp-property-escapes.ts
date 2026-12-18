@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     stringPropertyIndex,
     stringPropertyText,
@@ -14,11 +15,6 @@ import {
     type ValueCompletion,
 } from "../src/runtime.js";
 
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 function passes(text: string, realm = new Realm((_line: string) => {}, "script")): void {
     const prepared = prepareBoundedScript({ id: "property-escapes", text }, realm);
     if (prepared.kind !== "ready") {

@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     roundTemporalInteger,
     roundTemporalInstant,
@@ -6,11 +7,6 @@ import {
 import { formatUTCInstant, formatISOYear } from "../src/temporal/temporal-time-format.js";
 import { MAX_EPOCH_NANOSECONDS, NANOSECONDS_PER_DAY } from "../src/temporal/iso-calendar.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const inputs = [15n, -15n, 25n, -25n, 14n, -14n, 16n, -16n];
 const modes: TemporalRoundingMode[] = [
     "ceil",

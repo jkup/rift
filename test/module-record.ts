@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { prepareModule } from "../src/module-record.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { Realm } from "../src/realm.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 for (const text of [
     "export let count=1; export function increment(){count++;}",

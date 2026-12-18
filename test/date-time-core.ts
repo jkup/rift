@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     dateTimeClip,
     dateTimeFields,
@@ -5,11 +6,6 @@ import {
     dateMakeDate,
     dateMakeFullYear,
 } from "../src/date-time.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (const value of [NaN, Infinity, -Infinity, 8640000000000001, -8640000000000001]) {
     check(Number.isNaN(dateTimeClip(value)), "invalid clip");
 }

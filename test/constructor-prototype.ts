@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import {
     getPrototypeFromConstructor,
@@ -7,11 +8,6 @@ import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { normal, type GuestObject, type ValueCompletion } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(text: string, realm: Realm): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "constructor-prototype", text }, realm);
     if (prepared.kind !== "ready") {

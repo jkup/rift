@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     KeyedCollection,
     type CollectionCursor,
@@ -15,11 +16,6 @@ import { GuestSymbol } from "../src/symbols.js";
 import type { Location } from "../src/syntax.js";
 import { Realm } from "../src/realm.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function number(value: number): Value {
     return { kind: "number", value };
 }

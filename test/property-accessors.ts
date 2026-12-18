@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { toPrimitive } from "../src/primitive-conversion.js";
 import { mapObject } from "../src/array-map.js";
 import {
@@ -42,11 +43,6 @@ import {
     type InternalBooleanCompletion,
 } from "../src/runtime.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function n(value: number): Value {
     return { kind: "number", value };
 }

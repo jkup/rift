@@ -1,4 +1,5 @@
 // Included by object-valueof.ts in both compiled lanes; not a separate driver.
+import { obj, str } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import { thisSymbolValue } from "../src/builtins/symbol.js";
 import { toNumber, toString, toPropertyKey } from "../src/conversion.js";
@@ -26,14 +27,8 @@ function check(ok: boolean, label: string): void {
         throw new Error("B2 " + label);
     }
 }
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function sym(value: GuestSymbol): Value {
     return { kind: "symbol", value };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
 }
 function result(completion: ValueCompletion): Value {
     if (completion.type !== "normal") {

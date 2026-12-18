@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { ModuleEnvironment } from "../src/module-environment.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
@@ -21,11 +22,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function value(result: ValueCompletion, expected: Value): void {
     check(result.type === "normal" && sameValue(result.value, expected), "binding value");
 }

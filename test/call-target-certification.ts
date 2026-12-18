@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { parseBoundedScriptPreparation, parseBoundedScriptDeclarationPlan } from "../src/parser.js";
 import type { DeclarationNodes } from "../src/script-declarations.js";
 
-function check(condition: boolean, message: string): void {
-    if (!condition) {
-        throw new Error(message);
-    }
-}
 function expect(text: string, certified: boolean): void {
     let effects = 0;
     const result = prepareBoundedScript(

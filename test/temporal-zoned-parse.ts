@@ -1,11 +1,7 @@
+import { check } from "./support/check.js";
 import { timeZoneOffsetNanoseconds } from "../src/temporal/temporal-time-zone-operations.js";
 import { parseTemporalZonedDateTime } from "../src/temporal/temporal-zoned-parse.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const dateOnly = parseTemporalZonedDateTime("2024-02-29[!uTc][u-ca=ISO8601]");
 check(
     dateOnly !== null &&

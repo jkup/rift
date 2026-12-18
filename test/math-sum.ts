@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { ExactSum } from "../src/exact-sum.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function sum(values: number[], expected: number): void {
     const accumulator = new ExactSum();
     for (const value of values) {

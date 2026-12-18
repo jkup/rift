@@ -1,14 +1,9 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parseBoundedScriptDeclarationPlan } from "../src/parser.js";
 import { observeScripts } from "../src/host/script-observation.js";
-
-function check(condition: boolean, message: string): void {
-    if (!condition) {
-        throw new Error(message);
-    }
-}
 
 function rejected(text: string): void {
     let effects = 0;

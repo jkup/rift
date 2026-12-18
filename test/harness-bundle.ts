@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import {
@@ -14,11 +15,6 @@ import {
     evaluateScript,
     type ScriptSession,
 } from "../src/script-execution.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function fresh(): Realm {
     return new Realm((_line: string) => {
         throw new Error("unexpected output");

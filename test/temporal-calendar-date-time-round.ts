@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { parseTemporalPlainDateTime } from "../src/temporal/temporal-plain-date-time-parse.js";
 import { differenceISODateTime } from "../src/temporal/iso-date-time-difference.js";
 import { roundCalendarDateTimeDifference } from "../src/temporal/temporal-calendar-date-time-round.js";
@@ -5,11 +6,6 @@ import { isoDateTimeToEpochNanoseconds } from "../src/temporal/iso-calendar.js";
 import type { TemporalRoundingMode } from "../src/temporal/temporal-rounding.js";
 import type { DurationUnit } from "../src/temporal/temporal-duration-balance.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function parse(text: string) {
     const result = parseTemporalPlainDateTime(text);
     if (result === null) {

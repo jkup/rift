@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Evaluator } from "../src/evaluator.js";
 import { parse } from "../src/parser.js";
 import { run } from "../src/interpreter.js";
@@ -15,11 +16,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const loc: Location = { line: 7, column: 9 };
 const realm = new Realm((_line) => {});
 const other = new Realm((_line) => {});

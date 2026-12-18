@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { prepareModule, evaluateModuleGraph } from "../src/module-record.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript, drainScriptJobs } from "../src/script-execution.js";
 import { Realm } from "../src/realm.js";
 import type { Value } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 const session = createScriptSession();
 function run(text: string): void {

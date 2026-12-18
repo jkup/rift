@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 function passes(text: string): void {
     for (const prefix of ["", "'use strict';"]) {
         const realm = new Realm((_line: string) => {}, "script");

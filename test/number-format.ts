@@ -1,12 +1,10 @@
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { sameValue, type ValueCompletion } from "../src/runtime.js";
 import { wellKnownToPrimitive } from "../src/symbols.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(text: string, realm = fresh(), steps = 10000): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "number-format", text }, realm);
     if (prepared.kind !== "ready") {

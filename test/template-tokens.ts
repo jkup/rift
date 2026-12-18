@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { lex, createLexer } from "../src/lexer.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (const [text, raw, cooked] of [
     ["`plain`", "plain", "plain"],
     ["``", "", ""],

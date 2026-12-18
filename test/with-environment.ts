@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { WithEnvironmentRecord } from "../src/with-environment.js";
 import { Realm } from "../src/realm.js";
 import { wellKnownUnscopables } from "../src/symbols.js";
@@ -15,11 +16,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 const loc = { line: 1, column: 1 };
 const context: OperationContext = {

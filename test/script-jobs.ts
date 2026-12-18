@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import {
@@ -15,14 +17,6 @@ import {
     type ScriptJob,
 } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(
     text: string,
     realm: Realm,

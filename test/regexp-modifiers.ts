@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
@@ -10,11 +11,6 @@ import {
     type ValueCompletion,
 } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (const text of [
     String.raw`/(?i:a)b/.test('Ab')&&!/(?i:a)b/.test('AB')`,
     String.raw`/(?i:a(?-i:b)c)/.test('AbC')&&!/(?i:a(?-i:b)c)/.test('ABC')`,

@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(text: string, input = "") {
     const realm = new Realm((_line: string) => {}, "script");
     realm.defineScriptGlobal("input", { value: { kind: "string", value: input } });

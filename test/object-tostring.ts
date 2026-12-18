@@ -1,4 +1,5 @@
 // Both C matrices run through the existing object-valueof native/Node driver.
+import { obj, str, num } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import { lengthOfArrayLike } from "../src/array-like.js";
 import { GuestArray } from "../src/array-object.js";
@@ -29,15 +30,6 @@ function check(ok: boolean, label: string): void {
     if (!ok) {
         throw new Error("C " + label);
     }
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
 }
 function result(completion: ValueCompletion): Value {
     if (completion.type !== "normal") {

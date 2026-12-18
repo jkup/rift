@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     createScriptRealm,
     prepareBoundedScript,
@@ -5,12 +6,6 @@ import {
     evaluateScript,
     drainScriptJobs,
 } from "../src/script.js";
-
-function check(condition: boolean, message: string): void {
-    if (!condition) {
-        throw new Error(message);
-    }
-}
 
 export function checkScriptAPI(): void {
     const output: string[] = [];

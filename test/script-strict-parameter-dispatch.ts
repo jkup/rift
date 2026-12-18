@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type { ClassInitializer } from "../src/syntax.js";
 import type { Expr, Stmt } from "../src/syntax.js";
 function snapshot(n: DeclarationNodes): string {
@@ -32,11 +33,6 @@ import { createScriptSession, evaluateScript } from "../src/script-execution.js"
 import { observeScripts, type ObservationUnit } from "../src/host/script-observation.js";
 import { scriptObservationJSONRecord } from "../src/host/script-observation-json.js";
 import type { ChildV2 } from "../src/host/script-observation-types.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const text = readFileSync(process.argv[2], "utf8");
 const id = process.argv[3];
 function observation(

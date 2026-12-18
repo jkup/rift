@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript, drainScriptJobs } from "../src/script-execution.js";
 import { unsupportedFailure } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function passes(source: string): void {
     const realm = new Realm((_line: string) => {}, "script"),
         session = createScriptSession();

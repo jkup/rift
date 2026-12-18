@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
@@ -6,11 +7,6 @@ import { parseDateString } from "../src/date-string-parse.js";
 import { formatDateString } from "../src/date-format.js";
 import { parseTemporalTimeZoneIdentifier } from "../src/temporal/temporal-time-zone-parse.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(text: string, realm: Realm): Value {
     const prepared = prepareBoundedScript({ id: "date-named-zone", text }, realm);
     if (prepared.kind !== "ready") {

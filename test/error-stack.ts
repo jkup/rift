@@ -1,11 +1,7 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function passes(text: string, realm = new Realm((_line: string) => {}, "script")): void {
     const prepared = prepareBoundedScript({ id: "error-stack", text }, realm);
     check(prepared.kind === "ready", "prepare: " + text);

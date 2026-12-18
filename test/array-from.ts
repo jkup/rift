@@ -1,10 +1,8 @@
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 const setup =
     "function iterable(iterator){var o={};o[Symbol.iterator]=function(){return iterator};return o}";
 function string(text: string, expected: string, realm: Realm = fresh()): void {

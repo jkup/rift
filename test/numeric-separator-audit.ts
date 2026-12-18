@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     auditBoundedScriptNumericSeparators,
     parseBoundedScriptDeclarationPlan,
@@ -6,11 +7,6 @@ import {
 import { lex, lexNumericSeparatorAudit } from "../src/lexer.js";
 import type { DeclarationNodes } from "../src/script-declarations.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const malformed = [
     "1_",
     "10__0",

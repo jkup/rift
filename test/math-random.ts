@@ -1,17 +1,11 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { RandomState } from "../src/random.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { type Value, type GuestObject, type ValueCompletion } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(realm: Realm, text: string): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "math-random", text }, realm);
     if (prepared.kind !== "ready") {

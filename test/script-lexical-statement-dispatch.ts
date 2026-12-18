@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { normal, type OperationContext, type ValueCompletion } from "../src/runtime.js";
 import type { ScriptEvaluation } from "../src/script-execution.js";
 import { readFileSync } from "node:fs";
@@ -23,11 +24,6 @@ function decimal(text: string): number {
         throw new Error("unsafe limit");
     }
     return value;
-}
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
 }
 const text = readFileSync(process.argv[2], "utf8");
 const id = process.argv[3];

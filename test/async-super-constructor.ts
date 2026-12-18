@@ -1,41 +1,8 @@
+import { check } from "./support/check.js";
+import { run } from "./support/script-runner.js";
+import { own, define } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
-import { prepareBoundedScript } from "../src/script-record.js";
-import {
-    createScriptSession,
-    evaluateScript,
-    drainScriptJobs,
-    type ScriptSession,
-} from "../src/script-execution.js";
-import { type Value, type ValueCompletion } from "../src/runtime.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function run(
-    source: string,
-    realm: Realm,
-    session: ScriptSession = createScriptSession(),
-): ValueCompletion {
-    const prepared = prepareBoundedScript({ id: "generator-start", text: source }, realm);
-    if (prepared.kind !== "ready") {
-        throw new Error("prepare " + prepared.kind + ": " + source);
-    }
-    const result = evaluateScript(session, prepared.record).completion;
-    const state = session.inspect();
-    check(state.active === null && state.calls === 0 && state.depth === 0, "caller state restored");
-    return result;
-}
-function own(realm: Realm, name: string): Value {
-    const property = realm.globalObject.getOwnProperty(name);
-    if (property === undefined || property.kind !== "data") {
-        throw new Error("missing " + name);
-    }
-    return property.value;
-}
-function define(realm: Realm, name: string, value: Value): void {
-    realm.defineScriptGlobal(name, { value, writable: true, enumerable: true, configurable: true });
-}
+import { createScriptSession, drainScriptJobs } from "../src/script-execution.js";
 const cases = [
     "class A{constructor(x){this.x=x}}class B extends A{constructor(){return (async()=>super(await 7))()}}new B().then(v=>out=v.x===7&&v instanceof B)",
     "class A{constructor(a,b,c){this.x=a+b+c}}class B extends A{constructor(){return (async()=>super(await 1,await 2,await 4))()}}new B().then(v=>out=v.x===7)",

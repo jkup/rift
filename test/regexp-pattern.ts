@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     parseRegExpPattern,
     type RegExpPattern,
@@ -11,11 +12,6 @@ import {
     type ValueCompletion,
 } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 const loc = { line: 1, column: 1 };
 function parse(source: string, limit = 10000): RegExpParseResult {

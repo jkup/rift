@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { parseTemporalDuration } from "../src/temporal/temporal-duration-parse.js";
 import { formatTemporalDuration } from "../src/temporal/temporal-duration-format.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function parses(text: string, expected: string): void {
     const duration = parseTemporalDuration(text);
     check(

@@ -1,13 +1,8 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parseBoundedScriptDeclarationPlan } from "../src/parser.js";
-
-function check(condition: boolean, message: string): void {
-    if (!condition) {
-        throw new Error(message);
-    }
-}
 
 const bodies = [
     "get x(a){}",

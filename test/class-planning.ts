@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { parseBoundedScriptDeclarationPlan, parse } from "../src/parser.js";
 import { validateScriptAssociations } from "../src/script-associations.js";
 import type { DeclarationNodes } from "../src/script-declarations.js";
 import type { ClassExpr } from "../src/syntax.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const text =
     "class C { constructor(x){this.x=x} get value(){return this.x} static read(){return C} }";
 const plan = parseBoundedScriptDeclarationPlan({ id: "class-plan", text });

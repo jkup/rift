@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import {
     getIterator,
@@ -16,11 +17,6 @@ import {
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function run(text: string, done: boolean, valueStep = false): void {
     const realm = new Realm((_line: string) => {}, "script");
     const observed: { record: IteratorRecord | null } = { record: null };

@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { totalZonedRelativeDuration } from "../src/temporal/temporal-zoned-duration-total.js";
 import { dateDuration } from "../src/temporal/temporal-calendar-round.js";
 import { parseTemporalInstant } from "../src/temporal/temporal-instant-parse.js";
 import { parseTemporalTimeZoneIdentifier } from "../src/temporal/temporal-time-zone-parse.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const first = parseTemporalInstant("2020-01-31T12:00Z"),
     zone = parseTemporalTimeZoneIdentifier("+05:30");
 if (first === null || zone === null) {

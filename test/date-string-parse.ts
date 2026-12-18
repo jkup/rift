@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { parseDateString } from "../src/date-string-parse.js";
 import { formatDateISO, formatDateString } from "../src/date-format.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (const value of [
     -8640000000000000, -62198755200000, -62167219200000, -1000, 0, 1000, 951782400000,
     253402300800000, 8640000000000000,

@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import type { Value, OperationContext } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 import { Realm } from "../src/realm.js";
@@ -10,14 +12,6 @@ import {
 } from "../src/script-execution.js";
 import type { ValueCompletion } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(text: string, realm: Realm, session: ScriptSession): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "promise-helpers", text }, realm);
     if (prepared.kind !== "ready") {

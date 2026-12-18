@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { parseBoundedScriptPreparation } from "../src/parser.js";
 import type { DeclarationNodes } from "../src/script-declarations.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const nodes: DeclarationNodes = {
     assignmentNameEligible: new Map(),
     source: { text: "" },

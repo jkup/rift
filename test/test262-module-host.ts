@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript, type ExecutableScript } from "../src/script-record.js";
@@ -6,12 +7,6 @@ import { createScriptSession, evaluateScript, drainScriptJobs } from "../src/scr
 import { Test262Host } from "../src/host/test262-host.js";
 import { resolveTest262Module } from "../src/host/test262-module-path.js";
 import { evaluateModuleObserved, inspectModuleEvaluation } from "../src/script-throw-inspection.js";
-
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 
 const rootPath = "test/fixtures/modules/main.mjs";
 check(

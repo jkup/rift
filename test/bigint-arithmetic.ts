@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { bigintOperation, type BigIntOperator } from "../src/bigint-arithmetic.js";
 import { Realm } from "../src/realm.js";
 import {
@@ -9,11 +10,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const loc: Location = { line: 3, column: 7 },
     realm = new Realm((_line: string) => {}, "script");
 const context: OperationContext = {

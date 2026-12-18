@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import {
     planScriptDeclarations,
@@ -24,14 +26,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
 function plan(text: string): ScriptDeclarationPlan {
     const p = planScriptDeclarations({ id: "runtime-unit", text: '"use strict"; ' + text });
     if (p.kind !== "complete") {

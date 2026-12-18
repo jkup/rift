@@ -44,6 +44,19 @@ they are running. Keep source fixed during tooling tests that check its hashes.
 When sharing a checkout, coordinate one writer and preserve unrelated changes.
 Track work in issues and PRs, not session logs in the repository.
 
+## Guest test helpers
+
+`test/support/check.ts` holds the shared assertion. It has no interpreter imports
+so small parser drivers can use it independently. `test/support/script-realm.ts`
+creates a fresh Script Realm and reads or defines its global data properties.
+`test/support/values.ts` constructs object, string and number values.
+
+The drivers using `test/support/script-runner.ts` share a historical source ID
+and check that the caller's session is restored after evaluation. Tests that
+inspect different source IDs, outstanding jobs or caller state have their own
+setup. For a focused check, use `npm run test:guest:native -- generator-yield`
+or run `node tools/run-guests.mjs node generator-yield` after a Node build.
+
 ## Readability
 
 Use clear names, early returns and helpers with a single job. Preserve evaluation

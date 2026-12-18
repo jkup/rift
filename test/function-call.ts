@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type { OperationContext } from "../src/runtime.js";
 import { stringKeys } from "./key-assertions.js";
 import type { PropertyKey } from "../src/runtime.js";
@@ -16,11 +17,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function object(value: Value): GuestObject {
     if (value.kind !== "object") {
         throw new Error("expected object");

@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { scanRegExpLiteral } from "../src/regexp/regexp-literal.js";
 
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 function ready(source: string, pattern: string, flags: string, end: number, start = 0): void {
     const result = scanRegExpLiteral(source, start);
     check(result.kind === "ready", "literal scans: " + source);

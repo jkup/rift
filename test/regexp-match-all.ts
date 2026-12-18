@@ -1,12 +1,10 @@
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import type { Value, GuestObject, ValueCompletion } from "../src/runtime.js";
 import { wellKnownMatchAll } from "../src/symbols.js";
 
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function evaluate(text: string, realm: Realm = fresh(), steps = 10000): ValueCompletion {
     const prepared = prepareBoundedScript(
         {

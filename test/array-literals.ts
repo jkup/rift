@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type {
     DataDescriptor as InspectionDataDescriptor,
     PropertyDescriptor as InspectionDescriptor,
@@ -17,11 +18,6 @@ import { run } from "../src/interpreter.js";
 import { Realm } from "../src/realm.js";
 import { GuestObject, UNDEFINED, failure, type Completion, type Value } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function binding(realm: Realm, name: string): Value {
     const entry = realm.global.bindings.get(name);
     if (entry === undefined || !entry.initialized) {

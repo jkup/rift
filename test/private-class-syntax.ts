@@ -1,11 +1,7 @@
+import { check } from "./support/check.js";
 import { auditPrivateClassSyntax } from "../src/parser.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const valid = [
     "class A { #x; read(o){ return o.#x; } }",
     "class A { read(o){ return o.#x; } #x; }",

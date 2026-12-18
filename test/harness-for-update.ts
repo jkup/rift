@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import type { ThrowOrigin } from "../src/outcomes.js";
 import { GuestSymbol, wellKnownToPrimitive } from "../src/symbols.js";
 import { readFileSync } from "node:fs";
@@ -27,14 +29,6 @@ import type { DeclarationNodes } from "../src/script-declarations.js";
 import { parseDeclarationPlan, parse, auditScriptReturns } from "../src/parser.js";
 import type { Stmt } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function prepare(source: string, realm: Realm, id = "switch"): ExecutableScript {
     const p = prepareStrictScript({ id, text: source }, realm);
     if (p.kind !== "ready") {

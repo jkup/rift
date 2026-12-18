@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import type { GuestObject, ValueCompletion } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(text: string, realm = new Realm((_line: string) => {}, "script")): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "date-time-core", text }, realm);
     if (prepared.kind !== "ready") {

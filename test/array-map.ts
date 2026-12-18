@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj, num } from "./support/values.js";
 import { GuestSymbol } from "../src/symbols.js";
 import { formatPropertyKey } from "../src/symbols.js";
 import type { PropertyKey } from "../src/runtime.js";
@@ -24,21 +26,10 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const loc: Location = { line: 71, column: 9 };
 const sentinel = failure("Sentinel", "original", loc);
 const trace: string[] = [];
 
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
 function put(object: GuestObject, key: string, value: Value): void {
     object.bootstrapDefine(key, {
         value: value,

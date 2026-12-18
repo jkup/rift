@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript, drainScriptJobs } from "../src/script-execution.js";
 import { parseBoundedScriptDeclarationPlan } from "../src/parser.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function negative(text: string): void {
     let effects = 0;
     const realm = new Realm((_line: string) => {

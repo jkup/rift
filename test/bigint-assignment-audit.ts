@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { auditBoundedScriptNumericAssignments } from "../src/parser.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 for (const literal of ["0n", "1n", "9007199254740993n", "0xFFn", "0b10_01n", "0o7_7n", "1_000n"]) {
     for (const operator of ["=", "+=", "-=", "*=", "/=", "%="]) {
         const source = "\n " + literal + operator + "2n;";

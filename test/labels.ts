@@ -1,17 +1,10 @@
-import { Realm } from "../src/realm.js";
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { sameValue, type Value, type ValueCompletion } from "../src/runtime.js";
 import { parse } from "../src/parser.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(text: string, steps = 50000): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "labels", text }, fresh());
     if (prepared.kind !== "ready") {

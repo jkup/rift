@@ -1,11 +1,7 @@
+import { check } from "./support/check.js";
 import { parseTemporalInstant } from "../src/temporal/temporal-instant-parse.js";
 import { formatUTCInstant } from "../src/temporal/temporal-time-format.js";
 import { MAX_EPOCH_NANOSECONDS } from "../src/temporal/iso-calendar.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const zero = [
     "1970-01-01T00Z",
     "19700101t0000z",

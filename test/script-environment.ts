@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import { GlobalEnvironment } from "../src/global-environment.js";
 import {
@@ -33,14 +35,6 @@ import {
 import { Realm } from "../src/realm.js";
 import type { Location } from "../src/syntax.js";
 import { prepareStrictScript } from "../src/script-record.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
 function value(r: ValueCompletion, v: Value): void {
     check(r.type === "normal" && sameValue(r.value, v), "value");
 }

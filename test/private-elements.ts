@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { PrivateName, PrivateEnvironment } from "../src/private-names.js";
 import {
     declarePrivateName,
@@ -21,11 +22,6 @@ import {
     type Builtin,
     type Completion,
 } from "../src/runtime.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const loc = { line: 3, column: 7 },
     realm = new Realm((_line: string) => {}, "script");
 let calls = 0;

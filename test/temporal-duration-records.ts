@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import {
     isValidDuration,
     durationSign,
     type DurationFields,
 } from "../src/temporal/temporal-duration.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function field(index: number, value: number): DurationFields {
     return {
         years: index === 0 ? value : 0,

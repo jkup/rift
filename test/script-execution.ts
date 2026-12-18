@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { checkScriptAPI } from "./script-api.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
@@ -19,11 +21,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function prepare(source: string, realm: Realm, id = "execution"): ExecutableScript {
     const prepared = prepareStrictScript({ id, text: source }, realm);
     if (prepared.kind !== "ready") {
@@ -65,9 +62,6 @@ number(result.completion, expected);
 idle(session);
 console.log("PASS runtime function " + input[0]);
 
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(source: string, r = fresh(), s = createScriptSession()): ValueCompletion {
     const result = evaluateScript(s, prepare(source, r));
     check(result.phase === "body", "expected body: " + source);

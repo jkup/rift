@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { readFileSync } from "node:fs";
 import { ModuleSourceHost } from "../src/host/module-source-host.js";
 import { evaluateModuleGraph } from "../src/module-record.js";
@@ -14,11 +15,6 @@ import {
 import type { Location } from "../src/syntax.js";
 import type { ModuleRequest } from "../src/module-syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script");
 const session = createScriptSession({ maxSteps: 1000000, maxCalls: 64 });
 const loc: Location = { line: 1, column: 1 };

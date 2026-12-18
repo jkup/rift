@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import { parseTemporalPlainDateTime } from "../src/temporal/temporal-plain-date-time-parse.js";
 import { parseTemporalPlainDate } from "../src/temporal/temporal-plain-date-parse.js";
 import { formatISODateTime } from "../src/temporal/temporal-time-format.js";
 import { isoDateTimeWithinLimits } from "../src/temporal/iso-date-time.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const inputs = [
     "2024-02-29",
     "20240229",

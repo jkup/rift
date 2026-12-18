@@ -1,3 +1,4 @@
+import { obj, num, str } from "./support/values.js";
 import type { OperationContext } from "../src/runtime.js";
 import { Evaluator } from "../src/evaluator.js";
 import { Realm } from "../src/realm.js";
@@ -29,17 +30,8 @@ function check(ok: boolean, label: string): void {
         throw new Error("Array conversion " + label);
     }
 }
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function put(object: GuestObject, key: PropertyKey, value: Value): void {
     object.bootstrapDefine(key, { value, writable: true, enumerable: true, configurable: true });
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
 }
 const nil: Value = { kind: "null" };
 function expect(completion: ValueCompletion, expected: Value, label: string): void {

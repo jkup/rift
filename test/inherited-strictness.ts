@@ -1,11 +1,7 @@
+import { check } from "./support/check.js";
 import { parseBoundedScriptPreparation, parseBoundedScriptDeclarationPlan } from "../src/parser.js";
 import type { DeclarationNodes } from "../src/script-declarations.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function prepare(text: string, inheritedStrict = false) {
     const nodes: DeclarationNodes = {
         source: { text: "" },

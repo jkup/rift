@@ -1,40 +1,8 @@
+import { check } from "./support/check.js";
+import { run } from "./support/script-runner.js";
+import { own, define } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
-import {
-    createScriptSession,
-    evaluateScript,
-    type ScriptSession,
-} from "../src/script-execution.js";
-import { type Value, type ValueCompletion } from "../src/runtime.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function run(
-    source: string,
-    realm: Realm,
-    session: ScriptSession = createScriptSession(),
-): ValueCompletion {
-    const prepared = prepareBoundedScript({ id: "generator-start", text: source }, realm);
-    if (prepared.kind !== "ready") {
-        throw new Error("prepare " + prepared.kind + ": " + source);
-    }
-    const result = evaluateScript(session, prepared.record).completion;
-    const state = session.inspect();
-    check(state.active === null && state.calls === 0 && state.depth === 0, "caller state restored");
-    return result;
-}
-function own(realm: Realm, name: string): Value {
-    const property = realm.globalObject.getOwnProperty(name);
-    if (property === undefined || property.kind !== "data") {
-        throw new Error("missing " + name);
-    }
-    return property.value;
-}
-function define(realm: Realm, name: string, value: Value): void {
-    realm.defineScriptGlobal(name, { value, writable: true, enumerable: true, configurable: true });
-}
 const cases: string[] = [
     "function* f(){yield yield 1;}var g=f();g.next().value===1&&g.next(2).value===2&&g.next().done;",
     "function* f(){var x=1+(yield 2);}var g=f();g.next().value===2&&g.next(7).done;",

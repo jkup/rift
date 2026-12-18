@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import {
@@ -14,11 +15,6 @@ import { createScriptSession, evaluateScript } from "../src/script-execution.js"
 import { observeScripts, type ObservationUnit } from "../src/host/script-observation.js";
 import { scriptObservationJSONRecord } from "../src/host/script-observation-json.js";
 import type { ChildV2 } from "../src/host/script-observation-types.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const text = readFileSync(process.argv[2], "utf8");
 const id = process.argv[3];
 function observation(

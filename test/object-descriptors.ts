@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num } from "./support/values.js";
 import { GuestSymbol } from "../src/symbols.js";
 import { stringKeys } from "./key-assertions.js";
 import { Realm } from "../src/realm.js";
@@ -7,16 +9,8 @@ import type { InternalBooleanCompletion, DataDescriptorUpdate, Value } from "../
 
 const keyEvaluator = new Evaluator(new Realm((_line) => {}));
 const keyContext = keyEvaluator.context;
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function result(actual: InternalBooleanCompletion, expected: boolean, label: string): void {
     check(actual.type === "normal" && actual.value === expected, label);
-}
-function num(value: number): Value {
-    return { kind: "number", value };
 }
 function state(
     o: GuestObject,

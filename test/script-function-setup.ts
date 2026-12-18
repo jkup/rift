@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type { ModuleEnvironment } from "../src/module-environment.js";
 import type { ScriptClassInitializationEnvironment } from "../src/script-environment.js";
 import { readFileSync } from "node:fs";
@@ -27,11 +28,6 @@ import {
 } from "../src/runtime.js";
 import { GlobalEnvironment } from "../src/global-environment.js";
 import type { Location } from "../src/syntax.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const loc = { line: 1, column: 1 };
 const parts = readFileSync(process.argv[2], "utf8").trim().split("|");
 const input: Value = { kind: "number", value: Number(parts[1]) };

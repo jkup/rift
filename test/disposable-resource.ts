@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     addDisposableResource,
     ResourceDisposal,
@@ -26,11 +27,6 @@ import {
     type ThrowCompletion,
 } from "../src/runtime.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const loc = { line: 3, column: 7 };
 const realm = new Realm((_line: string) => {}, "script");
 const trace: string[] = [];

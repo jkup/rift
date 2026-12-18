@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { nativeFunctionString } from "../src/builtins/function.js";
 import { Realm } from "../src/realm.js";
 import { sameValue, type GuestObject, type Value, type ValueCompletion } from "../src/runtime.js";
@@ -12,14 +14,6 @@ import {
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function seed(realm: Realm, name: string, value: Value): void {
     realm.defineScriptGlobal(name, { value, writable: true, configurable: true });
 }

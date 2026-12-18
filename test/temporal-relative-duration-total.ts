@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { totalRelativeDuration } from "../src/temporal/temporal-relative-duration-total.js";
 import type { DurationFields } from "../src/temporal/temporal-duration.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const zero: DurationFields = {
     years: 0,
     months: 0,

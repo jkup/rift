@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num, obj } from "./support/values.js";
 import { Realm } from "../src/realm.js";
 import {
     GuestObject,
@@ -13,17 +15,6 @@ import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function data(
     object: GuestObject,
     key: string,

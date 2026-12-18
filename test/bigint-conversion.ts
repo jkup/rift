@@ -1,13 +1,9 @@
+import { check } from "./support/check.js";
 import "../src/realm.js";
 import { stringToBigInt, bigintToString } from "../src/bigint-conversion.js";
 import { normal, resourceFailure, type ValueCompletion } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const loc: Location = { line: 3, column: 7 };
 const unlimited = { tick: (_loc: Location): ValueCompletion => normal() };
 function parses(text: string, expected: bigint | null): void {

@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     isValidTime,
     timeToNanoseconds,
@@ -10,11 +11,6 @@ import {
     epochNanosecondsFromUTC,
 } from "../src/temporal/iso-calendar.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const zero: TimeFields = {
     hour: 0,
     minute: 0,

@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import { Evaluator } from "../src/evaluator.js";
@@ -21,11 +22,6 @@ import { functionSourceString } from "../src/builtins/function.js";
 import { parse } from "../src/parser.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function prepared(text: string, realm: Realm): ExecutableScript {
     const result = prepareStrictScript({ id: "unit", text }, realm);
     if (result.kind !== "ready") {

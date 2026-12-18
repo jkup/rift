@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { parseRegExpPattern } from "../src/regexp/regexp-pattern.js";
 import {
     compileRegExpPattern,
@@ -13,11 +14,6 @@ import {
 } from "../src/runtime.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const realm = new Realm((_line: string) => {}, "script"),
     loc = { line: 1, column: 1 };
 function context(limit = 1000000): OperationContext {

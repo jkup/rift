@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { roundZonedTimeDifference } from "../src/temporal/temporal-zoned-time-round.js";
 import { differenceTemporalZonedDateTime } from "../src/temporal/temporal-zoned-difference.js";
 import { parseTemporalTimeZoneIdentifier } from "../src/temporal/temporal-time-zone-parse.js";
 import { NANOSECONDS_PER_DAY } from "../src/temporal/temporal-time.js";
 import type { TemporalRoundingMode } from "../src/temporal/temporal-rounding.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const hour = 3600000000000n;
 const modes: TemporalRoundingMode[] = [
     "ceil",

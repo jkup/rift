@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj } from "./support/values.js";
 import {
     scriptGlobalKeys,
     objectMethods,
@@ -41,16 +43,8 @@ const loc = { line: 1, column: 1 };
 const legacyError = "legacy Realm required",
     crossError = "cross-profile callable invocation",
     unavailable = "Script execution unavailable";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function n(value: number): Value {
     return { kind: "number", value };
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
 }
 function object(value: Value): GuestObject {
     if (value.kind !== "object") {

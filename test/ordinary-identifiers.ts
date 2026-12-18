@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { lex, createLexer } from "../src/lexer.js";
 import { scanPrivateIdentifier } from "../src/private-identifier.js";
 import { Realm } from "../src/realm.js";
@@ -5,11 +6,6 @@ import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parse } from "../src/parser.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const spellings: [string, string, boolean][] = [
     ["alpha", "alpha", false],
     ["π", "π", false],

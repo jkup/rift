@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { lex } from "../src/lexer.js";
 import { parse } from "../src/parser.js";
@@ -6,14 +8,6 @@ import { createScriptSession, evaluateScript } from "../src/script-execution.js"
 import { normal, type ValueCompletion } from "../src/runtime.js";
 import { wellKnownToPrimitive, wellKnownSpecies } from "../src/symbols.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(realm: Realm, text: string, steps = 10000): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "templates", text }, realm);
     if (prepared.kind !== "ready") {

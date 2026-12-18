@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj } from "./support/values.js";
 import { validatePropertyDescriptorUpdate } from "../src/runtime.js";
 import { Evaluator } from "../src/evaluator.js";
 import { GuestObject, UNDEFINED, putValue } from "../src/runtime.js";
@@ -8,7 +10,6 @@ import type {
     InternalBooleanCompletion,
     PropertyKey,
     ThrowCompletion,
-    Value,
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 import { Realm } from "../src/realm.js";
@@ -16,14 +17,6 @@ import { run } from "../src/interpreter.js";
 
 const keyEvaluator = new Evaluator(new Realm((_line) => {}));
 const keyContext = keyEvaluator.context;
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function boolean(r: InternalBooleanCompletion, expected: boolean): void {
     check(r.type === "normal" && r.value === expected, "boolean completion");
 }

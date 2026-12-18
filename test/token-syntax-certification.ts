@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { parseBoundedScriptDeclarationPlan } from "../src/parser.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { createLexer, lex } from "../src/lexer.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function negative(text: string, strict: boolean): void {
     let effects = 0;
     const unit = {

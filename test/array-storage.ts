@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num, str, obj } from "./support/values.js";
 import { validatePropertyDescriptorUpdate } from "../src/runtime.js";
 import type {
     DataDescriptor as InspectionDataDescriptor,
@@ -29,20 +31,6 @@ import { run } from "../src/interpreter.js";
 
 const keyContext = new Evaluator(new Realm((_line) => {})).context;
 const loc = { line: 17, column: 9 };
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function bool(r: InternalBooleanCompletion, expected: boolean): void {
     check(r.type === "normal" && r.value === expected, "boolean completion");
 }

@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type {
     DataDescriptor as InspectionDataDescriptor,
     PropertyDescriptor as InspectionDescriptor,
@@ -35,11 +36,6 @@ import { mapObject } from "../src/array-map.js";
 import type { Expr, Location } from "../src/syntax.js";
 import type { Guard } from "../src/outcomes.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function fresh(): Realm {
     return new Realm((_line) => {
         throw new Error("unexpected output");

@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num, obj, str } from "./support/values.js";
 import type { PropertyDescriptor } from "../src/runtime.js";
 import { wellKnownToPrimitive } from "../src/symbols.js";
 import { GuestSymbol } from "../src/symbols.js";
@@ -26,20 +28,6 @@ import {
 import type { Location } from "../src/syntax.js";
 
 const loc: Location = { line: 23, column: 7 };
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
 function object(value: Value): GuestObject {
     if (value.kind !== "object") {
         throw new Error("expected object");

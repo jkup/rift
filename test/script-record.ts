@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import { prepareStrictScript, type ExecutableScript } from "../src/script-record.js";
@@ -13,11 +14,6 @@ const a = new Realm((_line: string) => {
 const b = new Realm((_line: string) => {
     throw new Error("source ran");
 }, "script");
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function ready(text: string, id = "A:0"): ExecutableScript {
     const result = prepareStrictScript({ id, text }, a);
     if (result.kind !== "ready") {

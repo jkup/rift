@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { testNumberConversions } from "./number-conversions.js";
 import { GuestSymbol } from "../src/symbols.js";
 import { testSymbolConversions } from "./symbol-conversions.js";
@@ -26,11 +27,6 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function value(object: GuestObject): Value {
     return { kind: "object", object };
 }

@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { parseBoundedScriptDeclarationPlan } from "../src/parser.js";
 import type { ValueCompletion } from "../src/runtime.js";
 
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 function run(
     text: string,
     realm = new Realm((_line: string) => {}, "script"),

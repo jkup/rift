@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { timeDifferenceSettings } from "../src/temporal/temporal-difference-options.js";
 import { normal, UNDEFINED, type ValueCompletion } from "../src/runtime.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(text: string): ValueCompletion {
     const realm = new Realm((_line: string) => {}, "script");
     for (const fallback of ["hour", "second"] as const) {

@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     balanceDurationTime,
     largestDurationUnit,
@@ -5,11 +6,6 @@ import {
 } from "../src/temporal/temporal-duration-balance.js";
 import { durationTimeNanoseconds, type DurationFields } from "../src/temporal/temporal-duration.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const zero: DurationFields = {
     years: 0,
     months: 0,

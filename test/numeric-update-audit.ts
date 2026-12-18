@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { auditBoundedScriptNumericAssignments } from "../src/parser.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 for (const literal of ["42", "0xFF", "1_000", "1e2", ".5", "0n", "9007199254740993n", "0xF_Fn"]) {
     for (const operator of ["++", "--"]) {
         for (const prefix of [false, true]) {

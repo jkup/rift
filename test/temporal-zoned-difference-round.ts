@@ -1,12 +1,8 @@
+import { check } from "./support/check.js";
 import { roundZonedDateTimeDifference } from "../src/temporal/temporal-zoned-difference-round.js";
 import { parseTemporalInstant } from "../src/temporal/temporal-instant-parse.js";
 import { parseTemporalTimeZoneIdentifier } from "../src/temporal/temporal-time-zone-parse.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 const zone = parseTemporalTimeZoneIdentifier("UTC"),
     first = parseTemporalInstant("2020-01-31T12:00Z"),
     last = parseTemporalInstant("2020-02-29T11:59:59.999999999Z");

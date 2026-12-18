@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import {
@@ -9,11 +10,6 @@ import {
 import { PrivateEnvironment } from "../src/private-names.js";
 import { normal, type Value, type ValueCompletion, type OperationContext } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(
     text: string,
     realm: Realm = new Realm((_line: string) => {}, "script"),

@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     TemporalISOScanner,
     temporalISODate,
@@ -5,11 +6,6 @@ import {
     temporalISOAnnotations,
 } from "../src/temporal/temporal-iso-parser.js";
 import { timeToNanoseconds } from "../src/temporal/temporal-time.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const dates = ["1970-01-01T", "19700101T", "+001970-01-01T", "+0019700101T"];
 for (const text of dates) {
     const scanner = new TemporalISOScanner(text),

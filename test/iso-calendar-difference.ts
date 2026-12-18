@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import {
     differenceISODate,
     type DateDifferenceUnit,
@@ -6,11 +7,6 @@ import { addTemporalDate } from "../src/temporal/temporal-date-arithmetic.js";
 import { isoDaysInMonth, isoDateToEpochDay, type ISODate } from "../src/temporal/iso-calendar.js";
 import { isValidDuration } from "../src/temporal/temporal-duration.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function expect(start: ISODate, end: ISODate, unit: DateDifferenceUnit, expected: number[]): void {
     const result = differenceISODate(start, end, unit);
     check(

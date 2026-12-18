@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { Evaluator } from "../src/evaluator.js";
 import { parse } from "../src/parser.js";
 import type { Expr } from "../src/syntax.js";
@@ -31,14 +33,6 @@ import {
 import { GuestNumber } from "../src/primitive-objects.js";
 import { GuestSymbol, wellKnownHasInstance } from "../src/symbols.js";
 import "../src/script-environment.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 const loc = { line: 1, column: 1 };
 function prepare(text: string, realm: Realm, id = "T"): ExecutableScript {
     const p = prepareBoundedScript({ id, text }, realm);

@@ -1,3 +1,4 @@
+import { obj, str, num } from "./support/values.js";
 import { readFileSync } from "node:fs";
 import { Evaluator } from "../src/evaluator.js";
 import { Realm } from "../src/realm.js";
@@ -25,15 +26,6 @@ function check(ok: boolean, label: string): void {
     if (!ok) {
         throw new Error("Function conversion " + label);
     }
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
 }
 function object(value: Value): GuestObject {
     if (value.kind !== "object") {

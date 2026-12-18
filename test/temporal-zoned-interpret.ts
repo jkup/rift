@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { parseTemporalZonedDateTime } from "../src/temporal/temporal-zoned-parse.js";
 import {
     interpretTemporalZonedDateTime,
     type TemporalOffsetOption,
 } from "../src/temporal/temporal-zoned-interpret.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function interpret(text: string, option: TemporalOffsetOption): bigint | null {
     const parsed = parseTemporalZonedDateTime(text);
     if (parsed === null) {

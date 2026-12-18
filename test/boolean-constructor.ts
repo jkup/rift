@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { GuestBoolean } from "../src/primitive-objects.js";
 import { prepareBoundedScript } from "../src/script-record.js";
@@ -5,11 +6,6 @@ import { createScriptSession, evaluateScript } from "../src/script-execution.js"
 import { normal, UNDEFINED, type Value, type ValueCompletion } from "../src/runtime.js";
 import { wellKnownToPrimitive } from "../src/symbols.js";
 
-function check(condition: boolean, message: string): void {
-    if (!condition) {
-        throw new Error(message);
-    }
-}
 function realm(): Realm {
     return new Realm((_line: string) => {}, "script");
 }

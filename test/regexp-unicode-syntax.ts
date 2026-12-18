@@ -1,11 +1,7 @@
+import { check } from "./support/check.js";
 import { parseRegExpSyntax, type RegExpPattern } from "../src/regexp/regexp-pattern-syntax.js";
 import { validateRegExpLiteral } from "../src/regexp/regexp-literal-validation.js";
 
-function check(value: boolean, message: string): void {
-    if (!value) {
-        throw new Error(message);
-    }
-}
 function pattern(source: string, unicode = true): RegExpPattern {
     const result = parseRegExpSyntax(source, () => true, unicode);
     if (result.kind !== "ready") {

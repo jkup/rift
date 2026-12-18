@@ -1,10 +1,6 @@
+import { check } from "./support/check.js";
 import { dateMakeDay } from "../src/date-calendar.js";
 import { dateMakeDate, dateTimeClip, dateTimeFields } from "../src/date-time.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 check(dateMakeDay(1970, 0, 1) === 0, "epoch day");
 check(
     dateMakeDay(1969, 12, 1) === 0 && dateMakeDay(1970, -1, 1) === -31,

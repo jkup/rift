@@ -1,11 +1,7 @@
+import { check } from "./support/check.js";
 import { prepareModule } from "../src/module-record.js";
 import { Realm } from "../src/realm.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 let effects = 0;
 const realm = new Realm((_line: string) => {
     effects++;

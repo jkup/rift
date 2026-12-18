@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num, obj } from "./support/values.js";
 import { GuestSymbol } from "../src/symbols.js";
 import { Evaluator } from "../src/evaluator.js";
 import { readFileSync } from "node:fs";
@@ -8,17 +10,6 @@ import { run } from "../src/interpreter.js";
 const loc = { line: 1, column: 1 };
 const keyEvaluator = new Evaluator(new Realm((_line) => {}));
 const keyContext = keyEvaluator.context;
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
 function result(r: InternalBooleanCompletion, expected: boolean, message: string): void {
     check(r.type === "normal" && r.value === expected, message);
 }

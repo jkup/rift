@@ -1,25 +1,15 @@
+import { check } from "./support/check.js";
+import { own } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
-import type { Value, ValueCompletion } from "../src/runtime.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
+import type { ValueCompletion } from "../src/runtime.js";
 function run(text: string, realm: Realm): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "temporal-instant-conversion", text }, realm);
     if (prepared.kind !== "ready") {
         throw new Error("prepare: " + text);
     }
     return evaluateScript(createScriptSession(), prepared.record).completion;
-}
-function own(realm: Realm, name: string): Value {
-    const property = realm.globalObject.getOwnProperty(name);
-    if (property === undefined || property.kind !== "data") {
-        throw new Error("missing " + name);
-    }
-    return property.value;
 }
 const cases = [
     `Temporal.Instant.from("1970-01-01T00Z").epochNanoseconds===0n`,

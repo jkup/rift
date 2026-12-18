@@ -1,10 +1,5 @@
+import { check } from "./support/check.js";
 import { calendarDateFields } from "../src/temporal/calendar-backend.js";
-
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 
 const hebrew = calendarDateFields(11, 2024, 10, 3);
 check(hebrew !== null, "Hebrew conversion");

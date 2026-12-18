@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import type {
     DataDescriptor as InspectionDataDescriptor,
     PropertyDescriptor as InspectionDescriptor,
@@ -22,11 +23,6 @@ import { GuestObject, UNDEFINED, sameValue } from "../src/runtime.js";
 import type { InternalBooleanCompletion } from "../src/runtime.js";
 import { Realm } from "../src/realm.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function result(actual: InternalBooleanCompletion, expected: boolean, label: string): void {
     check(actual.type === "normal" && actual.value === expected, label);
 }

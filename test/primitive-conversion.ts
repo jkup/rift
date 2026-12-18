@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { num } from "./support/values.js";
 import { mapObject } from "../src/array-map.js";
 import { formatPropertyKey, GuestSymbol, wellKnownToPrimitive } from "../src/symbols.js";
 import type { PropertyKey } from "../src/runtime.js";
@@ -22,19 +24,11 @@ import {
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 const loc: Location = { line: 17, column: 9 };
 const realm = new Realm((_line) => {});
 const evaluator = new Evaluator(realm);
 function objectValue(object: GuestObject): Value {
     return { kind: "object", object };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
 }
 function builtin(realm: Realm, invoke: Builtin): Value {
     const object = new GuestObject(null, false, {

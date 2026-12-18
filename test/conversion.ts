@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { GuestSymbol } from "../src/symbols.js";
 import { display, truthy } from "../src/runtime.js";
 import { toString, toIntegerOrInfinity, toLength } from "../src/conversion.js";
@@ -11,11 +12,6 @@ import { GuestObject, UNDEFINED } from "../src/runtime.js";
 import type { Value, Completion } from "../src/runtime.js";
 
 const loc = { line: 7, column: 11 };
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function numeric(actual: number, expected: number, label: string): void {
     check(Object.is(actual, expected), label + ": got " + actual + ", expected " + expected);
 }

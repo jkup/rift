@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
@@ -6,11 +7,6 @@ import {
     parseDeclarationPlan,
     parseBoundedScriptDeclarationPlan,
 } from "../src/parser.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
 function run(text: string, steps = 100000) {
     const prepared = prepareBoundedScript(
         { id: "catch-var", text },

@@ -1,14 +1,10 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { parseBoundedScriptDeclarationPlan } from "../src/parser.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import { createLexer } from "../src/lexer.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 function negative(source: string): void {
     for (const strict of [false, true]) {
         const text = (strict ? "'use strict';" : "") + "console.log('must not run');" + source;

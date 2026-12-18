@@ -1,15 +1,10 @@
+import { check } from "./support/check.js";
 import { Realm } from "../src/realm.js";
 import { prepareModule } from "../src/module-record.js";
 import { ModuleLinkRecord } from "../src/module-link-record.js";
 import { createScriptSession, drainScriptJobs } from "../src/script-execution.js";
 import { evaluateModuleObserved, inspectModuleEvaluation } from "../src/script-throw-inspection.js";
 import type { ObservedScriptEvaluation } from "../src/script-execution-types.js";
-
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 
 class Graph {
     readonly realm = new Realm((_line: string) => {}, "script");

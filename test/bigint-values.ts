@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { own, define } from "./support/script-realm.js";
 import { evaluateScriptObserved } from "../src/script-throw-inspection.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
@@ -7,12 +9,7 @@ import {
     drainScriptJobs,
     type ScriptSession,
 } from "../src/script-execution.js";
-import { type Value, type ValueCompletion } from "../src/runtime.js";
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
+import { type ValueCompletion } from "../src/runtime.js";
 function run(
     source: string,
     realm: Realm,
@@ -26,16 +23,6 @@ function run(
     const state = session.inspect();
     check(state.active === null && state.calls === 0 && state.depth === 0, "caller state restored");
     return result;
-}
-function own(realm: Realm, name: string): Value {
-    const property = realm.globalObject.getOwnProperty(name);
-    if (property === undefined || property.kind !== "data") {
-        throw new Error("missing " + name);
-    }
-    return property.value;
-}
-function define(realm: Realm, name: string, value: Value): void {
-    realm.defineScriptGlobal(name, { value, writable: true, enumerable: true, configurable: true });
 }
 const cases = [
     'typeof BigInt("9007199254740993")==="bigint"&&String(BigInt("9007199254740993"))==="9007199254740993"',

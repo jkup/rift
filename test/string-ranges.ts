@@ -1,11 +1,9 @@
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 import type { ValueCompletion } from "../src/runtime.js";
 
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function run(realm: Realm, text: string, maxSteps = 100000): ValueCompletion {
     const prepared = prepareBoundedScript({ id: "string-ranges", text }, realm);
     if (prepared.kind !== "ready") {

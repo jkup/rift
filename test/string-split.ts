@@ -1,3 +1,6 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
+import { obj, str, num } from "./support/values.js";
 import { Realm } from "../src/realm.js";
 import { GuestArray } from "../src/array-object.js";
 import {
@@ -11,23 +14,6 @@ import { wellKnownSplit, wellKnownToPrimitive } from "../src/symbols.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
 function own(object: GuestObject, key: string): Value {
     const d = object.getOwnProperty(key);
     if (d === undefined || d.kind !== "data") {

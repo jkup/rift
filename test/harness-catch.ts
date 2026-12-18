@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { readFileSync } from "node:fs";
 import { Realm } from "../src/realm.js";
 import { prepareStrictScript, type ExecutableScript } from "../src/script-record.js";
@@ -19,14 +21,6 @@ import { Evaluator } from "../src/evaluator.js";
 import { parse } from "../src/parser.js";
 import type { Location, Stmt } from "../src/syntax.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function prepare(source: string, realm: Realm, id = "catch"): ExecutableScript {
     const p = prepareStrictScript({ id, text: source }, realm);
     if (p.kind !== "ready") {

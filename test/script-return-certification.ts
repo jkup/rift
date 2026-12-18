@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { parseBoundedScriptDeclarationPlan, parseBoundedScriptPreparation } from "../src/parser.js";
 import type { DeclarationNodes } from "../src/script-declarations.js";
 import { prepareBoundedScript } from "../src/script-record.js";
@@ -10,11 +11,6 @@ function nodes(): DeclarationNodes {
         scopes: new Map(),
         declarations: new Map(),
     };
-}
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
 }
 const certified = [
     "return; /(?<=x)/;",

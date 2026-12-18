@@ -1,3 +1,4 @@
+import { check } from "./support/check.js";
 import { prepareModule, evaluateModuleGraph } from "../src/module-record.js";
 import type { ModuleLinkRecord } from "../src/module-link-record.js";
 import { prepareBoundedScript } from "../src/script-record.js";
@@ -10,11 +11,6 @@ import {
 import { Realm } from "../src/realm.js";
 import { sameValue, type Value, type ValueCompletion } from "../src/runtime.js";
 
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
 class Graph {
     readonly realm = new Realm((_line: string) => {}, "script");
     readonly session = createScriptSession({ maxSteps: 1000000, maxCalls: 64 });

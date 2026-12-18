@@ -1,15 +1,9 @@
+import { check } from "./support/check.js";
+import { fresh } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 import { createScriptSession, evaluateScript } from "../src/script-execution.js";
 
-function check(ok: boolean, message: string): void {
-    if (!ok) {
-        throw new Error(message);
-    }
-}
-function fresh(): Realm {
-    return new Realm((_line: string) => {}, "script");
-}
 function string(text: string, expected: string, realm: Realm = fresh()): void {
     const prepared = prepareBoundedScript({ id: "regexp-match-search", text }, realm);
     if (prepared.kind !== "ready") {

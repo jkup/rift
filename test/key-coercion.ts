@@ -1,3 +1,5 @@
+import { check } from "./support/check.js";
+import { obj, str, num } from "./support/values.js";
 import type {
     DataDescriptor as InspectionDataDescriptor,
     PropertyDescriptor as InspectionDescriptor,
@@ -31,20 +33,6 @@ import {
     type ThrowCompletion,
 } from "../src/runtime.js";
 import type { Location } from "../src/syntax.js";
-function check(ok: boolean, label: string): void {
-    if (!ok) {
-        throw new Error(label);
-    }
-}
-function obj(object: GuestObject): Value {
-    return { kind: "object", object };
-}
-function str(value: string): Value {
-    return { kind: "string", value };
-}
-function num(value: number): Value {
-    return { kind: "number", value };
-}
 function builtin(realm: Realm, invoke: Builtin): Value {
     const object = new GuestObject(null, false, {
         kind: "builtin",
