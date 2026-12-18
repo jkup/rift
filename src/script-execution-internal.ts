@@ -45,7 +45,13 @@ import { ActivationKey, FunctionActivation } from "./script-function-activation.
 import { dynamicFunctionName, type DynamicFunctionKind } from "./dynamic-function-kind.js";
 import { copyDeclarationPlan } from "./script-plan-snapshot.js";
 import type { PreparedFunctionBody, FunctionPreparation } from "./script-internal-types.js";
-import type { Callable, PrivateElement } from "./runtime.js";
+import {
+    classElementName,
+    defineClassField,
+    prepareClass,
+    recordPrivateMethod,
+} from "./class-evaluation.js";
+import type { Callable } from "./runtime.js";
 import type {
     FunctionExecution,
     ClassInitializerRecord,
@@ -107,13 +113,7 @@ import type {
 import { validateScriptAssociations } from "./script-associations.js";
 import { lexicalLoopBindings } from "./script-loop-bindings.js";
 import { PrivateEnvironment, PrivateName } from "./private-names.js";
-import {
-    declarePrivateName,
-    resolvePrivateName,
-    privateFieldAdd,
-    privateMethodOrAccessorAdd,
-    privateHas,
-} from "./private-elements.js";
+import { resolvePrivateName, privateMethodOrAccessorAdd, privateHas } from "./private-elements.js";
 import { definitionDescriptor } from "./property-descriptor.js";
 import { patternInferredName, forInInitializer } from "./syntax-initializers.js";
 import { appendArrayElement, finishArrayLiteral } from "./array-literal.js";
@@ -4392,68 +4392,38 @@ export class ExecutionEngine {
         }
         return normal();
     }
+    #enterClass(
+        expr: ClassExpr,
+    ):
+        | { type: "normal"; environment: ScriptDeclarativeEnvironment; scopeId: number }
+        | ThrowCompletion {
+        const saved = this.#active();
+        const scopeId = ExecutableScript.scopeOfNode(saved.record, expr, executionKey);
+        const environment = new ScriptDeclarativeEnvironment(saved.lexical);
+        if (expr.name !== null) {
+            const created = environment.createImmutableBinding(expr.name.name, expr.name.loc);
+            if (created.type === "throw") {
+                return created;
+            }
+        }
+        this.#frame = { ...saved, scopeId, lexical: environment, strict: true };
+        return { type: "normal", environment, scopeId };
+    }
     #createClassConstructor(
         expr: ClassExpr,
         scopeId: number,
         environment: ScriptDeclarativeEnvironment,
         inferredName: string | null,
         superclass: Value | null,
-    ): { type: "normal"; constructor: GuestObject; prototype: GuestObject } | ThrowCompletion {
+    ):
+        | { type: "normal"; elements: Extract<GeneratorExpressionFrame, { kind: "class-element" }> }
+        | ThrowCompletion {
         const active = this.#active();
-        let prototypeParent: GuestObject | null = active.realm.objectPrototype;
-        let constructorParent = active.realm.functionPrototype;
-        if (superclass !== null) {
-            if (superclass.kind === "null") {
-                prototypeParent = null;
-            } else {
-                const loc = expr.heritage === null ? expr.loc : expr.heritage.loc;
-                if (superclass.kind !== "object" || superclass.object.constructorSlot === null) {
-                    return languageFailure(
-                        active.realm,
-                        "TypeError",
-                        "class heritage is not a constructor",
-                        loc,
-                    );
-                }
-                const parent = superclass.object.internalGet(
-                    "prototype",
-                    superclass,
-                    this.context,
-                    loc,
-                );
-                if (parent.type === "throw") {
-                    return parent;
-                }
-                if (parent.value.kind !== "object" && parent.value.kind !== "null") {
-                    return languageFailure(
-                        active.realm,
-                        "TypeError",
-                        "superclass prototype is not an object or null",
-                        loc,
-                    );
-                }
-                prototypeParent = parent.value.kind === "object" ? parent.value.object : null;
-                constructorParent = superclass.object;
-            }
+        const prepared = prepareClass(expr, superclass, active, this.context);
+        if (prepared.type === "throw") {
+            return prepared;
         }
-        const privateEnvironment = new PrivateEnvironment(active.privateEnvironment);
-        for (const element of expr.elements) {
-            if (element.kind === "static-block" || element.key.kind !== "private-name") {
-                continue;
-            }
-            if (privateEnvironment.ownName(element.key.name) !== undefined) {
-                continue;
-            }
-            const declared = declarePrivateName(
-                privateEnvironment,
-                element.key.name,
-                this.context,
-                element.key.loc,
-            );
-            if (declared.type === "throw") {
-                return declared;
-            }
-        }
+        const { prototypeParent, constructorParent, privateEnvironment } = prepared;
         this.#frame = { ...active, privateEnvironment };
         const prototype = new GuestObject(prototypeParent);
         const constructor = ExecutableScript.materializeClassConstructor(
@@ -4473,7 +4443,18 @@ export class ExecutionEngine {
         if (constructor.value.kind !== "object") {
             throw new Error("class constructor result invariant");
         }
-        return { type: "normal", constructor: constructor.value.object, prototype };
+        return {
+            type: "normal",
+            elements: {
+                kind: "class-element",
+                expression: expr,
+                environment,
+                constructor: constructor.value.object,
+                prototype,
+                index: 0,
+                stage: "next",
+            },
+        };
     }
     #defineClassElement(
         element: ClassElement,
@@ -4494,16 +4475,7 @@ export class ExecutionEngine {
             });
             return null;
         }
-        let propertyName: string;
-        if (key instanceof PrivateName) {
-            propertyName = key.description;
-        } else if (typeof key === "string") {
-            propertyName = key;
-        } else if (key.description === undefined) {
-            propertyName = "";
-        } else {
-            propertyName = "[" + key.description + "]";
-        }
+        const propertyName = classElementName(key);
         const name = element.kind === "method" ? propertyName : element.kind + " " + propertyName;
         const method = this.#value(element.value, name);
         if (method.type === "throw") {
@@ -4517,27 +4489,7 @@ export class ExecutionEngine {
                 element.isStatic,
                 executionKey,
             );
-            const previous = methods.get(key);
-            if (previous !== undefined) {
-                if (previous.element.kind !== "accessor" || element.kind === "method") {
-                    throw new Error("invalid private accessor pair");
-                }
-                if (element.kind === "get") {
-                    previous.element.get = method.value;
-                } else {
-                    previous.element.set = method.value;
-                }
-            } else {
-                const entry: PrivateElement =
-                    element.kind === "method"
-                        ? { kind: "method", value: method.value }
-                        : {
-                              kind: "accessor",
-                              get: element.kind === "get" ? method.value : UNDEFINED,
-                              set: element.kind === "set" ? method.value : UNDEFINED,
-                          };
-                methods.set(key, { element: entry, loc: element.key.loc });
-            }
+            recordPrivateMethod(methods, key, element, method.value);
             return null;
         }
         const descriptor = definitionDescriptor(element.kind, method.value, false);
@@ -4637,16 +4589,7 @@ export class ExecutionEngine {
                     continue;
                 }
                 const fieldKey = field.key;
-                let name: string;
-                if (fieldKey instanceof PrivateName) {
-                    name = fieldKey.description;
-                } else if (typeof fieldKey === "string") {
-                    name = fieldKey;
-                } else if (fieldKey.description === undefined) {
-                    name = "";
-                } else {
-                    name = "[" + fieldKey.description + "]";
-                }
+                const name = classElementName(fieldKey);
                 const value =
                     field.initializer === null
                         ? normal()
@@ -4655,39 +4598,16 @@ export class ExecutionEngine {
                     this.#capture(value);
                     return value;
                 }
-                if (fieldKey instanceof PrivateName) {
-                    const added = privateFieldAdd(
-                        receiver,
-                        fieldKey,
-                        value.value,
-                        this.context,
-                        field.loc,
-                    );
-                    if (added.type === "throw") {
-                        this.#capture(added);
-                        return added;
-                    }
-                    continue;
-                }
-                const defined = receiver.defineOwnProperty(
+                const failure = defineClassField(
+                    receiver,
                     fieldKey,
-                    { value: value.value, writable: true, enumerable: true, configurable: true },
+                    value.value,
                     this.context,
                     field.loc,
                 );
-                if (defined.type === "throw") {
-                    this.#capture(defined);
-                    return defined;
-                }
-                if (!defined.value) {
-                    const error = languageFailure(
-                        this.context.realm,
-                        "TypeError",
-                        "cannot define class field",
-                        field.loc,
-                    );
-                    this.#capture(error);
-                    return error;
+                if (failure !== null) {
+                    this.#capture(failure);
+                    return failure;
                 }
             }
             return null;
@@ -4723,17 +4643,76 @@ export class ExecutionEngine {
         ExecutableScript.classPrivateMethods(constructor, true, executionKey).clear();
         return normal(value);
     }
-    #classExpression(expr: ClassExpr, inferredName: string | null): ValueCompletion {
-        const saved = this.#active();
-        const scopeId = ExecutableScript.scopeOfNode(saved.record, expr, executionKey);
-        const environment = new ScriptDeclarativeEnvironment(saved.lexical);
-        if (expr.name !== null) {
-            const created = environment.createImmutableBinding(expr.name.name, expr.name.loc);
-            if (created.type === "throw") {
-                return created;
+    // Both evaluation paths visit elements in source order. A suspended key
+    // resumes at the same index. Static initializers run only after every key.
+    #advanceClassElements(
+        frame: Extract<GeneratorExpressionFrame, { kind: "class-element" }>,
+        value: Value,
+    ): ValueCompletion | { type: "key"; expression: Expr } {
+        const expr = frame.expression;
+        for (; frame.index < expr.elements.length; frame.index++) {
+            const element = expr.elements[frame.index];
+            if (element.kind === "static-block") {
+                ExecutableScript.classInitializers(frame.constructor, true, executionKey).push({
+                    kind: "static-block",
+                    initializer: element,
+                    loc: element.loc,
+                    homeObject: frame.constructor,
+                });
+                continue;
+            }
+            if (element.kind !== "field" && element.value === expr.constructorMethod) {
+                continue;
+            }
+            let key: PropertyKey | PrivateName;
+            if (element.key.kind === "private-name") {
+                const resolved = resolvePrivateName(
+                    this.#active().privateEnvironment,
+                    element.key.name,
+                    this.context,
+                    element.key.loc,
+                );
+                if (resolved.type === "throw") {
+                    return resolved;
+                }
+                key = resolved.value;
+            } else {
+                if (frame.stage === "next") {
+                    if (isSuspendingGeneratorExpression(element.key)) {
+                        frame.stage = "key";
+                        return { type: "key", expression: element.key };
+                    }
+                    const evaluated = this.#value(element.key);
+                    if (evaluated.type === "throw") {
+                        return evaluated;
+                    }
+                    value = evaluated.value;
+                }
+                const converted = toPropertyKey(value, this.context, element.key.loc);
+                if (converted.type === "throw") {
+                    return converted;
+                }
+                key = converted.value;
+                frame.stage = "next";
+            }
+            const defined = this.#defineClassElement(
+                element,
+                key,
+                frame.constructor,
+                frame.prototype,
+            );
+            if (defined !== null) {
+                return defined;
             }
         }
-        this.#frame = { ...saved, scopeId, lexical: environment, strict: true };
+        return this.#finishClass(expr, frame.environment, frame.constructor);
+    }
+    #classExpression(expr: ClassExpr, inferredName: string | null): ValueCompletion {
+        const saved = this.#active();
+        const scope = this.#enterClass(expr);
+        if (scope.type === "throw") {
+            return scope;
+        }
         try {
             let superclass: Value | null = null;
             if (expr.heritage !== null) {
@@ -4745,71 +4724,19 @@ export class ExecutionEngine {
             }
             const created = this.#createClassConstructor(
                 expr,
-                scopeId,
-                environment,
+                scope.scopeId,
+                scope.environment,
                 inferredName,
                 superclass,
             );
             if (created.type === "throw") {
                 return created;
             }
-            for (const element of expr.elements) {
-                if (element.kind === "static-block") {
-                    ExecutableScript.classInitializers(
-                        created.constructor,
-                        true,
-                        executionKey,
-                    ).push({
-                        kind: "static-block",
-                        initializer: element,
-                        loc: element.loc,
-                        homeObject: created.constructor,
-                    });
-                    continue;
-                }
-                if (element.kind !== "field" && element.value === expr.constructorMethod) {
-                    continue;
-                }
-                if (element.key.kind === "private-name") {
-                    const key = resolvePrivateName(
-                        this.#active().privateEnvironment,
-                        element.key.name,
-                        this.context,
-                        element.key.loc,
-                    );
-                    if (key.type === "throw") {
-                        return key;
-                    }
-                    const defined = this.#defineClassElement(
-                        element,
-                        key.value,
-                        created.constructor,
-                        created.prototype,
-                    );
-                    if (defined !== null) {
-                        return defined;
-                    }
-                    continue;
-                }
-                const keyValue = this.#value(element.key);
-                if (keyValue.type === "throw") {
-                    return keyValue;
-                }
-                const key = toPropertyKey(keyValue.value, this.context, element.key.loc);
-                if (key.type === "throw") {
-                    return key;
-                }
-                const defined = this.#defineClassElement(
-                    element,
-                    key.value,
-                    created.constructor,
-                    created.prototype,
-                );
-                if (defined !== null) {
-                    return defined;
-                }
+            const result = this.#advanceClassElements(created.elements, UNDEFINED);
+            if (result.type === "key") {
+                throw new Error("unexpected suspended class key");
             }
-            return this.#finishClass(expr, environment, created.constructor);
+            return result;
         } finally {
             this.#frame = saved;
         }
@@ -8120,37 +8047,24 @@ export class ExecutionEngine {
                         continue;
                     }
                     if (expression.kind === "class") {
-                        const outer = this.#active(),
-                            scopeId = ExecutableScript.scopeOfNode(
-                                outer.record,
-                                expression,
-                                executionKey,
-                            );
-                        const environment = new ScriptDeclarativeEnvironment(outer.lexical);
-                        if (expression.name !== null) {
-                            const created = environment.createImmutableBinding(
-                                expression.name.name,
-                                expression.name.loc,
-                            );
-                            if (created.type === "throw") {
-                                return created;
-                            }
+                        const outer = this.#active();
+                        const scope = this.#enterClass(expression);
+                        if (scope.type === "throw") {
+                            return scope;
                         }
-                        const frame: ScriptFrameSnapshot = {
-                            ...outer,
-                            scopeId,
-                            lexical: environment,
-                            strict: true,
-                        };
-                        frames.push({ kind: "class-scope", expression, outer, frame });
+                        frames.push({
+                            kind: "class-scope",
+                            expression,
+                            outer,
+                            frame: this.#active(),
+                        });
                         frames.push({
                             kind: "class-constructor",
                             expression,
-                            environment,
-                            scopeId,
+                            environment: scope.environment,
+                            scopeId: scope.scopeId,
                             name,
                         });
-                        this.#frame = frame;
                         expression = expression.heritage;
                         continue;
                     }
@@ -8356,121 +8270,20 @@ export class ExecutionEngine {
                     throw new Error("missing class scope continuation");
                 }
                 scope.frame = this.#active();
-                frames.push({
-                    kind: "class-element",
-                    expression: frame.expression,
-                    environment: frame.environment,
-                    constructor: created.constructor,
-                    prototype: created.prototype,
-                    index: 0,
-                    stage: "next",
-                });
+                frames.push(created.elements);
                 continue;
             }
             if (frame.kind === "class-element") {
-                if (frame.stage === "key") {
-                    const element = frame.expression.elements[frame.index];
-                    if (element.kind === "static-block") {
-                        throw new Error("static block key continuation");
-                    }
-                    const key = toPropertyKey(value, this.context, element.key.loc);
-                    if (key.type === "throw") {
-                        return key;
-                    }
-                    const defined = this.#defineClassElement(
-                        element,
-                        key.value,
-                        frame.constructor,
-                        frame.prototype,
-                    );
-                    if (defined !== null) {
-                        return defined;
-                    }
-                    frame.index++;
-                    frame.stage = "next";
+                const result = this.#advanceClassElements(frame, value);
+                if (result.type === "throw") {
+                    return result;
                 }
-                while (frame.index < frame.expression.elements.length) {
-                    const element = frame.expression.elements[frame.index];
-                    if (element.kind === "static-block") {
-                        ExecutableScript.classInitializers(
-                            frame.constructor,
-                            true,
-                            executionKey,
-                        ).push({
-                            kind: "static-block",
-                            initializer: element,
-                            loc: element.loc,
-                            homeObject: frame.constructor,
-                        });
-                        frame.index++;
-                        continue;
-                    }
-                    if (
-                        element.kind !== "field" &&
-                        element.value === frame.expression.constructorMethod
-                    ) {
-                        frame.index++;
-                        continue;
-                    }
-                    if (element.key.kind === "private-name") {
-                        const key = resolvePrivateName(
-                            this.#active().privateEnvironment,
-                            element.key.name,
-                            this.context,
-                            element.key.loc,
-                        );
-                        if (key.type === "throw") {
-                            return key;
-                        }
-                        const defined = this.#defineClassElement(
-                            element,
-                            key.value,
-                            frame.constructor,
-                            frame.prototype,
-                        );
-                        if (defined !== null) {
-                            return defined;
-                        }
-                        frame.index++;
-                        continue;
-                    }
-                    if (isSuspendingGeneratorExpression(element.key)) {
-                        frame.stage = "key";
-                        frames.push(frame);
-                        expression = element.key;
-                        break;
-                    }
-                    const keyValue = this.#value(element.key);
-                    if (keyValue.type === "throw") {
-                        return keyValue;
-                    }
-                    const key = toPropertyKey(keyValue.value, this.context, element.key.loc);
-                    if (key.type === "throw") {
-                        return key;
-                    }
-                    const defined = this.#defineClassElement(
-                        element,
-                        key.value,
-                        frame.constructor,
-                        frame.prototype,
-                    );
-                    if (defined !== null) {
-                        return defined;
-                    }
-                    frame.index++;
+                if (result.type === "key") {
+                    frames.push(frame);
+                    expression = result.expression;
+                } else {
+                    value = result.value;
                 }
-                if (expression !== null) {
-                    continue;
-                }
-                const finished = this.#finishClass(
-                    frame.expression,
-                    frame.environment,
-                    frame.constructor,
-                );
-                if (finished.type === "throw") {
-                    return finished;
-                }
-                value = finished.value;
                 continue;
             }
             if (frame.kind === "destructure-value") {

@@ -449,7 +449,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 10623
+            "value": 10434
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -480,12 +480,6 @@
             "name": "ExecutionEngine.arrayPattern.callback",
             "rule": "depth",
             "value": 5
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.initializeClassElements.callback",
-            "rule": "functionLines",
-            "value": 114
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -533,7 +527,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.evaluateSuspendingExpression.callback",
             "rule": "functionLines",
-            "value": 872
+            "value": 758
         },
         {
             "filename": "src/script-execution-internal.ts",

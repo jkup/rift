@@ -18,6 +18,7 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON and text modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |
 | `src/script-associations.ts` | Validate parser/declaration identities before retaining executable state. |
+| `src/class-evaluation.ts` | Validate inheritance, bind private names and define class fields. Ordinary and suspended classes share one ordered element walk in the engine. |
 | `src/suspending-syntax.ts` | Decide whether a syntax node can suspend during evaluation. The parser and evaluator share these checks. |
 | `src/script-continuation.ts`, `src/generator-expression.ts` | Suspended generator and async execution frames, including the next expression to evaluate. |
 | `src/generator-literal-expression.ts` | Schedule array, object and template evaluation across suspension. The engine binds object methods to their home object. |
