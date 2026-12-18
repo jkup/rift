@@ -1,3 +1,4 @@
+import { nativeExecutable } from "../../../../tools/native-executable.mjs";
 import { readFixtureFileSync as readFileSync } from "../../../../tools/test262/test-support/fixture-files.mjs";
 import assert from 'node:assert/strict';
 
@@ -17,8 +18,8 @@ export function serialized() {
  for (const lane of ['node','native']) for (const input of ['alpha','beta']) {
   const args=lane==='node'?['build/node/test/script-observation-serialization.js']:[];
   args.push('test/fixtures/script-observation-serialization/'+input+'.txt');
-  const r=spawnSync(lane==='node'?process.execPath:root+'build/native/script-observation-serialization.exe',args,{cwd:root,encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
-  assert.equal(r.status,0,r.stderr); assert.equal(r.signal,null); assert.equal(r.error,undefined);
+  const r=spawnSync(lane==='node'?process.execPath:root+nativeExecutable('script-observation-serialization'),args,{cwd:root,encoding:'utf8',timeout:30000,maxBuffer:4*1024*1024});
+  assert.equal(r.error,undefined); assert.equal(r.status,0,r.stderr); assert.equal(r.signal,null);
   const expected=rows.filter(r=>r.binding.nonce===input);
   const lines=r.stdout.replace(/\r\n/g,'\n').split('\n');
   assert.equal(lines.pop(),''); assert.equal(lines.length,expected.length);

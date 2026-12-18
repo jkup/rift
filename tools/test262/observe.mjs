@@ -1,3 +1,4 @@
+import { nativeExecutable } from "../native-executable.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, writeFile, mkdir, lstat, realpath, readdir } from "node:fs/promises";
@@ -11,6 +12,14 @@ import { composeObservation } from "./driver-result.mjs";
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const plans = new WeakMap();
+const adapterFiles = [
+    "observe.mjs",
+    "../native-executable.mjs",
+    "driver-result.mjs",
+    "input.mjs",
+    "result.mjs",
+    "ledger.mjs",
+];
 export const DEFAULT_LIMITS = Object.freeze({
     sourceUnits: 100000,
     parseDepth: 128,
@@ -96,7 +105,7 @@ async function buildIdentity(lane) {
     const entry = resolve(
         root,
         lane === "native"
-            ? "build/native/observation-driver.exe"
+            ? nativeExecutable("observation-driver")
             : "build/node/src/host/observation-driver.js",
     );
     const executable = lane === "node" ? process.execPath : entry;
@@ -190,11 +199,7 @@ export async function prepareObservation({
     const engine = engineIdentity();
     const adapterSha256 = sha256(
         Buffer.concat(
-            await Promise.all(
-                ["observe.mjs", "driver-result.mjs", "input.mjs", "result.mjs", "ledger.mjs"].map(
-                    (f) => readFile(new URL(f, import.meta.url)),
-                ),
-            ),
+            await Promise.all(adapterFiles.map((f) => readFile(new URL(f, import.meta.url)))),
         ),
     );
     const context = validateContext({

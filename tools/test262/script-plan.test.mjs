@@ -1,6 +1,6 @@
 import { readFixtureFile as readFile } from "./test-support/fixture-files.mjs";
 import test from "node:test";
-import { currentManifestPath } from "./test-support/historical-paths.mjs";
+import { refreshPolicyInputs } from "./test-support/historical-paths.mjs";
 import assert from "node:assert/strict";
 import { writeFile, mkdir, cp, rm, unlink, link, symlink, rename } from "node:fs/promises";
 import { resolve, dirname, sep } from "node:path";
@@ -44,30 +44,9 @@ async function ledgerPolicyLiteral(selection) {
     );
     assert(!policy.files.some((f) => f.path === "tools/test262/script-ledger.mjs"));
     policy.files.push({ path: "tools/test262/script-ledger.mjs", sha256: "" });
-    for (const file of policy.files) {
-        file.path = currentManifestPath(file.path);
-        let path;
-        if (file.path === "@node") {
-            path = process.execPath;
-        } else if (file.path.startsWith("@yaml/")) {
-            path = "node_modules/yaml/" + file.path.slice(6);
-        } else {
-            path = file.path;
-        }
-        file.sha256 = sha256(await readFile(path));
-    }
-    policy.files.sort((a, b) => {
-        if (a.path < b.path) {
-            return -1;
-        } else if (a.path > b.path) {
-            return 1;
-        } else {
-            return 0;
-        }
-    });
+    refreshPolicyInputs(policy);
     assert.equal(policy.files.length, 242);
     policy.id = "rift-script-blocked-v4";
-    policy.closureSha256 = sha256(JSON.stringify(policy.files));
     return value;
 }
 

@@ -1,3 +1,4 @@
+import { nativeExecutable } from "../native-executable.mjs";
 import { readFixtureFileSync as readFileSync } from "./test-support/fixture-files.mjs";
 // Implementation-only test. This design does not run or build these drivers.
 import test from "node:test";
@@ -102,7 +103,7 @@ function launch(row) {
         entry = resolve(
             node
                 ? "build/node/src/host/script-observation-driver.js"
-                : "build/native/script-observation-driver.exe",
+                : nativeExecutable("script-observation-driver"),
         );
     const p = spawnSync(node ? process.execPath : entry, node ? [entry, ...args] : args, {
         encoding: "utf8",
@@ -137,7 +138,7 @@ test("pure parser errors separately from generic driver rejection with checked s
                 entry = resolve(
                     node
                         ? "build/node/src/host/script-observation-driver.js"
-                        : "build/native/script-observation-driver.exe",
+                        : nativeExecutable("script-observation-driver"),
                 );
             const p = spawnSync(node ? process.execPath : entry, node ? [entry, ...args] : args, {
                 encoding: "utf8",
@@ -253,7 +254,7 @@ test("record JSON cannot replace positional controls in either OS entrypoint", (
                 entry = resolve(
                     node
                         ? "build/node/src/host/script-observation-driver.js"
-                        : "build/native/script-observation-driver.exe",
+                        : nativeExecutable("script-observation-driver"),
                 );
             const p = spawnSync(node ? process.execPath : entry, node ? [entry, ...args] : args, {
                 encoding: "utf8",

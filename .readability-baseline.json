@@ -281,13 +281,13 @@
             "filename": "src/host/script-observation.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 1137
+            "value": 1128
         },
         {
             "filename": "src/host/script-observation.ts",
             "name": "Attempt.controlSetup.callback",
             "rule": "functionLines",
-            "value": 194
+            "value": 192
         },
         {
             "filename": "src/host/script-observation.ts",
@@ -803,7 +803,7 @@
             "filename": "tools/test262/observe.mjs",
             "name": "prepareObservation",
             "rule": "functionLines",
-            "value": 115
+            "value": 111
         },
         {
             "filename": "tools/test262/observe.mjs",
@@ -827,7 +827,7 @@
             "filename": "tools/test262/script-observe.mjs",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 843
+            "value": 786
         },
         {
             "filename": "tools/test262/script-observe.mjs",
@@ -845,7 +845,7 @@
             "filename": "tools/test262/script-observe.mjs",
             "name": "prepareScriptObservation",
             "rule": "functionLines",
-            "value": 206
+            "value": 202
         },
         {
             "filename": "tools/test262/script-result.mjs",

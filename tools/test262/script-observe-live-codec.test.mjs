@@ -9,7 +9,26 @@ import {
     inspectScriptEnvelope,
 } from "./script-result.mjs";
 const runs = JSON.parse(await readFile("test/fixtures/tooling/ts-035c/integration-latest.json"));
+const controls = JSON.parse(await readFile("test/fixtures/script-observation/controls.json"));
 for (const lane of ["node", "native"]) {
+    test(lane + " archived rejections before return and declaration certification", () => {
+        for (const id of ["S03-tail", "S-conflict"]) {
+            const { sources, expected } = controls.rows.find((row) => row.id === id);
+            const matches = runs.filter(
+                (run) =>
+                    run.lane === lane && run.record?.identity.path === `test/controls/${id}.js`,
+            );
+            assert.deepEqual(
+                matches.map((run) => run.binding.sources[0].transformedText),
+                sources,
+            );
+            for (const { record } of matches) {
+                assert.equal(record.observation.kind, expected.kind);
+                assert.equal(record.evidence.operation.phase, expected.phase);
+                assert.equal(record.observation.capabilityCode, expected.capability);
+            }
+        }
+    });
     test(lane + " actual child/full-envelope bytes and closed mutation neighbors", async () => {
         const rows = runs.filter(
             (r) =>

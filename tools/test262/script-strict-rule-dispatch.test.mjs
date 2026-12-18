@@ -1,3 +1,4 @@
+import { nativeExecutable } from "../native-executable.mjs";
 import { readFixtureFileSync as readFileSync } from "./test-support/fixture-files.mjs";
 import { join } from "node:path";
 import { scratchRoot } from "./test-support/environment.mjs";
@@ -23,7 +24,7 @@ test("D2 real serializer bytes: both hosts, two runtime inputs, both closed code
             row.binding.requestSha256,
         ];
         const r = spawnSync(
-            lane === "node" ? process.execPath : "build/native/script-strict-rule-dispatch.exe",
+            lane === "node" ? process.execPath : nativeExecutable("script-strict-rule-dispatch"),
             lane === "node" ? ["build/node/test/script-strict-rule-dispatch.js", ...args] : args,
             { encoding: "utf8", timeout: 60000, maxBuffer: 4 * 1024 * 1024 },
         );

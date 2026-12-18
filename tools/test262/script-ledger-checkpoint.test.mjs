@@ -31,7 +31,7 @@ test(
         run("boundaries", [actual.run]);
         const migrated = run("migrations");
         assert.equal(migrated.completeSelections, 11);
-        assert.equal(migrated.negativeControls, 4);
+        assert.equal(migrated.negativeControls, 6);
         run("literal-api", [migrated.run]);
         assert.equal(run("faults").controls, 22);
         const corrected = run("resolve-faults");

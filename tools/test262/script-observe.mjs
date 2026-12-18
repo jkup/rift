@@ -1,7 +1,8 @@
+import { noAlias, closure } from "./script-observe-build.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
-import { readFile, writeFile, mkdir, readdir, lstat, realpath } from "node:fs/promises";
-import { resolve, join, dirname } from "node:path";
+import { readFile, writeFile, mkdir, lstat } from "node:fs/promises";
+import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual as equal } from "node:util";
 import { parseDocument } from "yaml";
@@ -48,18 +49,6 @@ function freeze(x) {
 async function save(path, value) {
     await writeFile(path, JSON.stringify(value, null, 2) + "\n", { flag: "wx" });
 }
-async function noAlias(path) {
-    let p = resolve(path);
-    while (true) {
-        need(!(await lstat(p)).isSymbolicLink(), "path-alias");
-        const next = dirname(p);
-        if (next === p) {
-            break;
-        }
-        p = next;
-    }
-    need((await realpath(path)).toLowerCase() === resolve(path).toLowerCase(), "path-alias");
-}
 async function absent(path) {
     try {
         await lstat(path);
@@ -70,72 +59,6 @@ async function absent(path) {
         throw e;
     }
     throw Error("preexisting-result");
-}
-async function walk(dir, accept = () => true) {
-    const out = [];
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-        const path = join(dir, entry.name);
-        need(!entry.isSymbolicLink(), "path-alias");
-        if (entry.isDirectory()) {
-            out.push(...(await walk(path, accept)));
-        } else if (entry.isFile() && accept(path)) {
-            out.push(path);
-        }
-    }
-    return out.sort();
-}
-async function digestFiles(files) {
-    const parts = [];
-    for (const path of [...new Set(files)].sort()) {
-        await noAlias(path);
-        parts.push([path, sha256(await readFile(path))]);
-    }
-    return { sha256: sha256(JSON.stringify(parts)), files: parts };
-}
-async function closure(lane) {
-    const source = await digestFiles([
-        ...(await walk(join(root, "src"), (p) => p.endsWith(".ts"))),
-        join(root, "test/script-observation.ts"),
-        ...(await walk(join(root, "test/fixtures/script-observation"))),
-        ...(await walk(join(root, "test/fixtures/harness-bundle"))),
-        join(root, "package.json"),
-        join(root, "package-lock.json"),
-        join(root, "tsconfig.json"),
-        join(root, "tools/build-native.mjs"),
-        join(root, "tools/native-entry-manifest.mjs"),
-        join(root, "tools/guest-driver-expectations.mjs"),
-        join(root, "tools/module-driver-expectations.mjs"),
-        join(root, "tools/probe-verdict.mjs"),
-    ]);
-    const adapter = await digestFiles(
-        ["script-observe.mjs", "script-driver-result.mjs", "script-result.mjs", "input.mjs"]
-            .map((p) => join(root, "tools/test262", p))
-            .concat([process.execPath], await walk(join(root, "node_modules/yaml"))),
-    );
-    const suffix = process.platform === "win32" ? ".exe" : "";
-    const entry = (name, nodeDir) =>
-        lane === "node"
-            ? join(root, "build/node", nodeDir, name + ".js")
-            : join(root, "build/native", name + suffix);
-    const driver = entry("script-observation-driver", "src/host");
-    const control = entry("script-observation", "test");
-    const built = await digestFiles(
-        lane === "node"
-            ? [
-                  process.execPath,
-                  ...(await walk(join(root, "build/node/src"), (p) => p.endsWith(".js"))),
-                  control,
-              ]
-            : [driver, control],
-    );
-    return {
-        source,
-        adapter,
-        built,
-        driver,
-        control,
-        executable: lane === "node" ? process.execPath : driver,
-    };
 }
 function limitsOf(limits) {
     need(limits && typeof limits === "object" && !Array.isArray(limits), "limits");
@@ -606,6 +529,33 @@ async function preflight(base, harness, identity, build, limits, directory, inpu
     return { passed: true, preflightId };
 }
 
+export async function readScriptControls() {
+    const bytes = await readFile(join(root, "test/fixtures/script-observation/controls.json"));
+    need(sha256(bytes) === controlRegistrySha256, "controls-drift");
+    const registry = JSON.parse(decode(bytes));
+    // Keep the original inputs. Exercise each old rejection on a neighboring
+    // source that still blocks certification or harness preflight.
+    const original = (id) => registry.rows.find((row) => row.id === id);
+    registry.rows.push(
+        {
+            ...original("S03-tail"),
+            id: "S03-unsupported-tail",
+            sources: ["return 1; import.source('veto');", "return 2; import.source('veto');"],
+        },
+        {
+            ...original("S-conflict"),
+            id: "S-uncertified-conflict",
+            sources: original("S-conflict").sources.map((text) => text + "try{}catch(e){let e;}"),
+        },
+        {
+            ...original("preflight-parse"),
+            id: "preflight-unsupported",
+            harnessSource: ["import.source('veto');", "import.source('other');"],
+        },
+    );
+    return registry;
+}
+
 export async function prepareScriptObservation(options) {
     // Snapshot every caller value before the first asynchronous operation.
     const o = structuredClone(options);
@@ -623,11 +573,7 @@ export async function prepareScriptObservation(options) {
         input = o.input ?? "alpha";
     need(["alpha", "beta"].includes(input), "control-input");
     if (o.control !== undefined) {
-        const registryBytes = await readFile(
-            join(root, "test/fixtures/script-observation/controls.json"),
-        );
-        need(sha256(registryBytes) === controlRegistrySha256, "controls-drift");
-        const registry = JSON.parse(decode(registryBytes));
+        const registry = await readScriptControls();
         const row = registry.rows.find((r) => r.id === o.control);
         need(row, "registered-control");
         need(o.variant === row.variant && o.action === row.action, "control-policy");

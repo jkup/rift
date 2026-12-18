@@ -1,3 +1,4 @@
+import { nativeExecutable } from "../native-executable.mjs";
 // Real Rift execution only. Synthetic source bytes are labelled separately from
 // the pinned corpus. Run after both builds: node .../observation.integration.mjs
 import test, { after } from "node:test";
@@ -319,7 +320,7 @@ for (const lane of ["node", "native"]) {
         const entry = resolve(
             lane === "node"
                 ? "build/node/src/host/observation-driver.js"
-                : "build/native/observation-driver.exe",
+                : nativeExecutable("observation-driver"),
         );
         const command = lane === "node" ? process.execPath : entry;
         const prefix = lane === "node" ? [entry] : [];
@@ -366,7 +367,7 @@ for (const lane of ["node", "native"]) {
         const entry = resolve(
             lane === "node"
                 ? "build/node/test/observation-serialization.js"
-                : "build/native/observation-serialization.exe",
+                : nativeExecutable("observation-serialization"),
         );
         const r = spawnSync(
             lane === "node" ? process.execPath : entry,

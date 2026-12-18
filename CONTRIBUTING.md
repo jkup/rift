@@ -74,12 +74,13 @@ target.value;
 
 ## CI
 
-The `readability`, `node` and `node-windows` jobs run on main pushes, PRs and manual
+The `readability`, `node`, `node-windows` and `observations` jobs run on main pushes, PRs and manual
 dispatch. Formatting and lint run on Ubuntu; Node guest and focused tooling checks
 run on both Ubuntu and Windows with Node 24. Windows checkout preserves the
 repository's fixture bytes. The jobs check TypeScript, readability regressions,
-guest results, the Test262 runner and release tooling. They do not run native
-builds, the complete tooling suite or the full Test262 corpus. Require all three
+guest results, the Test262 runner and release tooling. The observations job checks
+archived envelopes and runs the live Script controls under Node on Ubuntu. They do not run native
+builds, the complete tooling suite or the full Test262 corpus. Require these
 statuses in repository settings; the workflow does not configure merge protection.
 
 The manually dispatched `Native release` workflow builds Windows x64, Linux x64,

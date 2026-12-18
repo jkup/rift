@@ -1,3 +1,4 @@
+import { nativeExecutable } from "./native-executable.mjs";
 import { readFixtureFileSync as readFileSync } from "./test262/test-support/fixture-files.mjs";
 import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -43,7 +44,7 @@ if (process.argv.includes("--build")) {
         "--tier",
         "static-only",
         "-o",
-        root + "build/native/number-radix.exe",
+        root + nativeExecutable("number-radix"),
     ]);
     const coverage = invoke(compiler, ["coverage", "test/number-radix.ts"]);
     const success = { status: 0, signal: null, error: null, stdout: "" };
@@ -99,7 +100,7 @@ const answers = rows.map((row) => {
     return shortest(fromBits(bits), +radix);
 });
 function run(lane, argument) {
-    const command = lane === "node" ? process.execPath : root + "build/native/number-radix.exe";
+    const command = lane === "node" ? process.execPath : root + nativeExecutable("number-radix");
     const args =
         lane === "node" ? [root + "build/node/test/number-radix.js", argument] : [argument];
     const start = performance.now();
@@ -218,7 +219,7 @@ for (const lane of ["node", "native"]) {
             readFileSync(
                 root +
                     (lane === "native"
-                        ? "build/native/number-radix.exe"
+                        ? nativeExecutable("number-radix")
                         : "build/node/test/number-radix.js"),
             ),
         ),

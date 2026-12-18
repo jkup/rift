@@ -1,6 +1,6 @@
 import { readFixtureFileSync as readFileSync } from "../fixture-files.mjs";
 import { corpusRoot, scratchRoot } from "../environment.mjs";
-import { currentManifestPath } from "../historical-paths.mjs";
+import { currentManifestPath, refreshPolicyInputs } from "../historical-paths.mjs";
 import { createHash as sourceHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { writeFileSync, mkdirSync, cpSync, mkdtempSync } from "node:fs";
@@ -95,6 +95,8 @@ const base = read("test/fixtures/tooling/ts-035e2b-p/design-selections.json").ro
 for (const edit of [
     (s) => (s.policy.id = "rift-script-blocked-v4"),
     (s) => s.policy.files.pop(),
+    (s) => (s.policy.host = "unknown"),
+    (s) => (s.policy.platform = "unknown"),
     (s) => (s.policy.closureSha256 = "0".repeat(64)),
     (s) =>
         (s.policy.files.find((f) => f.path.endsWith("/script-plan.mjs")).sha256 = "0".repeat(64)),
@@ -119,28 +121,7 @@ for (const { text, ...row } of literalManifest) {
     assert.equal(policy.closureSha256, hash(JSON.stringify(policy.files)));
     const entry = policy.files.find((f) => f.path === "tools/test262/script-ledger.mjs");
     assert.equal(entry.sha256, oldLedger);
-    for (const file of policy.files) {
-        file.path = currentManifestPath(file.path);
-        let path;
-        if (file.path === "@node") {
-            path = process.execPath;
-        } else if (file.path.startsWith("@yaml/")) {
-            path = "node_modules/yaml/" + file.path.slice(6);
-        } else {
-            path = file.path;
-        }
-        file.sha256 = hash(readFileSync(path));
-    }
-    policy.files.sort((a, b) => {
-        if (a.path < b.path) {
-            return -1;
-        }
-        if (a.path > b.path) {
-            return 1;
-        }
-        return 0;
-    });
-    policy.closureSha256 = hash(JSON.stringify(policy.files));
+    refreshPolicyInputs(policy);
     assert.deepEqual(policy, policies[after.ledger.selection.lane]);
     const check = structuredClone(after);
     check.ledger.selection.policy = before.ledger.selection.policy;

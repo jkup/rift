@@ -1,3 +1,4 @@
+import { nativeExecutable } from "../native-executable.mjs";
 import { readFixtureFileSync as readFileSync } from "./test-support/fixture-files.mjs";
 // FUTURE implementation test. Design work must not run this guest/driver suite.
 import test from "node:test";
@@ -87,7 +88,7 @@ function setup(row) {
 function launch(row, s) {
     const node = row.lane === "node",
         entry = resolve(
-            node ? "build/node/test/script-observation.js" : "build/native/script-observation.exe",
+            node ? "build/node/test/script-observation.js" : nativeExecutable("script-observation"),
         );
     return spawnSync(node ? process.execPath : entry, node ? [entry, ...s.argv] : s.argv, {
         encoding: "utf8",

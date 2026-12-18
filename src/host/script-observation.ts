@@ -25,15 +25,13 @@ import {
     GuestObject,
     normal,
     sameValue,
+    unsupportedFailure,
     UNDEFINED,
     type Value,
     type ValueCompletion,
     type Builtin,
     type ThrowCompletion,
 } from "../runtime.js";
-import { GuestArray } from "../array-object.js";
-import { wellKnownSpecies } from "../symbols.js";
-import { mapObject } from "../array-map.js";
 import { AsyncTestCompletion, drainTestJobs } from "./script-async-completion.js";
 import { Test262Host } from "./test262-host.js";
 import {
@@ -498,9 +496,7 @@ class Attempt {
         }
         if (control === "U01") {
             r.defineScriptGlobal("unsupported", {
-                value: obj(
-                    r.createBuiltin("unsupported", 0, (_v, _a, c, l) => this.mapFailure(c, l)),
-                ),
+                value: obj(r.createBuiltin("unsupported", 0, (_v, _a, _c, l) => this.mapFault(l))),
                 configurable: true,
             });
         }
@@ -570,18 +566,15 @@ class Attempt {
             });
         }
     }
-    private mapFailure(
-        context: Parameters<Builtin>[2],
-        loc: Parameters<Builtin>[3],
-    ): ValueCompletion {
-        const array = new GuestArray(this.realm.arrayPrototype),
-            constructor = new GuestObject();
-        constructor.bootstrapDefine(wellKnownSpecies, {
-            value: own(this.realm.globalObject, "Object"),
-        });
-        array.bootstrapDefine("constructor", { value: obj(constructor) });
-        const callback = this.realm.createBuiltin("callback", 3, (_r, _a, _c, _l) => normal());
-        return mapObject(array, obj(callback), UNDEFINED, context, loc);
+    private mapFault(loc: Parameters<Builtin>[3]): ValueCompletion {
+        // Script now supports Array species. Inject the registered fault at the host
+        // boundary so inspection still exercises the original abrupt completion.
+        return unsupportedFailure(
+            "runtime.map-species",
+            "TypeError",
+            "unsupported map constructor/species",
+            loc,
+        );
     }
     private fault(
         control: string,
@@ -606,7 +599,7 @@ class Attempt {
             }
         }
         if (control.endsWith("-unsupported")) {
-            return this.mapFailure(context, loc);
+            return this.mapFault(loc);
         }
         const secondary: ThrowCompletion = {
             type: "throw",

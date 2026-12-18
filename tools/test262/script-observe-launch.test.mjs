@@ -196,6 +196,17 @@ test("source artifacts, nested closure, build and adapter drift reject before sp
             f.replaceAll("\\", "/").includes("/node_modules/yaml/dist/"),
         ),
     );
+    for (const file of [
+        "script-observe-build.mjs",
+        "script-syntax-rules.mjs",
+        "script-resource-guards.mjs",
+        "runtime-capability-codes.mjs",
+    ]) {
+        assert.ok(
+            p.build.adapter.files.some(([f]) => f === resolve("tools/test262", file)),
+            file,
+        );
+    }
     for (const path of [
         p.paths.sources[0],
         p.build.control,

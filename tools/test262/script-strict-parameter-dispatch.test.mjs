@@ -1,3 +1,4 @@
+import { nativeExecutable } from "../native-executable.mjs";
 import { readFixtureFileSync as readFileSync } from "./test-support/fixture-files.mjs";
 import { join } from "node:path";
 import { scratchRoot } from "./test-support/environment.mjs";
@@ -30,7 +31,7 @@ test("D4 real serializer bytes: both hosts, two runtime inputs, all three closed
         const r = spawnSync(
             lane === "node"
                 ? process.execPath
-                : "build/native/script-strict-parameter-dispatch.exe",
+                : nativeExecutable("script-strict-parameter-dispatch"),
             lane === "node"
                 ? ["build/node/test/script-strict-parameter-dispatch.js", ...args]
                 : args,
@@ -138,7 +139,7 @@ test("D4 fixed source authority across variant and expected-negative metadata on
             const r = spawnSync(
                 lane === "node"
                     ? process.execPath
-                    : "build/native/script-strict-parameter-dispatch.exe",
+                    : nativeExecutable("script-strict-parameter-dispatch"),
                 lane === "node"
                     ? ["build/node/test/script-strict-parameter-dispatch.js", ...args]
                     : args,

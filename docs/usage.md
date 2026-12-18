@@ -168,8 +168,16 @@ pinned Test262 selection:
 ```sh
 node tools/test262/prepare-corpus.mjs
 npm run test:test262
-node tools/test262/script-observation.integration.mjs
+npm run test:observations
+npm run test:observations:script
 ```
+
+The Script observation suite reports each host, input and control separately.
+Append `-- node` or `-- native` to run one host. Both inputs run against 43
+frozen controls and three additional rejection cases. The Node-only command
+requires just `npm run build:node`. The native lane uses `script-observation`
+and `script-observation-driver`. Each run writes its results and child evidence
+under `build/test262-tests` by default.
 
 Preparation verifies upstream Git blob hashes. Pass an existing Test262 checkout
 for offline preparation. `RIFT_TEST262_ROOT` overrides `build/test262-corpus`;
