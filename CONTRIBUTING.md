@@ -93,8 +93,9 @@ and Windows both check TypeScript, guest results, the Test262 runner and release
 tooling with Node 24. Windows checkout preserves the repository's fixture bytes.
 
 The Linux native smoke workflow builds the pinned compiler, runs the compiler
-probes and checks the native CLI and `generator-yield` guest cases. Broader
-native builds, all tooling tests and full Test262 runs remain separate.
+probes and checks the native CLI, `generator-yield` guest cases and parser-only
+metadata snapshots. Broader native builds, the complete tooling suite and full
+Test262 runs remain separate.
 Configure required statuses in repository settings.
 
 The manually dispatched `Native release` workflow builds Windows x64, Linux x64,

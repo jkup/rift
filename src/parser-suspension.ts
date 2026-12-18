@@ -1,7 +1,7 @@
 import type { Parser } from "./parser.js";
 import type { Token } from "./lexer.js";
 import { lineTerminatorBetween } from "./script-prologue.js";
-import { isSuspendingGeneratorExpression } from "./generator-expression.js";
+import { isSuspendingGeneratorExpression } from "./suspending-syntax.js";
 import type {
     AwaitExpr,
     GeneratorYieldStmt,

@@ -119,9 +119,8 @@ import { patternInferredName, forInInitializer } from "./syntax-initializers.js"
 import { appendArrayElement, finishArrayLiteral } from "./array-literal.js";
 import { resumeAsyncDelegate, type AsyncDelegate } from "./async-generator-delegate.js";
 import { getAsyncIterator } from "./async-iterator.js";
+import { isSuspendingPattern, isSuspendingGeneratorExpression } from "./suspending-syntax.js";
 import {
-    isSuspendingPattern,
-    isSuspendingGeneratorExpression,
     type ExpressionStep,
     type GeneratorExpressionFrame,
     type ChainConsumer,

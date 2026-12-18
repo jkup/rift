@@ -34,3 +34,7 @@ jobs:
       - run: npm run test:compiler
       - name: Check native CLI and generator suspension
         run: npm run test:guest:native -- rift generator-yield
+      - name: Check parser-only coverage and metadata snapshots
+        run: |
+          npm run build:native -- script-metadata
+          node --test --test-name-pattern="^Script metadata:" tools/test262/script-inspection-drivers.test.mjs

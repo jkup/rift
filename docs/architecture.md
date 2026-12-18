@@ -18,6 +18,7 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON and text modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |
 | `src/script-associations.ts` | Validate parser/declaration identities before retaining executable state. |
+| `src/suspending-syntax.ts` | Decide whether a syntax node can suspend during evaluation. The parser and evaluator share these checks. |
 | `src/script-continuation.ts`, `src/generator-expression.ts` | Suspended generator and async execution frames, including the next expression to evaluate. |
 | `src/generator-reference-expression.ts`, `src/generator-chain-expression.ts`, `src/generator-value-expression.ts` | Resume property operations, optional chains and value operators across `yield` and `await`. |
 | `src/evaluation-reference.ts` | Read, write, update and delete references in ordinary and suspended expressions. |
