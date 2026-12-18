@@ -3,6 +3,8 @@ import { inspectThrownConstructor } from "./script-constructor-inspection.js";
 import type { ScriptEntry } from "./script-entry.js";
 import { scriptLiteral } from "./script-literal.js";
 import { importCall } from "./import-call.js";
+import { resumeChainExpression } from "./generator-chain-expression.js";
+import { beginAssignment, resumeReferenceExpression } from "./generator-reference-expression.js";
 import { resumeValueExpression } from "./generator-value-expression.js";
 import { loadModuleGraph } from "./module-loading.js";
 import { scriptThisBinding } from "./script-this-binding.js";
@@ -114,18 +116,27 @@ import {
 } from "./private-elements.js";
 import { definitionDescriptor } from "./property-descriptor.js";
 import { patternInferredName, forInInitializer } from "./syntax-initializers.js";
-import { toNumeric } from "./numeric.js";
-import { bigintOperation } from "./bigint-arithmetic.js";
 import { appendArrayElement, finishArrayLiteral } from "./array-literal.js";
 import { resumeAsyncDelegate, type AsyncDelegate } from "./async-generator-delegate.js";
 import { getAsyncIterator } from "./async-iterator.js";
-import { isSuspendingPattern, isSuspendingGeneratorExpression } from "./generator-expression.js";
+import {
+    isSuspendingPattern,
+    isSuspendingGeneratorExpression,
+    type ExpressionStep,
+    type GeneratorExpressionFrame,
+    type ChainConsumer,
+    expressionStep,
+    beginCallArguments,
+} from "./generator-expression.js";
 import { hasParameterExpressions, hasParameterPatterns } from "./formal-parameters.js";
 import type { GeneratorYieldReceiver } from "./generator-yield-receiver.js";
-import type { GeneratorYieldStmt, UpdateExpr } from "./syntax.js";
+import type { GeneratorYieldStmt } from "./syntax.js";
 import { resumeGeneratorDelegate, type GeneratorResumeMode } from "./generator-delegate.js";
 import { iteratorResult } from "./iterator-result.js";
 import {
+    expressionValue,
+    privateReference,
+    updateReference,
     getReferenceValue,
     putReferenceValue,
     deleteReferenceValue,
@@ -3031,48 +3042,6 @@ export class ExecutionEngine {
             this.depth--;
         }
     }
-    #updateReference(
-        reference: EvaluationReference,
-        op: "++" | "--",
-        prefix: boolean,
-        loc: Location,
-    ): ValueCompletion {
-        const oldValue = getReferenceValue(this.context, reference, loc);
-        if (oldValue.type === "throw") {
-            return oldValue;
-        }
-        if (oldValue.type !== "normal") {
-            throw new Error("invalid update read completion");
-        }
-        const numeric = toNumeric(oldValue.value, this.context, loc);
-        if (numeric.type === "throw") {
-            return numeric;
-        }
-        let newValue: Value;
-        if (numeric.value.kind === "bigint") {
-            const result = bigintOperation(
-                op === "++" ? "+" : "-",
-                numeric.value.value,
-                1n,
-                this.context,
-                loc,
-            );
-            if (result.type === "throw") {
-                return result;
-            }
-            newValue = { kind: "bigint", value: result.value };
-        } else {
-            newValue = {
-                kind: "number",
-                value: op === "++" ? numeric.value.value + 1 : numeric.value.value - 1,
-            };
-        }
-        const written = putReferenceValue(this.context, reference, newValue, loc);
-        if (written.type === "throw") {
-            return written;
-        }
-        return normal(prefix ? newValue : numeric.value);
-    }
     #objectPropertyName(property: ObjectProperty, key: PropertyKey | null): string | null {
         if (property.kind === "spread" || property.kind === "prototype") {
             return null;
@@ -3291,7 +3260,7 @@ export class ExecutionEngine {
                     throw new Error("Script optional chain requires Script execution");
                 }
                 const result = this.#chain(expr, receiver);
-                return this.#expressionValue(result, expr.loc);
+                return expressionValue(this.context, result, expr.loc);
             }
             case "identifier":
             case "member":
@@ -3343,7 +3312,7 @@ export class ExecutionEngine {
                 if (ref.type === "abrupt") {
                     return ref.completion;
                 }
-                return this.#updateReference(ref.reference, expr.op, expr.prefix, expr.loc);
+                return updateReference(this.context, ref.reference, expr.op, expr.prefix, expr.loc);
             }
             case "compound": {
                 const ref = this.#reference(expr.target, env, receiver);
@@ -3505,7 +3474,7 @@ export class ExecutionEngine {
             }
             case "call": {
                 const result = this.#expressionReference(expr.callee, env, receiver);
-                const callee = this.#expressionValue(result, expr.loc);
+                const callee = expressionValue(this.context, result, expr.loc);
                 if (callee.type !== "normal") {
                     return callee;
                 }
@@ -3945,14 +3914,6 @@ export class ExecutionEngine {
             ? { type: "value", value: result.value }
             : { type: "abrupt", completion: result };
     }
-    #expressionValue(result: ExpressionResult, loc: Location): Completion {
-        if (result.type === "abrupt") {
-            return result.completion;
-        }
-        return result.type === "value"
-            ? normal(result.value)
-            : getReferenceValue(this.context, result.reference, loc);
-    }
     #chain(expr: ChainExpr, receiver: Value): ExpressionResult {
         let result = this.#expressionReference(expr.base, null, receiver);
         if (result.type === "abrupt") {
@@ -3963,7 +3924,7 @@ export class ExecutionEngine {
             if (budget.type !== "normal") {
                 return { type: "abrupt", completion: budget };
             }
-            const base = this.#expressionValue(result, link.loc);
+            const base = expressionValue(this.context, result, link.loc);
             if (base.type !== "normal") {
                 return { type: "abrupt", completion: base };
             }
@@ -3972,7 +3933,13 @@ export class ExecutionEngine {
             }
             if (link.kind === "member") {
                 if (link.key.kind === "private-name") {
-                    result = this.#privateReference(base.value, link.key.name, link.key.loc);
+                    result = privateReference(
+                        this.context,
+                        this.#active().privateEnvironment,
+                        base.value,
+                        link.key.name,
+                        link.key.loc,
+                    );
                     if (result.type === "abrupt") {
                         return result;
                     }
@@ -4129,24 +4096,6 @@ export class ExecutionEngine {
         const result = privateHas(receiver, name.value, this.context, loc);
         return result.type === "throw" ? result : normal({ kind: "boolean", value: result.value });
     }
-    #privateReference(
-        receiver: Value,
-        description: string,
-        loc: Location,
-    ): EvaluationReferenceResult {
-        const name = resolvePrivateName(
-            this.#active().privateEnvironment,
-            description,
-            this.context,
-            loc,
-        );
-        return name.type === "throw"
-            ? { type: "abrupt", completion: name }
-            : {
-                  type: "reference",
-                  reference: { kind: "script-private", receiver, name: name.value },
-              };
-    }
     #invalidCallTarget(loc: Location): ThrowCompletion {
         return languageFailure(
             this.context.realm,
@@ -4199,7 +4148,13 @@ export class ExecutionEngine {
                 return { type: "abrupt", completion: base };
             }
             if (expr.key.kind === "private-name") {
-                return this.#privateReference(base.value, expr.key.name, expr.key.loc);
+                return privateReference(
+                    this.context,
+                    this.#active().privateEnvironment,
+                    base.value,
+                    expr.key.name,
+                    expr.key.loc,
+                );
             }
             const key = this.#eval(expr.key, null, receiver);
             if (key.type !== "normal") {
@@ -7746,19 +7701,118 @@ export class ExecutionEngine {
         }
         return { type: "yield", value: value.value, loc: expression.loc, receiver };
     }
-    #updateProperty(expression: UpdateExpr, base: Value, key: Value): ValueCompletion {
-        const reference: EvaluationReference = {
-            kind: "script-property",
-            strict: this.#active().strict,
-            reference: {
-                kind: "property",
-                base: base,
-                key,
-                loc: expression.target.loc,
-            },
-        };
-        return this.#updateReference(reference, expression.op, expression.prefix, expression.loc);
+    #beginChain(
+        expression: ChainExpr,
+        consumer: ChainConsumer,
+        frames: GeneratorExpressionFrame[],
+        value: Value,
+    ): ExpressionStep {
+        const base = expression.base;
+        if (!isSuspendingGeneratorExpression(base)) {
+            const result = this.#expressionReference(base, null, this.#active().thisValue);
+            if (result.type === "abrupt") {
+                if (result.completion.type === "throw") {
+                    return result.completion;
+                }
+                throw new Error("invalid chain base completion");
+            }
+            frames.push({ kind: "chain-step", expression, consumer, index: 0, result });
+            return expressionStep(value);
+        }
+        if (base.kind === "chain") {
+            frames.push({
+                kind: "chain-evaluate",
+                expression: base,
+                consumer: { kind: "chain", expression, consumer },
+            });
+            return expressionStep(value);
+        }
+        if (base.kind === "member") {
+            if (base.key.kind === "private-name") {
+                frames.push({
+                    kind: "private-base",
+                    expression: base,
+                    operation: { kind: "chain", expression, consumer },
+                });
+            } else {
+                frames.push({ kind: "chain-reference-base", expression, consumer });
+            }
+            return expressionStep(value, base.base);
+        }
+        if (base.kind === "super-member") {
+            const context = this.#superContext(base.loc);
+            if (context.type === "throw") {
+                return context;
+            }
+            frames.push({
+                kind: "super-key",
+                expression: base,
+                homeObject: context.homeObject,
+                receiver: context.receiver,
+                operation: { kind: "chain", expression, consumer },
+            });
+            return expressionStep(value, base.key);
+        }
+        frames.push({ kind: "chain-base-value", expression, consumer });
+        return expressionStep(value, base);
     }
+
+    #resumeCallExpression(
+        frame: Extract<
+            GeneratorExpressionFrame,
+            { kind: "call-target" | "constructor" | "call-argument" | "super-argument" }
+        >,
+        value: Value,
+        frames: GeneratorExpressionFrame[],
+    ): ExpressionStep {
+        const loc = frame.expression.loc;
+        if (frame.kind === "call-target" || frame.kind === "constructor") {
+            if (frame.expression.args.length === 0) {
+                const result =
+                    frame.kind === "constructor"
+                        ? this.#construct(value, [], loc)
+                        : this.call(value, frame.receiver, [], loc);
+                return result.type === "throw" ? result : expressionStep(result.value);
+            }
+            const receiver = frame.kind === "call-target" ? frame.receiver : UNDEFINED;
+            return expressionStep(
+                value,
+                beginCallArguments(frames, frame.expression, value, receiver, false),
+            );
+        }
+        const arg = frame.expression.args[frame.index];
+        if (arg.kind === "spread") {
+            const spread = this.#spreadArguments(value, frame.values, arg.loc);
+            if (spread !== null) {
+                return spread;
+            }
+        } else {
+            frame.values.push(value);
+        }
+        // ScriptC SC1045 requires a concrete frame variant for member increments.
+        if (frame.kind === "call-argument") {
+            frame.index++;
+        } else {
+            frame.index++;
+        }
+        if (frame.index < frame.expression.args.length) {
+            frames.push(frame);
+            const next = frame.expression.args[frame.index];
+            return expressionStep(value, next.kind === "spread" ? next.expression : next);
+        }
+        let called: ValueCompletion;
+        if (frame.kind === "super-argument") {
+            called = this.#finishSuperCall(frame.environment, frame.parent, frame.values, loc);
+        } else if (frame.expression.kind === "new") {
+            called = this.#construct(frame.callee, frame.values, loc);
+        } else if (frame.directEval) {
+            called = this.#callScript(frame.callee, UNDEFINED, frame.values, loc, true);
+        } else {
+            called = this.call(frame.callee, frame.receiver, frame.values, loc);
+        }
+        return called.type === "throw" ? called : expressionStep(called.value);
+    }
+
     #evaluateSuspendingExpression(
         continuation: ExecutionContinuation,
         expression: Expr | null,
@@ -7794,30 +7848,7 @@ export class ExecutionEngine {
             if (expression !== null) {
                 const name = inferredName;
                 inferredName = null;
-                if (
-                    expression.kind === "yield" ||
-                    expression.kind === "await" ||
-                    ((expression.kind === "import-call" ||
-                        expression.kind === "private-in" ||
-                        expression.kind === "class" ||
-                        expression.kind === "chain" ||
-                        expression.kind === "destructure" ||
-                        expression.kind === "super-call" ||
-                        expression.kind === "super-member" ||
-                        expression.kind === "update" ||
-                        expression.kind === "compound" ||
-                        expression.kind === "assign" ||
-                        expression.kind === "object" ||
-                        expression.kind === "template" ||
-                        expression.kind === "new" ||
-                        expression.kind === "array" ||
-                        expression.kind === "call" ||
-                        expression.kind === "member" ||
-                        expression.kind === "binary" ||
-                        expression.kind === "conditional" ||
-                        expression.kind === "unary") &&
-                        expression.suspends === true)
-                ) {
+                if (isSuspendingGeneratorExpression(expression)) {
                     const budget = this.tick(expression.loc);
                     if (budget.type === "throw") {
                         return budget;
@@ -7944,35 +7975,21 @@ export class ExecutionEngine {
                             }
                             throw new Error("invalid assignment reference completion");
                         }
-                        if (expression.kind === "compound") {
-                            const left = getReferenceValue(
-                                this.context,
-                                reference.reference,
-                                expression.loc,
-                            );
-                            if (left.type === "throw") {
-                                return left;
-                            }
-                            if (left.type !== "normal") {
-                                throw new Error("invalid compound read completion");
-                            }
-                            if (skipsRightOperand(expression.op, left.value)) {
-                                value = left.value;
-                                expression = null;
-                                continue;
-                            }
-                            frames.push({
-                                kind: "compound-value",
-                                expression,
-                                reference: reference.reference,
-                                left: left.value,
-                            });
-                        } else {
-                            frames.push({
-                                kind: "assignment-value",
-                                expression,
-                                reference: reference.reference,
-                            });
+                        const assignment = beginAssignment(
+                            expression,
+                            reference.reference,
+                            expression.loc,
+                            value,
+                            frames,
+                            this.context,
+                        );
+                        if (assignment.type === "throw") {
+                            return assignment;
+                        }
+                        if (assignment.expression === null) {
+                            value = assignment.value;
+                            expression = null;
+                            continue;
                         }
                         if (
                             (expression.kind === "assign" ||
@@ -7988,7 +8005,7 @@ export class ExecutionEngine {
                         ) {
                             inferredName = expression.target.name;
                         }
-                        expression = expression.value;
+                        expression = assignment.expression;
                         continue;
                     }
                     if (expression.kind === "object") {
@@ -8142,7 +8159,7 @@ export class ExecutionEngine {
                             null,
                             this.#active().thisValue,
                         );
-                        const callee = this.#expressionValue(reference, expression.loc);
+                        const callee = expressionValue(this.context, reference, expression.loc);
                         if (callee.type === "throw") {
                             return callee;
                         }
@@ -8156,17 +8173,13 @@ export class ExecutionEngine {
                             expression.callee.name === "eval" &&
                             callee.value.kind === "object" &&
                             callee.value.object === this.#active().realm.evalIntrinsic;
-                        frames.push({
-                            kind: "call-argument",
+                        expression = beginCallArguments(
+                            frames,
                             expression,
-                            callee: callee.value,
-                            receiver: referenceCallReceiver(reference),
+                            callee.value,
+                            referenceCallReceiver(reference),
                             directEval,
-                            values: [],
-                            index: 0,
-                        });
-                        const arg = expression.args[0];
-                        expression = arg.kind === "spread" ? arg.expression : arg;
+                        );
                         continue;
                     }
                     if (expression.kind === "member") {
@@ -8247,6 +8260,9 @@ export class ExecutionEngine {
                         frames.push({ kind: "unary", expression });
                         expression = expression.operand;
                         continue;
+                    }
+                    if (expression.kind !== "yield") {
+                        throw new Error("unhandled suspending expression");
                     }
                     if (isSuspendingGeneratorExpression(expression.value)) {
                         frames.push({ kind: "yield-operand", expression });
@@ -8428,313 +8444,6 @@ export class ExecutionEngine {
                 value = finished.value;
                 continue;
             }
-            if (frame.kind === "chain-evaluate") {
-                const base = frame.expression.base;
-                if (isSuspendingGeneratorExpression(base)) {
-                    if (base.kind === "chain") {
-                        frames.push({
-                            kind: "chain-evaluate",
-                            expression: base,
-                            consumer: {
-                                kind: "chain",
-                                expression: frame.expression,
-                                consumer: frame.consumer,
-                            },
-                        });
-                    } else if (base.kind === "member") {
-                        if (base.key.kind === "private-name") {
-                            frames.push({
-                                kind: "private-base",
-                                expression: base,
-                                operation: {
-                                    kind: "chain",
-                                    expression: frame.expression,
-                                    consumer: frame.consumer,
-                                },
-                            });
-                        } else {
-                            frames.push({
-                                kind: "chain-reference-base",
-                                expression: frame.expression,
-                                consumer: frame.consumer,
-                            });
-                        }
-                        expression = base.base;
-                    } else if (base.kind === "super-member") {
-                        const context = this.#superContext(base.loc);
-                        if (context.type === "throw") {
-                            return context;
-                        }
-                        frames.push({
-                            kind: "super-key",
-                            expression: base,
-                            homeObject: context.homeObject,
-                            receiver: context.receiver,
-                            operation: {
-                                kind: "chain",
-                                expression: frame.expression,
-                                consumer: frame.consumer,
-                            },
-                        });
-                        expression = base.key;
-                    } else {
-                        frames.push({
-                            kind: "chain-base-value",
-                            expression: frame.expression,
-                            consumer: frame.consumer,
-                        });
-                        expression = base;
-                    }
-                } else {
-                    const result = this.#expressionReference(base, null, this.#active().thisValue);
-                    if (result.type === "abrupt") {
-                        if (result.completion.type === "throw") {
-                            return result.completion;
-                        }
-                        throw new Error("invalid chain base completion");
-                    }
-                    frames.push({
-                        kind: "chain-step",
-                        expression: frame.expression,
-                        consumer: frame.consumer,
-                        index: 0,
-                        result,
-                    });
-                }
-                continue;
-            }
-            if (frame.kind === "chain-base-value" || frame.kind === "chain-called") {
-                frames.push({
-                    kind: "chain-step",
-                    expression: frame.expression,
-                    consumer: frame.consumer,
-                    index: frame.kind === "chain-called" ? frame.index : 0,
-                    result: { type: "value", value },
-                });
-                continue;
-            }
-            if (frame.kind === "chain-reference-base") {
-                if (frame.expression.base.kind !== "member") {
-                    throw new Error("invalid chain member base");
-                }
-                frames.push({
-                    kind: "chain-reference-key",
-                    expression: frame.expression,
-                    consumer: frame.consumer,
-                    base: value,
-                });
-                expression = frame.expression.base.key;
-                continue;
-            }
-            if (frame.kind === "chain-reference-key") {
-                const reference: EvaluationReference = {
-                    kind: "script-property",
-                    strict: this.#active().strict,
-                    reference: {
-                        kind: "property",
-                        base: frame.base,
-                        key: value,
-                        loc: frame.expression.base.loc,
-                    },
-                };
-                frames.push({
-                    kind: "chain-step",
-                    expression: frame.expression,
-                    consumer: frame.consumer,
-                    index: 0,
-                    result: { type: "reference", reference },
-                });
-                continue;
-            }
-            if (frame.kind === "chain-key") {
-                const reference: EvaluationReference = {
-                    kind: "script-property",
-                    strict: this.#active().strict,
-                    reference: {
-                        kind: "property",
-                        base: frame.base,
-                        key: value,
-                        loc: frame.expression.links[frame.index - 1].loc,
-                    },
-                };
-                frames.push({
-                    kind: "chain-step",
-                    expression: frame.expression,
-                    consumer: frame.consumer,
-                    index: frame.index,
-                    result: { type: "reference", reference },
-                });
-                continue;
-            }
-            if (frame.kind === "chain-step") {
-                if (frame.index === frame.expression.links.length) {
-                    const consumer = frame.consumer;
-                    if (consumer.kind === "chain") {
-                        frames.push({
-                            kind: "chain-step",
-                            expression: consumer.expression,
-                            consumer: consumer.consumer,
-                            index: 0,
-                            result: frame.result,
-                        });
-                        continue;
-                    }
-                    if (consumer.kind === "delete") {
-                        const result =
-                            frame.result.type === "reference"
-                                ? deleteReferenceValue(
-                                      this.context,
-                                      frame.result.reference,
-                                      consumer.expression.loc,
-                                  )
-                                : normal({ kind: "boolean", value: true });
-                        if (result.type === "throw") {
-                            return result;
-                        }
-                        if (result.type !== "normal") {
-                            throw new Error("invalid chain deletion completion");
-                        }
-                        value = result.value;
-                        continue;
-                    }
-                    const result = this.#expressionValue(frame.result, frame.expression.loc);
-                    if (result.type === "throw") {
-                        return result;
-                    }
-                    if (result.type !== "normal") {
-                        throw new Error("invalid chain result completion");
-                    }
-                    if (consumer.kind === "call") {
-                        frames.push({
-                            kind: "call-target",
-                            expression: consumer.expression,
-                            receiver: referenceCallReceiver(frame.result),
-                        });
-                    }
-                    value = result.value;
-                    continue;
-                }
-                const link = frame.expression.links[frame.index];
-                const budget = this.tick(link.loc);
-                if (budget.type === "throw") {
-                    return budget;
-                }
-                const base = this.#expressionValue(frame.result, link.loc);
-                if (base.type === "throw") {
-                    return base;
-                }
-                if (base.type !== "normal") {
-                    throw new Error("invalid chain link completion");
-                }
-                if (
-                    link.optional &&
-                    (base.value.kind === "null" || base.value.kind === "undefined")
-                ) {
-                    frames.push({
-                        kind: "chain-step",
-                        expression: frame.expression,
-                        consumer: frame.consumer,
-                        index: frame.expression.links.length,
-                        result: { type: "value", value: UNDEFINED },
-                    });
-                    continue;
-                }
-                if (link.kind === "member") {
-                    if (link.key.kind === "private-name") {
-                        const result = this.#privateReference(
-                            base.value,
-                            link.key.name,
-                            link.key.loc,
-                        );
-                        if (result.type === "abrupt") {
-                            if (result.completion.type === "throw") {
-                                return result.completion;
-                            }
-                            throw new Error("invalid private reference completion");
-                        }
-                        frames.push({
-                            kind: "chain-step",
-                            expression: frame.expression,
-                            consumer: frame.consumer,
-                            index: frame.index + 1,
-                            result,
-                        });
-                        continue;
-                    }
-                    frames.push({
-                        kind: "chain-key",
-                        expression: frame.expression,
-                        consumer: frame.consumer,
-                        index: frame.index + 1,
-                        base: base.value,
-                    });
-                    expression = link.key;
-                    continue;
-                }
-                const receiver = referenceCallReceiver(frame.result);
-                if (link.args.length === 0) {
-                    const called = this.call(base.value, receiver, [], link.loc);
-                    if (called.type === "throw") {
-                        return called;
-                    }
-                    frames.push({
-                        kind: "chain-step",
-                        expression: frame.expression,
-                        consumer: frame.consumer,
-                        index: frame.index + 1,
-                        result: { type: "value", value: called.value },
-                    });
-                    continue;
-                }
-                frames.push({
-                    kind: "chain-called",
-                    expression: frame.expression,
-                    consumer: frame.consumer,
-                    index: frame.index + 1,
-                });
-                frames.push({
-                    kind: "call-argument",
-                    expression: link,
-                    callee: base.value,
-                    receiver,
-                    directEval: false,
-                    values: [],
-                    index: 0,
-                });
-                const arg = link.args[0];
-                expression = arg.kind === "spread" ? arg.expression : arg;
-                continue;
-            }
-            if (frame.kind === "compound-value") {
-                const op = frame.expression.op;
-                const computed =
-                    op === "&&" || op === "||" || op === "??"
-                        ? normal(value)
-                        : applyBinaryOperator(
-                              op,
-                              frame.left,
-                              value,
-                              this.context,
-                              frame.expression.loc,
-                          );
-                if (computed.type === "throw") {
-                    return computed;
-                }
-                const written = putReferenceValue(
-                    this.context,
-                    frame.reference,
-                    computed.value,
-                    frame.expression.loc,
-                );
-                if (written.type === "throw") {
-                    return written;
-                }
-                if (written.type !== "normal") {
-                    throw new Error("invalid compound write completion");
-                }
-                value = written.value;
-                continue;
-            }
             if (frame.kind === "destructure-value") {
                 if (isSuspendingPattern(frame.expression.pattern)) {
                     continuation.sequences.push({
@@ -8789,7 +8498,9 @@ export class ExecutionEngine {
                     if (frame.expression.key.kind !== "private-name") {
                         throw new Error("private continuation without private name");
                     }
-                    const resolved = this.#privateReference(
+                    const resolved = privateReference(
+                        this.context,
+                        this.#active().privateEnvironment,
                         value,
                         frame.expression.key.name,
                         frame.expression.key.loc,
@@ -8831,7 +8542,8 @@ export class ExecutionEngine {
                     throw new Error("super deletion did not throw");
                 }
                 if (frame.operation.kind === "update") {
-                    const result = this.#updateReference(
+                    const result = updateReference(
+                        this.context,
                         reference,
                         frame.operation.expression.op,
                         frame.operation.expression.prefix,
@@ -8846,13 +8558,20 @@ export class ExecutionEngine {
                     value = result.value;
                     continue;
                 }
-                if (frame.operation.kind === "assignment") {
-                    frames.push({
-                        kind: "assignment-value",
-                        expression: frame.operation.expression,
+                if (frame.operation.kind === "assignment" || frame.operation.kind === "compound") {
+                    const assignment = beginAssignment(
+                        frame.operation.expression,
                         reference,
-                    });
-                    expression = frame.operation.expression.value;
+                        frame.expression.loc,
+                        value,
+                        frames,
+                        this.context,
+                    );
+                    if (assignment.type === "throw") {
+                        return assignment;
+                    }
+                    value = assignment.value;
+                    expression = assignment.expression;
                     continue;
                 }
                 const result = getReferenceValue(this.context, reference, frame.expression.loc);
@@ -8861,20 +8580,6 @@ export class ExecutionEngine {
                 }
                 if (result.type !== "normal") {
                     throw new Error("invalid super read completion");
-                }
-                if (frame.operation.kind === "compound") {
-                    if (skipsRightOperand(frame.operation.expression.op, result.value)) {
-                        value = result.value;
-                        continue;
-                    }
-                    frames.push({
-                        kind: "compound-value",
-                        expression: frame.operation.expression,
-                        reference,
-                        left: result.value,
-                    });
-                    expression = frame.operation.expression.value;
-                    continue;
                 }
                 if (frame.operation.kind === "call") {
                     frames.push({
@@ -8886,87 +8591,8 @@ export class ExecutionEngine {
                 value = result.value;
                 continue;
             }
-            if (frame.kind === "update-base") {
-                if (frame.expression.target.kind !== "member") {
-                    throw new Error("update base without member");
-                }
-                frames.push({ kind: "update-key", expression: frame.expression, base: value });
-                expression = frame.expression.target.key;
-                continue;
-            }
             if (frame.kind === "invalid-call-target") {
                 return this.#invalidCallTarget(frame.expression.loc);
-            }
-            if (frame.kind === "update-key") {
-                const result = this.#updateProperty(frame.expression, frame.base, value);
-                if (result.type === "throw") {
-                    return result;
-                }
-                value = result.value;
-                continue;
-            }
-            if (frame.kind === "assignment-base") {
-                if (frame.expression.target.kind !== "member") {
-                    throw new Error("assignment base without member");
-                }
-                frames.push({ kind: "assignment-key", expression: frame.expression, base: value });
-                expression = frame.expression.target.key;
-                continue;
-            }
-            if (frame.kind === "assignment-key") {
-                const reference: EvaluationReference = {
-                    kind: "script-property",
-                    strict: this.#active().strict,
-                    reference: {
-                        kind: "property",
-                        base: frame.base,
-                        key: value,
-                        loc: frame.expression.target.loc,
-                    },
-                };
-                if (frame.expression.kind === "compound") {
-                    const left = getReferenceValue(this.context, reference, frame.expression.loc);
-                    if (left.type === "throw") {
-                        return left;
-                    }
-                    if (left.type !== "normal") {
-                        throw new Error("invalid compound target read");
-                    }
-                    if (skipsRightOperand(frame.expression.op, left.value)) {
-                        value = left.value;
-                        continue;
-                    }
-                    frames.push({
-                        kind: "compound-value",
-                        expression: frame.expression,
-                        reference,
-                        left: left.value,
-                    });
-                } else {
-                    frames.push({
-                        kind: "assignment-value",
-                        expression: frame.expression,
-                        reference,
-                    });
-                }
-                expression = frame.expression.value;
-                continue;
-            }
-            if (frame.kind === "assignment-value") {
-                const written = putReferenceValue(
-                    this.context,
-                    frame.reference,
-                    value,
-                    frame.expression.loc,
-                );
-                if (written.type === "throw") {
-                    return written;
-                }
-                if (written.type !== "normal") {
-                    throw new Error("invalid assignment completion");
-                }
-                value = written.value;
-                continue;
             }
             if (frame.kind === "object-property") {
                 if (frame.stage === "key") {
@@ -9111,180 +8737,6 @@ export class ExecutionEngine {
                 value = finished.value;
                 continue;
             }
-            if (frame.kind === "delete-base") {
-                if (frame.expression.operand.kind !== "member") {
-                    throw new Error("delete base without member");
-                }
-                frames.push({ kind: "delete-key", expression: frame.expression, base: value });
-                expression = frame.expression.operand.key;
-                continue;
-            }
-            if (frame.kind === "delete-key") {
-                const loc = frame.expression.operand.loc;
-                const result = deleteReferenceValue(
-                    this.context,
-                    {
-                        kind: "script-property",
-                        reference: { kind: "property", base: frame.base, key: value, loc },
-                        strict: this.#active().strict,
-                    },
-                    frame.expression.loc,
-                );
-                if (result.type === "throw") {
-                    return result;
-                }
-                if (result.type !== "normal") {
-                    throw new Error("invalid property deletion completion");
-                }
-                value = result.value;
-                continue;
-            }
-            if (frame.kind === "call-base") {
-                if (frame.expression.callee.kind !== "member") {
-                    throw new Error("call base without member");
-                }
-                frames.push({ kind: "call-key", expression: frame.expression, base: value });
-                expression = frame.expression.callee.key;
-                continue;
-            }
-            if (frame.kind === "call-key") {
-                const loc = frame.expression.callee.loc;
-                const result = getReferenceValue(
-                    this.context,
-                    { kind: "property", base: frame.base, key: value, loc },
-                    loc,
-                );
-                if (result.type === "throw") {
-                    return result;
-                }
-                if (result.type !== "normal") {
-                    throw new Error("invalid method read completion");
-                }
-                frames.push({
-                    kind: "call-target",
-                    expression: frame.expression,
-                    receiver: frame.base,
-                });
-                value = result.value;
-                continue;
-            }
-            if (frame.kind === "call-target") {
-                if (frame.expression.args.length === 0) {
-                    const called = this.call(value, frame.receiver, [], frame.expression.loc);
-                    if (called.type === "throw") {
-                        return called;
-                    }
-                    value = called.value;
-                    continue;
-                }
-                frames.push({
-                    kind: "call-argument",
-                    expression: frame.expression,
-                    callee: value,
-                    receiver: frame.receiver,
-                    directEval: false,
-                    values: [],
-                    index: 0,
-                });
-                const arg = frame.expression.args[0];
-                expression = arg.kind === "spread" ? arg.expression : arg;
-                continue;
-            }
-            if (frame.kind === "constructor") {
-                if (frame.expression.args.length === 0) {
-                    const constructed = this.#construct(value, [], frame.expression.loc);
-                    if (constructed.type === "throw") {
-                        return constructed;
-                    }
-                    value = constructed.value;
-                    continue;
-                }
-                frames.push({
-                    kind: "call-argument",
-                    expression: frame.expression,
-                    callee: value,
-                    receiver: UNDEFINED,
-                    directEval: false,
-                    values: [],
-                    index: 0,
-                });
-                const arg = frame.expression.args[0];
-                expression = arg.kind === "spread" ? arg.expression : arg;
-                continue;
-            }
-            if (frame.kind === "call-argument" || frame.kind === "super-argument") {
-                const arg = frame.expression.args[frame.index];
-                if (arg.kind === "spread") {
-                    const spread = this.#spreadArguments(value, frame.values, arg.loc);
-                    if (spread !== null) {
-                        return spread;
-                    }
-                } else {
-                    frame.values.push(value);
-                }
-                if (frame.kind === "call-argument") {
-                    frame.index++;
-                } else if (frame.kind === "super-argument") {
-                    frame.index++;
-                }
-                if (frame.index < frame.expression.args.length) {
-                    frames.push(frame);
-                    const next = frame.expression.args[frame.index];
-                    expression = next.kind === "spread" ? next.expression : next;
-                    continue;
-                }
-                let called: ValueCompletion;
-                if (frame.kind === "super-argument") {
-                    called = this.#finishSuperCall(
-                        frame.environment,
-                        frame.parent,
-                        frame.values,
-                        frame.expression.loc,
-                    );
-                } else if (frame.expression.kind === "new") {
-                    called = this.#construct(frame.callee, frame.values, frame.expression.loc);
-                } else if (frame.directEval) {
-                    called = this.#callScript(
-                        frame.callee,
-                        UNDEFINED,
-                        frame.values,
-                        frame.expression.loc,
-                        true,
-                    );
-                } else {
-                    called = this.call(
-                        frame.callee,
-                        frame.receiver,
-                        frame.values,
-                        frame.expression.loc,
-                    );
-                }
-                if (called.type === "throw") {
-                    return called;
-                }
-                value = called.value;
-                continue;
-            }
-            if (frame.kind === "member-base") {
-                frames.push({ kind: "member-key", expression: frame.expression, base: value });
-                expression = frame.expression.key;
-                continue;
-            }
-            if (frame.kind === "member-key") {
-                const result = getReferenceValue(
-                    this.context,
-                    { kind: "property", base: frame.base, key: value, loc: frame.expression.loc },
-                    frame.expression.loc,
-                );
-                if (result.type === "throw") {
-                    return result;
-                }
-                if (result.type !== "normal") {
-                    throw new Error("invalid property read completion");
-                }
-                value = result.value;
-                continue;
-            }
             if (frame.kind === "await-operand") {
                 continuation.yieldLoc = frame.expression.loc;
                 return {
@@ -9337,7 +8789,45 @@ export class ExecutionEngine {
                 value = result.value;
                 continue;
             }
-            const resumed = resumeValueExpression(frame, value, frames, this.context);
+            let resumed: ExpressionStep;
+            if (frame.kind === "chain-evaluate") {
+                resumed = this.#beginChain(frame.expression, frame.consumer, frames, value);
+            } else if (
+                frame.kind === "call-target" ||
+                frame.kind === "constructor" ||
+                frame.kind === "call-argument" ||
+                frame.kind === "super-argument"
+            ) {
+                resumed = this.#resumeCallExpression(frame, value, frames);
+            } else if (
+                frame.kind === "chain-base-value" ||
+                frame.kind === "chain-called" ||
+                frame.kind === "chain-reference-base" ||
+                frame.kind === "chain-reference-key" ||
+                frame.kind === "chain-key" ||
+                frame.kind === "chain-step"
+            ) {
+                const active = this.#active();
+                resumed = resumeChainExpression(
+                    frame,
+                    value,
+                    frames,
+                    this.context,
+                    active.strict,
+                    active.privateEnvironment,
+                );
+            } else if (
+                frame.kind === "conditional" ||
+                frame.kind === "branch" ||
+                frame.kind === "left" ||
+                frame.kind === "right" ||
+                frame.kind === "unary"
+            ) {
+                resumed = resumeValueExpression(frame, value, frames, this.context);
+            } else {
+                const strict = this.#active().strict;
+                resumed = resumeReferenceExpression(frame, value, frames, this.context, strict);
+            }
             if (resumed.type === "throw") {
                 return resumed;
             }
@@ -9455,7 +8945,13 @@ export class ExecutionEngine {
             return null;
         }
         if (target.key.kind === "private-name") {
-            const reference = this.#privateReference(value, target.key.name, target.key.loc);
+            const reference = privateReference(
+                this.context,
+                this.#active().privateEnvironment,
+                value,
+                target.key.name,
+                target.key.loc,
+            );
             if (reference.type === "abrupt") {
                 if (reference.completion.type !== "throw") {
                     throw new Error("invalid private pattern reference");

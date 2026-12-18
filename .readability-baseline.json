@@ -449,7 +449,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11228
+            "value": 10721
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -539,7 +539,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.evaluateSuspendingExpression.callback",
             "rule": "functionLines",
-            "value": 1586
+            "value": 1022
         },
         {
             "filename": "src/script-execution-internal.ts",

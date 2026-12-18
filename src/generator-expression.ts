@@ -27,7 +27,16 @@ import type {
     ImportCallExpr,
     Expr,
 } from "./syntax.js";
-import type { GuestObject, PropertyKey, Value } from "./runtime.js";
+import type { GuestObject, PropertyKey, Value, ThrowCompletion } from "./runtime.js";
+
+// Each step either requests another operand or passes its value to the next
+// frame. The evaluator owns the stack and applies depth checks between steps.
+export type ExpressionStep =
+    | { type: "normal"; value: Value; expression: Expr | null }
+    | ThrowCompletion;
+export function expressionStep(value: Value, expression: Expr | null = null): ExpressionStep {
+    return { type: "normal", value, expression };
+}
 
 export type ChainConsumer =
     | { kind: "value" }
@@ -156,6 +165,28 @@ export type GeneratorExpressionFrame =
     | { kind: "unary"; expression: UnaryExpr }
     | { kind: "yield-operand"; expression: GeneratorYieldStmt }
     | { kind: "await-operand"; expression: AwaitExpr };
+// The caller has already handled an empty argument list. Capture the callee
+// and receiver together before evaluating the first argument.
+export function beginCallArguments(
+    frames: GeneratorExpressionFrame[],
+    expression: CallExpr | NewExpr | ChainCallLink,
+    callee: Value,
+    receiver: Value,
+    directEval: boolean,
+): Expr {
+    frames.push({
+        kind: "call-argument",
+        expression,
+        callee,
+        receiver,
+        directEval,
+        values: [],
+        index: 0,
+    });
+    const first = expression.args[0];
+    return first.kind === "spread" ? first.expression : first;
+}
+
 export function isSuspendingGeneratorExpression(expression: Expr | null): boolean {
     return (
         expression !== null &&

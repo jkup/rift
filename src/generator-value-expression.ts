@@ -1,5 +1,8 @@
-import type { GeneratorExpressionFrame } from "./generator-expression.js";
-import type { Expr } from "./syntax.js";
+import {
+    expressionStep,
+    type ExpressionStep,
+    type GeneratorExpressionFrame,
+} from "./generator-expression.js";
 import { applyUnaryValueOperator } from "./unary-operator.js";
 import { applyBinaryOperator } from "./binary-operator.js";
 import { instanceofOperator } from "./builtins/function.js";
@@ -9,7 +12,6 @@ import {
     truthy,
     type Value,
     type OperationContext,
-    type ThrowCompletion,
     type ValueCompletion,
 } from "./runtime.js";
 
@@ -22,24 +24,23 @@ export function resumeValueExpression(
     value: Value,
     frames: GeneratorExpressionFrame[],
     context: OperationContext,
-): { type: "normal"; value: Value; expression: Expr | null } | ThrowCompletion {
+): ExpressionStep {
     if (frame.kind === "conditional") {
         frames.push({ kind: "branch", expression: frame.expression });
-        return {
-            type: "normal",
+        return expressionStep(
             value,
-            expression: truthy(value) ? frame.expression.consequent : frame.expression.alternate,
-        };
+            truthy(value) ? frame.expression.consequent : frame.expression.alternate,
+        );
     }
     if (frame.kind === "branch") {
-        return { type: "normal", value, expression: null };
+        return expressionStep(value);
     }
     if (frame.kind === "left") {
         if (skipsRightOperand(frame.expression.op, value)) {
-            return { type: "normal", value, expression: null };
+            return expressionStep(value);
         }
         frames.push({ kind: "right", expression: frame.expression, left: value });
-        return { type: "normal", value, expression: frame.expression.right };
+        return expressionStep(value, frame.expression.right);
     }
     const node = frame.expression;
     let computed: ValueCompletion;
@@ -52,7 +53,5 @@ export function resumeValueExpression(
     } else {
         computed = applyBinaryOperator(node.op, frame.left, value, context, node.loc);
     }
-    return computed.type === "throw"
-        ? computed
-        : { type: "normal", value: computed.value, expression: null };
+    return computed.type === "throw" ? computed : expressionStep(computed.value);
 }

@@ -1,3 +1,5 @@
+import { toNumeric } from "./numeric.js";
+import { bigintOperation } from "./bigint-arithmetic.js";
 import {
     UNDEFINED,
     normal,
@@ -5,6 +7,7 @@ import {
     getValue,
     putValue,
     type Value,
+    type ValueCompletion,
     type Reference,
     type Completion,
     type OperationContext,
@@ -18,8 +21,8 @@ import {
 } from "./script-environment.js";
 import { deleteReference } from "./delete-reference.js";
 import type { Location } from "./syntax.js";
-import type { PrivateName } from "./private-names.js";
-import { privateGet, privateSet } from "./private-elements.js";
+import type { PrivateName, PrivateEnvironment } from "./private-names.js";
+import { privateGet, privateSet, resolvePrivateName } from "./private-elements.js";
 
 export type EvaluationReference =
     | Reference
@@ -115,4 +118,83 @@ export function referenceCallReceiver(result: ExpressionResult): Value {
         return ref.reference.base;
     }
     return UNDEFINED;
+}
+
+export function scriptPropertyReference(
+    base: Value,
+    key: Value,
+    loc: Location,
+    strict: boolean,
+): EvaluationReference {
+    return { kind: "script-property", strict, reference: { kind: "property", base, key, loc } };
+}
+export function privateReference(
+    context: OperationContext,
+    environment: PrivateEnvironment | null,
+    receiver: Value,
+    description: string,
+    loc: Location,
+): EvaluationReferenceResult {
+    const name = resolvePrivateName(environment, description, context, loc);
+    return name.type === "throw"
+        ? { type: "abrupt", completion: name }
+        : {
+              type: "reference",
+              reference: { kind: "script-private", receiver, name: name.value },
+          };
+}
+export function expressionValue(
+    context: OperationContext,
+    result: ExpressionResult,
+    loc: Location,
+): Completion {
+    if (result.type === "abrupt") {
+        return result.completion;
+    }
+    return result.type === "value"
+        ? normal(result.value)
+        : getReferenceValue(context, result.reference, loc);
+}
+export function updateReference(
+    context: OperationContext,
+    reference: EvaluationReference,
+    op: "++" | "--",
+    prefix: boolean,
+    loc: Location,
+): ValueCompletion {
+    const oldValue = getReferenceValue(context, reference, loc);
+    if (oldValue.type === "throw") {
+        return oldValue;
+    }
+    if (oldValue.type !== "normal") {
+        throw new Error("invalid update read completion");
+    }
+    const numeric = toNumeric(oldValue.value, context, loc);
+    if (numeric.type === "throw") {
+        return numeric;
+    }
+    let newValue: Value;
+    if (numeric.value.kind === "bigint") {
+        const result = bigintOperation(
+            op === "++" ? "+" : "-",
+            numeric.value.value,
+            1n,
+            context,
+            loc,
+        );
+        if (result.type === "throw") {
+            return result;
+        }
+        newValue = { kind: "bigint", value: result.value };
+    } else {
+        newValue = {
+            kind: "number",
+            value: op === "++" ? numeric.value.value + 1 : numeric.value.value - 1,
+        };
+    }
+    const written = putReferenceValue(context, reference, newValue, loc);
+    if (written.type === "throw") {
+        return written;
+    }
+    return normal(prefix ? newValue : numeric.value);
 }

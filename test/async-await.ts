@@ -39,6 +39,21 @@ function string(text: string, expected: string, realm: Realm, session: ScriptSes
 }
 const cases: { source: string; before: string; after: string }[] = [
     {
+        source: 'var o={x:3,get m(){out+="G";return function(a,b){out+="C";return this.x+a+b}}};async function f(){return o?.[await "m"]((out+="A",1),await 3)}f().then(v=>out+=v);out+="S"',
+        before: "S",
+        after: "SGAC7",
+    },
+    {
+        source: 'var marker={},o={get m(){out+="G";return function(){out+="bad"}}};async function f(){try{return o?.m(await Promise.reject(marker),out+="bad")}catch(e){out+=e===marker?"C":"bad"}finally{out+="F"}}f();out+="S"',
+        before: "GS",
+        after: "GSCF",
+    },
+    {
+        source: 'var o={get x(){out+="G";return 3},set x(v){out+="W"+v}};async function f(){o[await "x"]+=await 4;return o[await "x"]||=await (out+="bad")}f().then(v=>out+=v);out+="S"',
+        before: "S",
+        after: "SGW7G3",
+    },
+    {
         source: 'async function f(){out+="a";var x=await 7;out+="b";return x;}f().then(v=>out+=v);out+="s"',
         before: "as",
         after: "asb7",

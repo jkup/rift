@@ -37,6 +37,7 @@ function define(realm: Realm, name: string, value: Value): void {
     realm.defineScriptGlobal(name, { value, writable: true, enumerable: true, configurable: true });
 }
 const cases: string[] = [
+    'var log="",m={},o={get f(){log+="G";return function(){log+="bad"}}};function* f(){try{return o?.[yield 1](yield 2,log+="bad")}catch(e){log+=e===m?"C":"bad";return 7}finally{log+="F";yield 3}}var i=f();i.next().value===1&&log===""&&i.next("f").value===2&&log==="G"&&i.throw(m).value===3&&log==="GCF"&&i.next().value===7&&i.next().done',
     "function* f(){yield yield 1;}var g=f();g.next().value===1&&g.next(2).value===2&&g.next().done;",
     "function* f(){return yield 1;}var g=f();g.next();g.next().done;",
     "function* f(){let x=yield 1;}var g=f();g.next();g.next().done;",
