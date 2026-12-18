@@ -85,9 +85,13 @@ for (const source of [
 }
 class Observed extends GuestArray {
     trace = "";
-    internalHasProperty(key: PropertyKey, loc: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        loc: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.trace += "H" + (typeof key === "string" ? key : "symbol") + ";";
-        return super.internalHasProperty(key, loc);
+        return super.internalHasProperty(key, loc, active);
     }
     internalGet(
         key: PropertyKey,

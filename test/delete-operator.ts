@@ -200,7 +200,11 @@ class Observed extends GuestObject {
         }
         return super.internalGet(key, receiver, context, at);
     }
-    internalDelete(key: PropertyKey): InternalBooleanCompletion {
+    internalDelete(
+        key: PropertyKey,
+        active?: OperationContext,
+        site?: Location,
+    ): InternalBooleanCompletion {
         this.trace += "D";
         this.deletes++;
         this.onDelete();
@@ -213,7 +217,7 @@ class Observed extends GuestObject {
         if (this.refuse) {
             return { type: "normal", value: false };
         }
-        return super.internalDelete(key);
+        return super.internalDelete(key, active, site);
     }
 }
 

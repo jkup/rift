@@ -30,6 +30,9 @@ rules. Keep workarounds small and explain them where they are used.
 - Do not name a class field `prototype`; use `proto` or `prototypeSlot`.
 - Declare every parameter required by a callback's type. Use `_` prefixes for
   unused parameters. Short callbacks can introduce dynamic adapters.
+- Keep optional parameters on `GuestObject` overrides, including those in test
+  drivers. ScriptC checks the full method signature. Forward the operation
+  context and source location when delegating to the base method.
 - Keep mutable array types identical across shared references. Returning `T[]`
   as `(T | U)[]` can lose aliasing in native code.
 - Keep optional callback properties aligned between a mutable context and its

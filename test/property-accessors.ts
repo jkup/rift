@@ -732,9 +732,10 @@ for (const key of keys) {
         internalHasProperty(
             key: PropertyKey,
             at: { line: number; column: number },
+            active?: OperationContext,
         ): InternalBooleanCompletion {
             this.trace += "H" + (typeof key === "string" ? key : "symbol") + ",";
-            return super.internalHasProperty(key, at);
+            return super.internalHasProperty(key, at, active);
         }
     }
     const proto = new GuestObject(),

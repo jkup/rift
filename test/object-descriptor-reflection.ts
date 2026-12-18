@@ -65,9 +65,13 @@ function typeError(completion: ValueCompletion): void {
 }
 class Observed extends GuestObject {
     trace = "";
-    internalHasProperty(key: PropertyKey, loc: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        loc: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.trace += "H" + key + ";";
-        return super.internalHasProperty(key, loc);
+        return super.internalHasProperty(key, loc, active);
     }
     internalGet(
         key: PropertyKey,

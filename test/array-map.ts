@@ -117,10 +117,14 @@ class Traced extends GuestObject {
         );
         return key === this.failGet ? sentinel : super.internalGet(key, receiver, context, at);
     }
-    internalHasProperty(key: PropertyKey, at: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        at: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         trace.push("Has " + formatPropertyKey(key));
         check(at === loc, "Has location");
-        return key === this.failHas ? sentinel : super.internalHasProperty(key, at);
+        return key === this.failHas ? sentinel : super.internalHasProperty(key, at, active);
     }
 }
 class TracedArray extends GuestArray {
@@ -759,9 +763,13 @@ const mapB = new Realm((_line) => {});
 const mapC = new Realm((_line) => {});
 const mapEntry = new Evaluator(mapA);
 class SparseInput extends GuestArray {
-    override internalHasProperty(key: PropertyKey, at: Location): InternalBooleanCompletion {
+    override internalHasProperty(
+        key: PropertyKey,
+        at: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         check(mapEntry.context.realm === mapA, "R17 restored A between callbacks");
-        return super.internalHasProperty(key, at);
+        return super.internalHasProperty(key, at, active);
     }
 }
 const sparseB = new SparseInput(mapB.arrayPrototype);
@@ -808,9 +816,13 @@ check(
     "R17 input and restoration",
 );
 class MapInput extends GuestObject {
-    override internalHasProperty(key: PropertyKey, at: Location): InternalBooleanCompletion {
+    override internalHasProperty(
+        key: PropertyKey,
+        at: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         check(mapEntry.context.realm === mapB, "R18 restored B between callbacks");
-        return super.internalHasProperty(key, at);
+        return super.internalHasProperty(key, at, active);
     }
 }
 const genericA = new MapInput(mapA.objectPrototype);

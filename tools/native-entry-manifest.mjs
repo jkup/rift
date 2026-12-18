@@ -1,3 +1,51 @@
+import { guestDriverExpectations } from "./guest-driver-expectations.mjs";
+
+// Standard test drivers share their names with the literal guest expectations.
+// The CLI, host drivers and tests with custom fixtures have separate entry points.
+export const nativeEntries = [
+    ...Object.keys(guestDriverExpectations).map((name) => ["test/" + name + ".ts", name]),
+    ["src/cli.ts", "rift"],
+    ["test/realms.ts", "realms"],
+    ["src/host/observation-driver.ts", "observation-driver"],
+    ["test/observation-serialization.ts", "observation-serialization"],
+    ["test/return-audit.ts", "return-audit"],
+    ["test/number-radix.ts", "number-radix"],
+    ["test/script-metadata.ts", "script-metadata"],
+    ["test/global-environment.ts", "global-environment"],
+    ["test/script-realm-bootstrap.ts", "script-realm-bootstrap"],
+    ["test/script-declarations.ts", "script-declarations"],
+    ["test/script-global-declarations.ts", "script-global-declarations"],
+    ["test/script-record.ts", "script-record"],
+    ["test/script-environment.ts", "script-environment"],
+    ["test/script-function-materialization.ts", "script-function-materialization"],
+    ["test/script-function-setup.ts", "script-function-setup"],
+    ["test/property-accessors.ts", "property-accessors"],
+    ["test/script-restricted-properties.ts", "script-restricted-properties"],
+    ["test/script-execution.ts", "script-execution"],
+    ["test/harness-catch.ts", "harness-catch"],
+    ["test/harness-switch.ts", "harness-switch"],
+    ["test/harness-for-update.ts", "harness-for-update"],
+    ["test/harness-nonstrict.ts", "harness-nonstrict"],
+    ["test/harness-construct.ts", "harness-construct"],
+    ["test/harness-errors-a.ts", "harness-errors-a"],
+    ["test/harness-errors-b.ts", "harness-errors-b"],
+    ["test/harness-map-default.ts", "harness-map-default"],
+    ["test/harness-formatting.ts", "harness-formatting"],
+    ["test/harness-bundle.ts", "harness-bundle"],
+    ["test/script-observation-serialization.ts", "script-observation-serialization"],
+    ["test/script-throw-inspection.ts", "script-throw-inspection"],
+    ["src/host/script-observation-driver.ts", "script-observation-driver"],
+    ["test/script-observation.ts", "script-observation"],
+    ["test/script-strict-rule-audit.ts", "script-strict-rule-audit"],
+    ["test/script-strict-rule-dispatch.ts", "script-strict-rule-dispatch"],
+    ["test/script-strict-parameter-audit.ts", "script-strict-parameter-audit"],
+    ["test/script-strict-parameter-dispatch.ts", "script-strict-parameter-dispatch"],
+    ["test/script-assignment-target-audit.ts", "script-assignment-target-audit"],
+    ["test/script-assignment-target-dispatch.ts", "script-assignment-target-dispatch"],
+    ["test/script-lexical-statement-audit.ts", "script-lexical-statement-audit"],
+    ["test/script-lexical-statement-dispatch.ts", "script-lexical-statement-dispatch"],
+];
+
 export function validateNativeEntries(entries) {
     if (!Array.isArray(entries) || entries.length === 0) {
         throw new Error("native manifest must contain entries");

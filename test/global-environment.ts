@@ -110,9 +110,13 @@ class FaultObject extends GuestObject {
             throw this.hostFault;
         }
     }
-    override internalHasProperty(key: PropertyKey, loc: Location): InternalBooleanCompletion {
+    override internalHasProperty(
+        key: PropertyKey,
+        loc: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.visit("H", loc);
-        return this.mode === "H" ? this.abrupt : super.internalHasProperty(key, loc);
+        return this.mode === "H" ? this.abrupt : super.internalHasProperty(key, loc, active);
     }
     override internalGet(
         key: PropertyKey,

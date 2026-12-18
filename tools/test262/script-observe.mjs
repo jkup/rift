@@ -102,6 +102,9 @@ async function closure(lane) {
         join(root, "package-lock.json"),
         join(root, "tsconfig.json"),
         join(root, "tools/build-native.mjs"),
+        join(root, "tools/native-entry-manifest.mjs"),
+        join(root, "tools/guest-driver-expectations.mjs"),
+        join(root, "tools/module-driver-expectations.mjs"),
         join(root, "tools/probe-verdict.mjs"),
     ]);
     const adapter = await digestFiles(
@@ -109,18 +112,13 @@ async function closure(lane) {
             .map((p) => join(root, "tools/test262", p))
             .concat([process.execPath], await walk(join(root, "node_modules/yaml"))),
     );
-    const driver = join(
-        root,
+    const suffix = process.platform === "win32" ? ".exe" : "";
+    const entry = (name, nodeDir) =>
         lane === "node"
-            ? "build/node/src/host/script-observation-driver.js"
-            : "build/native/script-observation-driver.exe",
-    );
-    const control = join(
-        root,
-        lane === "node"
-            ? "build/node/test/script-observation.js"
-            : "build/native/script-observation.exe",
-    );
+            ? join(root, "build/node", nodeDir, name + ".js")
+            : join(root, "build/native", name + suffix);
+    const driver = entry("script-observation-driver", "src/host");
+    const control = entry("script-observation", "test");
     const built = await digestFiles(
         lane === "node"
             ? [

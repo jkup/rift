@@ -159,9 +159,13 @@ class ReadArray extends GuestArray {
         check(r.kind === "object" && r.object === this, "array Get receiver");
         return super.internalGet(k, r, c, l);
     }
-    internalHasProperty(k: PropertyKey, l: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        k: PropertyKey,
+        l: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.effects.text += this.lower ? "h" : "H";
-        return super.internalHasProperty(k, l);
+        return super.internalHasProperty(k, l, active);
     }
 }
 class Holder extends GuestObject {
@@ -198,9 +202,13 @@ class Ordinary extends GuestObject {
         }
         return super.internalGet(k, r, c, l);
     }
-    internalHasProperty(k: PropertyKey, l: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        k: PropertyKey,
+        l: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.effects.text += "H";
-        return super.internalHasProperty(k, l);
+        return super.internalHasProperty(k, l, active);
     }
 }
 type Trace = { id: string; columns: number[]; effects: string[]; terminal: string; calls: number };

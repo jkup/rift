@@ -50,12 +50,16 @@ class Observed extends GuestObject {
         }
         return super.internalGet(key, receiver, context, loc);
     }
-    internalHasProperty(key: PropertyKey, loc: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        loc: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.trace += "has:" + key + ";";
         if (this.failHas) {
             return languageFailure(this.realm, "TypeError", "has sentinel", loc);
         }
-        return super.internalHasProperty(key, loc);
+        return super.internalHasProperty(key, loc, active);
     }
 }
 function fixture() {

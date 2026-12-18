@@ -152,7 +152,11 @@ class Target extends GuestObject {
     ): ValueCompletion {
         throw new Error("target Get forbidden");
     }
-    internalHasProperty(key: PropertyKey, at: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        at: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.has++;
         this.lastKey = key;
         this.trace.text += "H";
@@ -165,7 +169,7 @@ class Target extends GuestObject {
         if (this.abrupt !== null) {
             return this.abrupt;
         }
-        return super.internalHasProperty(key, at);
+        return super.internalHasProperty(key, at, active);
     }
 }
 // These subclasses retain the real exotic descriptor/definition dispatch.
@@ -179,9 +183,13 @@ class ArrayTarget extends GuestArray {
     ): ValueCompletion {
         throw new Error("array target Get forbidden");
     }
-    internalHasProperty(key: PropertyKey, at: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        at: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.has++;
-        return super.internalHasProperty(key, at);
+        return super.internalHasProperty(key, at, active);
     }
 }
 class StringTarget extends GuestStringObject {
@@ -194,9 +202,13 @@ class StringTarget extends GuestStringObject {
     ): ValueCompletion {
         throw new Error("string target Get forbidden");
     }
-    internalHasProperty(key: PropertyKey, at: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        at: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.has++;
-        return super.internalHasProperty(key, at);
+        return super.internalHasProperty(key, at, active);
     }
 }
 class Key extends GuestObject {

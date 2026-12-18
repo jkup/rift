@@ -88,7 +88,11 @@ class Observed extends GuestObject {
         }
         return super.internalGet(key, receiver, context, at);
     }
-    internalHasProperty(_key: PropertyKey, _at: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        _key: PropertyKey,
+        _at: Location,
+        _active?: OperationContext,
+    ): InternalBooleanCompletion {
         throw new Error("join must use Get, never HasProperty");
     }
 }

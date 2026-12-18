@@ -62,9 +62,13 @@ function run(realm: Realm, text: string, steps = 100000): ValueCompletion {
 }
 class Observed extends GuestObject {
     trace = "";
-    internalHasProperty(key: PropertyKey, loc: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        key: PropertyKey,
+        loc: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.trace += "has:" + key + ";";
-        return super.internalHasProperty(key, loc);
+        return super.internalHasProperty(key, loc, active);
     }
     internalGet(
         key: PropertyKey,
@@ -85,9 +89,13 @@ class Observed extends GuestObject {
         this.trace += "set:" + key + ";";
         return super.internalSet(key, value, receiver, context, loc);
     }
-    internalDelete(key: PropertyKey): InternalBooleanCompletion {
+    internalDelete(
+        key: PropertyKey,
+        active?: OperationContext,
+        site?: Location,
+    ): InternalBooleanCompletion {
         this.trace += "delete:" + key + ";";
-        return super.internalDelete(key);
+        return super.internalDelete(key, active, site);
     }
 }
 function fixture() {

@@ -230,12 +230,16 @@ class FaultObject extends GuestObject {
     mode = "";
     abrupt: ThrowCompletion = failure("Sentinel", "original", loc);
     readonly sentinel = new Error("host sentinel");
-    override internalHasProperty(k: PropertyKey, l: Location): InternalBooleanCompletion {
+    override internalHasProperty(
+        k: PropertyKey,
+        l: Location,
+        active?: OperationContext,
+    ): InternalBooleanCompletion {
         this.trace += "H";
         if (this.mode === "host") {
             throw this.sentinel;
         }
-        return this.mode === "H" ? this.abrupt : super.internalHasProperty(k, l);
+        return this.mode === "H" ? this.abrupt : super.internalHasProperty(k, l, active);
     }
     override internalGet(
         k: PropertyKey,

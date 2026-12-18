@@ -49,7 +49,11 @@ class Observed extends GuestObject {
         }
         return super.internalGet(key, receiver, context, loc);
     }
-    internalHasProperty(_key: PropertyKey, _loc: Location): InternalBooleanCompletion {
+    internalHasProperty(
+        _key: PropertyKey,
+        _loc: Location,
+        _active?: OperationContext,
+    ): InternalBooleanCompletion {
         throw new Error("apply must not check presence");
     }
 }
