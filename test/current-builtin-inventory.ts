@@ -44,6 +44,7 @@ export const scriptGlobalKeys = [
     "WeakMap",
     "WeakSet",
     "DisposableStack",
+    "AsyncDisposableStack",
     "ArrayBuffer",
     "DataView",
     "Int8Array",

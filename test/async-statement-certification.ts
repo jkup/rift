@@ -103,12 +103,22 @@ for (const text of [
     "while(false)function* f(){}",
     "while(false)async function* f(){}",
     "while(false)class C{}",
-    "while(false)async function f(){};import x from 'x'",
-    "while(false)async function f(){};with({}){}",
-    "while(false)async function f(){};var x=;",
-    "while(false)async function f(){};class C{#x;#x;}",
+]) {
+    const result = parseBoundedScriptPreparation({ id: "declaration-statement", text }, nodes());
+    check(
+        result.kind === "blocked" &&
+            result.rejection.kind === "syntax-error" &&
+            result.rejection.ruleCode === "declaration-statement",
+        "certified declaration placement: " + text,
+    );
+}
+for (const text of [
+    "while(false)async function f(){};import source x from 'x'",
+    "while(false)async function f(){};import.source('veto');",
+    "while(false)async function f(){};import.source('uncovered-expression');",
+    "while(false)async function f(){};class C{#x;#x;}import.source('combined-scope-veto');",
     "while(false)async function f(){};" + "(".repeat(300) + "0" + ")".repeat(300),
-    "while(false)async function f(){};return;",
+    "while(false)async function f(){};return;import.source('return-veto');",
 ]) {
     const unit = { id: "unsupported", text };
     const original = parseBoundedScriptDeclarationPlan(unit);

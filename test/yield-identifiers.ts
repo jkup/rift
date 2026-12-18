@@ -92,15 +92,15 @@ for (const text of [
 for (const [text, certified] of [
     ["function* f(yield){}", "syntax-error"],
     ["function* f({yield}){}", "syntax-error"],
-    ["function* f(x=yield){}", "unsupported-syntax"],
+    ["function* f(x=yield){}", "syntax-error"],
     ["function* f(){var yield=1}", "syntax-error"],
     ["(function* yield(){});", "syntax-error"],
     ["function* f(){function yield(){}}", "syntax-error"],
     ["function* f(){var g=(yield)=>1;}", "unsupported-syntax"],
     ["function* f(){var g=async(yield)=>1;}", "unsupported-syntax"],
-    ["function* f(){var g=(x=yield 1)=>x;}", "unsupported-syntax"],
-    ['"use strict";var yield=1;import x from "x";', "unsupported-syntax"],
-    ['"use strict";var yield=1;var x=;', "unsupported-syntax"],
+    ["function* f(){var g=(x=yield 1)=>x;}import.source('yield-veto');", "unsupported-syntax"],
+    ['"use strict";var yield=1;import source x from "x";', "unsupported-syntax"],
+    ['"use strict";var yield=1;import.source("uncovered-expression");', "unsupported-syntax"],
 ]) {
     const prepared = prepareBoundedScript(
         { id: "yield-unsupported", text },
@@ -111,6 +111,16 @@ for (const [text, certified] of [
         check(prepared.rejection.ruleCode === "restricted-identifier", "certified rule: " + text);
     }
 }
+const rejectedDefault = prepareBoundedScript(
+    { id: "yield-parameter", text: "function* f(){var g=(x=yield 1)=>x;}" },
+    new Realm((_line: string) => {}, "script"),
+);
+check(
+    rejectedDefault.kind === "blocked" &&
+        rejectedDefault.rejection.kind === "syntax-error" &&
+        rejectedDefault.rejection.ruleCode === "formal-parameters",
+    "yield expression in arrow default",
+);
 check(parse("var yield=1;").rejection?.kind === "unsupported-syntax", "legacy admission unchanged");
 check(executions.length === 36, "execution denominator");
 console.log("yield identifiers passed");

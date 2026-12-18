@@ -1,8 +1,13 @@
+import { errorCreationTrace } from "./error-trace.js";
 import { errorNames } from "./error-names.js";
+import { bootstrapErrorPrototypes } from "./builtins/error-prototypes.js";
+import { IntlIntrinsics } from "./intl/intl-intrinsics.js";
+import { ModuleRegistry } from "./module-registry.js";
 import { registerDate } from "./builtins/date.js";
 import { registerTemporal } from "./builtins/temporal/temporal.js";
 import { registerBigInt } from "./builtins/bigint.js";
 import { registerDisposableStack } from "./builtins/disposable-stack.js";
+import { registerAsyncDisposableStack } from "./builtins/async-disposable-stack.js";
 import { registerBinary } from "./builtins/binary.js";
 import { BinaryIntrinsics } from "./binary-intrinsics.js";
 import { createTemplateObject } from "./template-object.js";
@@ -128,6 +133,7 @@ export class Realm {
         return normal({ kind: "object", object: template });
     }
     randomState: RandomState | null = null;
+    readonly modules = new ModuleRegistry(this);
     clockMilliseconds: (() => number) | null = null;
     readonly dateTimeZone: TemporalTimeZone;
     private legacyGlobal: Environment | null = null;
@@ -156,7 +162,9 @@ export class Realm {
     readonly weakMapPrototype: GuestObject;
     readonly weakSetPrototype: GuestObject;
     readonly disposableStackPrototype: GuestObject;
+    readonly asyncDisposableStackPrototype: GuestObject;
     readonly binary: BinaryIntrinsics;
+    readonly intl: IntlIntrinsics;
     readonly mapIteratorPrototype: GuestObject;
     readonly setPrototype: GuestObject;
     readonly setIteratorPrototype: GuestObject;
@@ -195,23 +203,7 @@ export class Realm {
         // Bootstrap dependencies directly, before factories or global installation.
         this.objectPrototype = new GuestObject(null, true);
         if (profile === "script") {
-            const errorPrototype = new GuestObject(this.objectPrototype);
-            for (const name of errorNames) {
-                const proto = name === "Error" ? errorPrototype : new GuestObject(errorPrototype);
-                proto.bootstrapDefine("name", {
-                    value: { kind: "string", value: name },
-                    writable: true,
-                    enumerable: false,
-                    configurable: true,
-                });
-                proto.bootstrapDefine("message", {
-                    value: { kind: "string", value: "" },
-                    writable: true,
-                    enumerable: false,
-                    configurable: true,
-                });
-                this.errorPrototypes.set(name, proto);
-            }
+            bootstrapErrorPrototypes(this.objectPrototype, this.errorPrototypes);
         }
         this.functionPrototype = new GuestObject(this.objectPrototype, false, {
             kind: "builtin",
@@ -241,7 +233,9 @@ export class Realm {
         this.weakMapPrototype = new GuestObject(this.objectPrototype);
         this.weakSetPrototype = new GuestObject(this.objectPrototype);
         this.disposableStackPrototype = new GuestObject(this.objectPrototype);
+        this.asyncDisposableStackPrototype = new GuestObject(this.objectPrototype);
         this.binary = new BinaryIntrinsics(this.objectPrototype);
+        this.intl = new IntlIntrinsics(this.objectPrototype);
         this.mapIteratorPrototype = new GuestObject(this.iteratorPrototype);
         this.setPrototype = new GuestObject(this.objectPrototype);
         this.setIteratorPrototype = new GuestObject(this.iteratorPrototype);
@@ -323,10 +317,7 @@ export class Realm {
             registerBigInt(this);
         }
         if (profile === "script") {
-            for (const name of errorNames) {
-                this.errorConstructors.set(name, createErrorConstructor(this, name));
-            }
-            registerErrors(this);
+            this.installErrors();
             registerString(this);
             registerBoolean(this);
             registerObject(this);
@@ -342,6 +333,7 @@ export class Realm {
             registerStringSearch(this);
             this.installMaps();
             registerDisposableStack(this);
+            registerAsyncDisposableStack(this);
             registerBinary(this);
             registerMapIterators(this);
             registerSet(this);
@@ -354,6 +346,12 @@ export class Realm {
         registerMap(this);
         registerWeakMap(this);
         registerWeakSet(this);
+    }
+    private installErrors(): void {
+        for (const name of errorNames) {
+            this.errorConstructors.set(name, createErrorConstructor(this, name));
+        }
+        registerErrors(this);
     }
     get global(): Environment {
         if (this.legacyGlobal === null) {
@@ -452,8 +450,8 @@ export class Realm {
         return proto;
     }
     // Trusted allocation does not call guest code or consume execution budget.
-    createError(name: ErrorName, message: string): GuestError {
-        const error = new GuestError(this.getErrorPrototype(name));
+    createError(name: ErrorName, message: string, loc: Location | null = null): GuestError {
+        const error = new GuestError(this.getErrorPrototype(name), errorCreationTrace(name, loc));
         error.bootstrapDefine("message", {
             value: { kind: "string", value: message },
             writable: true,

@@ -15,7 +15,10 @@ export const defaultLimits = {
     outputBytes: 1048576,
 };
 
-export function createBinding(row, limits) {
+export function createBinding(row, limits, moduleInputs = null) {
+    if (row.variant === "module" && moduleInputs === null) {
+        throw new Error("Module execution requires frozen module inputs");
+    }
     let action = row.async ? "execute-async" : "execute";
     if (row.negative?.phase === "parse") {
         action = "parse-only";
@@ -30,6 +33,7 @@ export function createBinding(row, limits) {
         limits,
         preflightId: null,
         action,
+        ...(moduleInputs === null ? {} : { moduleInputsSha256: moduleInputs.sha256 }),
     };
     const { requestVersion: _version, ...binding } = request;
     return {
@@ -104,7 +108,7 @@ export function runProcess(command, args, limits, signal) {
     });
 }
 
-export function classifyResult(observation, negative) {
+export function classifyResult(observation, negative, module = false) {
     const result = observation.result;
     if (observation.operation.stage !== "test") {
         return { status: "harness-error", reason: result.kind };
@@ -130,22 +134,30 @@ export function classifyResult(observation, negative) {
         observation.operation.phase === "parse";
     const runtimeMatch =
         negative.phase === "runtime" &&
+        (!module || observation.operation.phase === "body") &&
         result.kind === "throw" &&
         result.constructor.outcome === "available" &&
         result.constructor.name === negative.type;
-    return { status: parseMatch || runtimeMatch ? "pass" : "fail" };
+    const resolutionMatch =
+        module &&
+        negative.phase === "resolution" &&
+        observation.operation.phase === "instantiation" &&
+        result.kind === "throw" &&
+        result.constructor.outcome === "available" &&
+        result.constructor.name === negative.type;
+    return { status: parseMatch || runtimeMatch || resolutionMatch ? "pass" : "fail" };
 }
 
 export async function executeTest(row, execution) {
-    const { command, prefix = [], directory, limits, signal } = execution;
+    const { command, prefix = [], directory, limits, signal, moduleInputs = null } = execution;
     if (signal?.aborted) {
         return { status: "cancelled", reason: "run interrupted before launch" };
     }
-    const binding = createBinding(row, limits);
+    const binding = createBinding(row, limits, moduleInputs);
     const resultPath = join(directory, `${binding.nonce}.json`);
     const args = [
         ...prefix,
-        "test262",
+        moduleInputs === null ? "test262" : "test262-modules",
         binding.action,
         binding.nonce,
         binding.requestSha256,
@@ -153,7 +165,12 @@ export async function executeTest(row, execution) {
         resultPath,
         String(limits.steps),
         String(limits.calls),
-        ...row.inputs.flatMap((input, ordinal) => [`u${ordinal}`, input.unit.role, input.file]),
+        ...(moduleInputs === null ? [] : [binding.variant, moduleInputs.directory]),
+        ...row.inputs.flatMap((input, ordinal) =>
+            moduleInputs === null
+                ? [`u${ordinal}`, input.unit.role, input.file]
+                : [`u${ordinal}`, input.unit.role, input.unit.path, input.file],
+        ),
     ];
     const transport = await runProcess(command, args, limits, signal);
     try {
@@ -163,8 +180,17 @@ export async function executeTest(row, execution) {
         if ((await stat(resultPath)).size > limits.outputBytes) {
             throw new Error("oversized driver result");
         }
-        const observation = parseScriptDriverResult(await readFile(resultPath), binding, true);
-        return { ...transport, ...classifyResult(observation, row.negative), observation };
+        const observation = parseScriptDriverResult(
+            await readFile(resultPath),
+            binding,
+            true,
+            moduleInputs,
+        );
+        return {
+            ...transport,
+            ...classifyResult(observation, row.negative, row.variant === "module"),
+            observation,
+        };
     } catch (error) {
         return { ...transport, status: "harness-error", reason: error.message };
     } finally {

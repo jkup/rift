@@ -1,6 +1,6 @@
 import type { Guard, RuntimeCapability, SyntaxCapability } from "../outcomes.js";
 
-export type ObservationUnit = { id: string; role: "harness" | "test"; text: string };
+export type ObservationUnit = { id: string; role: "harness" | "test"; text: string; path?: string };
 export type ScriptObservationRequest = {
     nonce: string;
     requestSha256: string;
@@ -9,6 +9,7 @@ export type ScriptObservationRequest = {
     steps: number;
     calls: number;
     units: ObservationUnit[];
+    moduleInputs?: { directory: string; goal: "script" | "module" };
 };
 export type ScriptControlReport = {
     version: 1;
@@ -64,7 +65,8 @@ export type ScriptResult =
               | "missing-completion"
               | "duplicate-completion"
               | "reported-failure"
-              | "job-throw";
+              | "job-throw"
+              | "pending-module";
           diagnostic?: string;
       }
     | {
@@ -79,6 +81,14 @@ export type ScriptResult =
           phase: "parse";
           constructorName: "SyntaxError";
           ruleCode:
+              | "declaration-statement"
+              | "expression-syntax"
+              | "pattern-syntax"
+              | "token-syntax"
+              | "grammar-syntax"
+              | "control-flow"
+              | "formal-parameters"
+              | "class-definition"
               | "strict-legacy-escape"
               | "strict-legacy-number"
               | "declaration-conflict"
@@ -117,7 +127,7 @@ export type ScriptResult =
 export type ChildV2 = {
     host?: {
         realms: { id: string; parent: ScriptSite }[];
-        sources: { id: string; text: string; parent: ScriptSite }[];
+        sources: { id: string; text: string; parent: ScriptSite; modulePath?: string }[];
     };
     driverVersion: 2;
     nonce: string;

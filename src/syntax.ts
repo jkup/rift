@@ -44,6 +44,8 @@ export type BlockStmt = {
     loc: Location;
     body: Stmt[];
     synthetic?: "conditional-function";
+    // Explicit extent for rejection-only blocks whose braces are malformed.
+    auditEnd?: number;
 };
 export type SwitchClause = {
     loc: Location;
@@ -241,6 +243,13 @@ export type NewExpr = {
     args: Argument[];
     suspends?: true;
 };
+export type ImportCallExpr = {
+    kind: "import-call";
+    loc: Location;
+    specifier: Expr;
+    options: Expr | null;
+    suspends?: true;
+};
 export type CallExpr = {
     kind: "call";
     tagged?: true;
@@ -304,6 +313,7 @@ export type Expr =
     | { kind: "identifier"; loc: Location; name: string }
     | { kind: "this"; loc: Location }
     | { kind: "new-target"; loc: Location }
+    | { kind: "import-meta"; loc: Location }
     | SuperCallExpr
     | SuperMemberExpr
     | UnaryExpr
@@ -314,6 +324,7 @@ export type Expr =
     | ConditionalExpr
     | MemberExpr
     | NewExpr
+    | ImportCallExpr
     | CallExpr
     | {
           kind: "function";
@@ -358,6 +369,7 @@ export type ForLexicalStmt = {
     body: Stmt;
 };
 export type ForLexicalBinding = {
+    disposal?: "sync" | "async";
     kind: "lexical";
     declarationKind: "let" | "const";
     site: DeclarationSite;
@@ -402,7 +414,7 @@ export type Stmt =
     | { kind: "expression"; loc: Location; expression: Expr }
     | { kind: "labelled"; loc: Location; name: string; body: Stmt }
     | { kind: "let"; loc: Location; name: string; init: Expr | null }
-    | { kind: "const"; loc: Location; name: string; init: Expr }
+    | { kind: "const"; loc: Location; name: string; init: Expr; disposal?: "sync" | "async" }
     | {
           kind: "function";
           loc: Location;
@@ -417,6 +429,7 @@ export type Stmt =
     | TryCatchStmt
     | TryFinallyStmt
     | { kind: "if"; loc: Location; test: Expr; consequent: Stmt; alternate: Stmt | null }
+    | { kind: "with"; loc: Location; object: Expr; body: Stmt }
     | { kind: "while" | "do-while"; loc: Location; test: Expr; body: Stmt }
     | { kind: "return" | "throw"; loc: Location; value: Expr | null }
     | { kind: "break" | "continue"; loc: Location; readonly target?: string };

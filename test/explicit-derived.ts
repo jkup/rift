@@ -104,9 +104,13 @@ for (const text of [
     "class D extends Object{constructor(){function f(){eval('super()')}f()}}new D()",
     "class D extends Object{constructor(){Function('super()')}}new D()",
 ]) {
-    const result = run(text);
+    const realm = new Realm((_line: string) => {}, "script");
+    const result = run(text, realm);
     check(
-        result.type === "throw" && result.origin.kind === "unsupported-operation",
+        result.type === "throw" &&
+            result.origin.kind === "engine-diagnostic" &&
+            result.value.kind === "object" &&
+            result.value.object.getPrototypeOf() === realm.getErrorPrototype("SyntaxError"),
         "super context does not leak: " + text,
     );
 }

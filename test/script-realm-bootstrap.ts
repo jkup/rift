@@ -501,6 +501,7 @@ function inventory(a: Realm): void {
                             "isArray",
                             "of",
                             "from",
+                            "fromAsync",
                             wellKnownSpecies,
                         ]);
                     } else if (name === "Object") {
@@ -521,6 +522,7 @@ function inventory(a: Realm): void {
                         method(a, f, "isArray", "isArray", 1);
                         method(a, f, "of", "of", 0);
                         method(a, f, "from", "from", 1);
+                        method(a, f, "fromAsync", "fromAsync", 1);
                     }
                     if (name === "Object") {
                         for (const expected of objectMethods) {

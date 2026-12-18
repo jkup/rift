@@ -119,6 +119,7 @@ export async function main(args = process.argv.slice(2)) {
         policy.features = {};
     }
     const store = inputStore(config.corpus, sources);
+    const moduleInputs = await store.freezeModules();
     const rows = (
         await mapConcurrent(paths, config.jobs, (path) => store.prepare(path, policy))
     ).flat();
@@ -129,7 +130,8 @@ export async function main(args = process.argv.slice(2)) {
             sha256: input.unit.transformedSha256,
         })),
     }));
-    await writeFile(join(directory, "selection.json"), JSON.stringify(plan));
+    const selection = { version: 2, moduleInputsSha256: moduleInputs.sha256, records: plan };
+    await writeFile(join(directory, "selection.json"), JSON.stringify(selection));
     console.log(
         `Selected ${paths.length}/${discovered.length} files, ${rows.length} records. Building one native driver…`,
     );
@@ -140,9 +142,18 @@ export async function main(args = process.argv.slice(2)) {
     process.once("SIGTERM", interrupt);
     try {
         const limits = { ...defaultLimits, wallMs: config.timeout };
-        const execution = { command: build.command, directory, limits, signal: controller.signal };
+        const execution = {
+            command: build.command,
+            directory,
+            limits,
+            signal: controller.signal,
+            moduleInputs,
+        };
         const asyncRequired = rows.some((row) => row.async && !row.status);
-        const controls = await checkHarness(store, execution, asyncRequired);
+        const controls = [
+            ...(await checkHarness(store, execution, asyncRequired)),
+            ...(await checkModuleHarness(store, execution)),
+        ];
         await writeFile(join(directory, "controls.json"), JSON.stringify(controls, null, 2));
         if (controls.some((control) => control.status !== "pass")) {
             throw new Error(`Harness controls failed; see ${join(directory, "controls.json")}`);
@@ -158,7 +169,9 @@ export async function main(args = process.argv.slice(2)) {
             build,
             discoveredFiles: discovered.length,
             selectedFiles: paths.length,
-            selectionSha256: sha256(JSON.stringify(plan)),
+            selectionSha256: sha256(JSON.stringify(selection)),
+            moduleInputsSha256: moduleInputs.sha256,
+            moduleInputFiles: moduleInputs.entries.length,
             limits,
             ...summary,
             timing: { totalMs: performance.now() - started, buildMs: build.elapsedMs, executionMs },
@@ -184,3 +197,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         process.exitCode = 2;
     }
 }
+import { checkModuleHarness } from "./runner-module-controls.mjs";

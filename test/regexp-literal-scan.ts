@@ -49,14 +49,40 @@ for (const line of ["\n", "\r", "\u2028", "\u2029"]) {
             result.kind === "syntax-error" && result.offset === prefix.length,
             "line terminator rejected inside body/escape/class",
         );
+        const closed = prefix + line + (prefix.startsWith("/[") ? "]" : "") + "/g;";
+        const recovered = scanRegExpLiteral(closed, 0, true);
+        check(
+            recovered.kind === "ready" &&
+                recovered.invalidOffset === prefix.length &&
+                recovered.flags === "g" &&
+                recovered.end === closed.length - 1,
+            "rejection audit retains closing delimiter and flags",
+        );
+        const unclosed = scanRegExpLiteral(prefix + line + "next;", 0, true);
+        check(
+            unclosed.kind === "ready" &&
+                unclosed.invalidOffset === prefix.length &&
+                unclosed.end === prefix.length &&
+                unclosed.pattern === "" &&
+                unclosed.flags === "",
+            "unclosed audit token preserves following line",
+        );
     }
 }
-for (const suffix of ["é", "😀", "\u200c", "\u00a0"]) {
-    const result = scanRegExpLiteral("/a/g" + suffix, 0);
+for (const source of ["/", "/a", "/[a/", "/a\\"]) {
+    const result = scanRegExpLiteral(source, 0, true);
     check(
-        result.kind === "unsupported" && result.offset === 4,
-        "Unicode flag boundary stays explicit",
+        result.kind === "ready" &&
+            result.end === source.length &&
+            result.invalidOffset === source.length,
+        "unclosed audit token retains EOF error offset",
     );
+}
+for (const suffix of ["é", "\u0300", "\u200c", "\u200d", "\u{10400}", "\u{1d7ce}"]) {
+    ready("/a/g" + suffix + ";", "a", "g" + suffix, 4 + suffix.length);
+}
+for (const suffix of ["😀", "\u00a0", "\ufeff", "\u2000", "\u3000", "\ud800", "\udc00"]) {
+    ready("/a/g" + suffix, "a", "g", 4);
 }
 const maximum = "/" + "a".repeat(99998) + "/";
 ready(maximum, "a".repeat(99998), "", 100000);

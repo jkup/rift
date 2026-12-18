@@ -1,0 +1,152 @@
+import type { ExecutableScript } from "./script-record.js";
+import type { ModuleLinkRecord } from "./module-link-record.js";
+import { loadModuleGraph } from "./module-loading.js";
+import { linkModuleGraph } from "./module-linker.js";
+import { evaluateLinkedModuleGraph } from "./module-evaluation.js";
+import { importAttributes } from "./import-attributes.js";
+import { toString } from "./conversion.js";
+import { toPrimitive } from "./primitive-conversion.js";
+import {
+    GuestPromise,
+    intrinsicPromiseCapability,
+    fatalPromiseCompletion,
+    type PromiseCapability,
+} from "./promise.js";
+import {
+    normal,
+    languageFailure,
+    UNDEFINED,
+    type OperationContext,
+    type Value,
+    type ValueCompletion,
+    type ThrowCompletion,
+} from "./runtime.js";
+import type { Location } from "./syntax.js";
+
+function rejectImport(
+    capability: PromiseCapability,
+    error: ThrowCompletion,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    return fatalPromiseCompletion(error)
+        ? error
+        : context.call(capability.reject, UNDEFINED, [error.value], loc);
+}
+
+function evaluateImport(
+    module: ModuleLinkRecord,
+    capability: PromiseCapability,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const linked = linkModuleGraph(module, context, loc);
+    if (linked.type === "throw") {
+        return rejectImport(capability, linked, context, loc);
+    }
+    const evaluated = evaluateLinkedModuleGraph(module, context, loc);
+    if (evaluated.type === "throw") {
+        return rejectImport(capability, evaluated, context, loc);
+    }
+    if (evaluated.value.kind !== "object" || !(evaluated.value.object instanceof GuestPromise)) {
+        throw new Error("module evaluation did not return a promise");
+    }
+    const promise: GuestPromise = evaluated.value.object;
+    const fulfilled = context.realm.createBuiltin(
+        "",
+        0,
+        (
+            _receiver: Value,
+            _args: Value[],
+            jobContext: OperationContext,
+            jobLoc: Location,
+        ): ValueCompletion => {
+            if (module.namespace === null) {
+                throw new Error("linked module has no namespace");
+            }
+            return jobContext.call(
+                capability.resolve,
+                UNDEFINED,
+                [{ kind: "object", object: module.namespace }],
+                jobLoc,
+            );
+        },
+    );
+    return promise.then(
+        null,
+        { kind: "object", object: fulfilled },
+        capability.reject,
+        context,
+        loc,
+    );
+}
+
+function startImport(
+    referrer: ExecutableScript,
+    specifier: Value,
+    options: Value,
+    capability: PromiseCapability,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const primitive = toPrimitive(specifier, "string", context, loc);
+    if (primitive.type === "throw") {
+        return primitive;
+    }
+    const text = toString(primitive.value, loc, context.realm);
+    if (text.type === "throw") {
+        return text;
+    }
+    const attributes = importAttributes(options, context, loc);
+    if (attributes.type === "throw") {
+        return attributes;
+    }
+    const loader = context.realm.modules.loader;
+    if (loader === null) {
+        return languageFailure(context.realm, "TypeError", "module loading is unavailable", loc);
+    }
+    const loaded = loader(
+        referrer,
+        { specifier: text.value, attributes: attributes.attributes },
+        context,
+        loc,
+    );
+    if (loaded.type === "throw") {
+        return loaded;
+    }
+    const graph = loadModuleGraph(loaded.module, context, loc);
+    if (graph.type === "throw") {
+        return graph;
+    }
+    if (context.enqueueJob === undefined) {
+        throw new Error("dynamic import jobs unavailable");
+    }
+    // ContinueDynamicImport attaches a reaction to the fulfilled load promise.
+    // Even a synchronously supplied graph links and executes in a later job.
+    return context.enqueueJob(
+        {
+            realm: context.realm,
+            run: (jobContext: OperationContext): ValueCompletion =>
+                evaluateImport(loaded.module, capability, jobContext, loc),
+        },
+        loc,
+    );
+}
+
+export function importCall(
+    referrer: ExecutableScript,
+    specifier: Value,
+    options: Value,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const capability = intrinsicPromiseCapability(context.realm);
+    const started = startImport(referrer, specifier, options, capability, context, loc);
+    if (started.type === "throw") {
+        const rejected = rejectImport(capability, started, context, loc);
+        if (rejected.type === "throw") {
+            return rejected;
+        }
+    }
+    return normal(capability.promise);
+}

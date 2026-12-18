@@ -171,7 +171,7 @@ for (const source of [
 ]) {
     string("try{" + source + ";'wrong'}catch(e){String(e instanceof TypeError)}", "true");
 }
-for (const source of ["RegExp('a','u')", "RegExp('a','v')"]) {
+for (const source of ["RegExp('a','u')", "RegExp('a','v')", "RegExp('(?=a)+')"]) {
     const realm = fresh(),
         prepared = prepareBoundedScript(
             { id: "regexp-unsupported", text: "try{" + source + "}catch(e){'caught'}" },
@@ -181,19 +181,10 @@ for (const source of ["RegExp('a','u')", "RegExp('a','v')"]) {
         throw new Error("unsupported prepare");
     }
     const result = evaluateScript(createScriptSession(), prepared.record).completion;
-    if (source === "RegExp('a','u')") {
-        check(
-            result.type === "normal" && result.value.kind === "object",
-            "retained Unicode constructor executes",
-        );
-    } else {
-        check(
-            result.type === "throw" &&
-                result.origin.kind === "unsupported-operation" &&
-                result.origin.capabilityCode === "runtime.regexp-pattern",
-            "unsupported remains explicit: " + source,
-        );
-    }
+    check(
+        result.type === "normal" && result.value.kind === "object",
+        "Unicode and legacy constructors execute: " + source,
+    );
 }
 {
     const realm = fresh(),
@@ -223,7 +214,7 @@ for (const source of ["RegExp('a','u')", "RegExp('a','v')"]) {
     );
 }
 for (const source of [
-    "RegExp('a{1000000000}')",
+    "RegExp('(?:a{8}){8}')",
     "RegExp('" + "a".repeat(1000) + "')",
     "RegExp('[a-z]','i')",
 ]) {
@@ -241,6 +232,7 @@ for (const source of [
         "constructor budget: " + source,
     );
 }
+string("String(RegExp('a{1000000000}').test('a'))", "false");
 string("RegExp('a/b').source", "a\\/b");
 string("RegExp('[/]').source", "[/]");
 string("RegExp('a\\nb\\rc\\u2028d\\u2029').source", "a\\nb\\rc\\u2028d\\u2029");

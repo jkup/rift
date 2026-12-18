@@ -30,6 +30,7 @@ export type SyntaxCapability =
     | "parse.prototype-literal"
     | "parse.unexpected";
 export type RuntimeCapability =
+    | "runtime.module-source"
     | "runtime.weak-symbol-key"
     | "runtime.temporal-time-zone"
     | "runtime.regexp-pattern"
@@ -46,6 +47,14 @@ export type RuntimeCapability =
     | "runtime.dynamic-function-source"
     | "runtime.eval-source";
 export type SyntaxRule =
+    | "declaration-statement"
+    | "expression-syntax"
+    | "pattern-syntax"
+    | "token-syntax"
+    | "grammar-syntax"
+    | "control-flow"
+    | "formal-parameters"
+    | "class-definition"
     | "strict-legacy-escape"
     | "strict-legacy-number"
     | "declaration-conflict"

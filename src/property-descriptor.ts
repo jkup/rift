@@ -6,6 +6,20 @@ import type {
     DescriptorValidation,
 } from "./runtime.js";
 
+export function definitionDescriptor(
+    kind: string,
+    value: Value,
+    enumerable: boolean,
+): PropertyDescriptorUpdate {
+    if (kind === "get") {
+        return { get: value, enumerable, configurable: true };
+    }
+    if (kind === "set") {
+        return { set: value, enumerable, configurable: true };
+    }
+    return { value, writable: true, enumerable, configurable: true };
+}
+
 // Trusted internal records are checked before any exotic coercion or storage.
 export function validatePropertyDescriptorUpdate(desc: PropertyDescriptorUpdate): void {
     const data = desc.value !== undefined || desc.writable !== undefined;

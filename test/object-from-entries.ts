@@ -154,12 +154,13 @@ const prefix =
 }
 const species =
     "let x=[1];x.constructor={};x.constructor[Symbol.species]=function(){};x.map(function(v){return v;});";
-const unsupported = 'new RegExp("a","v");';
-for (const body of [species, unsupported]) {
+const unicodeSets = 'new RegExp("a","v");';
+const unsupported = 'eval("@veto class C{}");';
+for (const body of [species, unicodeSets, unsupported]) {
     const result = run(
         prefix + "i['return']=function(){" + body + "};try{Object.fromEntries(a);}catch(e){true;}",
     );
-    if (body === species) {
+    if (body !== unsupported) {
         check(
             result.type === "normal" && sameValue(result.value, { kind: "boolean", value: true }),
             "successful cleanup preserves original entry TypeError",
@@ -168,12 +169,12 @@ for (const body of [species, unsupported]) {
         check(
             result.type === "throw" &&
                 result.origin.kind === "unsupported-operation" &&
-                result.origin.capabilityCode === "runtime.regexp-pattern",
+                result.origin.capabilityCode === "runtime.eval-source",
             "cleanup unsupported operation remains fatal",
         );
     }
 }
-for (const body of [species, unsupported]) {
+for (const body of [species, unicodeSets, unsupported]) {
     const realm = fresh();
     const result = run(
         "var closed=0;let key={toString:function(){" +
@@ -183,10 +184,10 @@ for (const body of [species, unsupported]) {
     );
     check(
         result.type === "throw" &&
-            (body === species
+            (body !== unsupported
                 ? result.origin.kind === "resource-limit"
                 : result.origin.kind === "unsupported-operation" &&
-                  result.origin.capabilityCode === "runtime.regexp-pattern"),
+                  result.origin.capabilityCode === "runtime.eval-source"),
         "infinite supported entries bounded; unsupported key conversion fatal",
     );
     check(

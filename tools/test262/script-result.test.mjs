@@ -589,6 +589,7 @@ test("syntax allowlist and runtime domain remain disjoint at both boundaries", (
             "runtime.filter-species",
             "runtime.flat-species",
             "runtime.flatmap-species",
+            "runtime.module-source",
             "runtime.dynamic-function-source",
             "runtime.eval-source",
             "runtime.object-to-number",

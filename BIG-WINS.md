@@ -2,7 +2,9 @@
 
 When you finish and verify an item, delete its section from this file. When you finish the last item, delete `BIG-WINS.md` itself.
 
-The [current full native report](docs/test262.md) passed **83,484 of 103,352 variants (80.78%) on 2026-12-04**, including skips in the denominator. Async completion, binary APIs, the supported Test262 realm/buffer services and Proxy are implemented and removed from this backlog. Counts below use that run. The order retains the original planning priorities; it is not a measured ranking of remaining gains. Difficulty is an estimate from 1 (small, isolated change) to 5 (subsystem work). Earlier percentage-gain estimates have been removed because they have not been re-estimated against the new feature set. Use the same corpus revision and denominator to measure actual gains; overlapping dependencies cannot be added as independent gains.
+The [current full native report](docs/test262.md) passed **92,459 of 103,352 variants (89.46%) on 2026-12-06**, including skips in the denominator. This adds 664 passes over revision `9535b845` with zero pass regressions. The small API additions and [resource-limit investigation](docs/test262-resource-limits.md) are complete. Script, RegExp and standard module work is integrated. ICU4X foundation work is committed but is not yet enabled in the guest Intl or non-ISO Temporal APIs.
+
+Counts below come from that full run and identify observed blockers, not guaranteed gains. Proposal APIs are included in this corpus; completing this backlog does not establish conformance to a particular ECMAScript edition. Keep the same corpus revision, feature policy and execution limits for comparisons. Complete and verify each unit before moving to the next.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [compiler contract](docs/compiler-contract.md) before implementation. For each item, capture a focused before-and-after run with `npm run test262 -- --filter <path-fragment>`, using the same corpus and execution limits. The [runner guide](tools/test262/README.md) explains setup, skip policy, and result categories. Report newly passing variants and remaining blockers in the PR.
 
@@ -10,28 +12,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [compiler contract](docs/compile
 
 All 6,788 `intl402` variants were skipped. Of those, 4,080 live under `intl402/Temporal`. Start by grouping that directory by calendar operations, time-zone behavior, and locale formatting. This separates calendar arithmetic from tests that need a formatter or locale data.
 
-Trace ISO assumptions in `src/temporal/temporal-calendar.ts` and `src/temporal/temporal-calendar-parse.ts`. Choose a source of locale and calendar data usable in both execution lanes. A first slice is calendar identifier handling and `Temporal.PlainDate` field conversion for one non-ISO calendar. For Intl builtins, start with locale canonicalization and negotiation shared by constructors. Enable the slice in the runner and compare `intl402/Temporal/PlainDate` and `intl402/Locale` separately.
-
-## Parser early errors · difficulty 4/5
-
-The current run classified 5,002 parse-negative variants as unsupported. That includes grammar Rift cannot yet distinguish from an early error; it is not a count of immediately recoverable passes. Assignment-target certification now passes 575 of 634 variants in the focused selection including Annex B. Restricted binding identifiers and lexical declaration conflicts now receive certified errors where the full grammar is understood. In `src/parser.ts`, continue with identifier references and class bodies. Remaining call targets need strict-mode early errors and separate sloppy-mode compatibility semantics.
-
-Pick one grammar rule. Pair a test that must throw a parse-phase `SyntaxError` with a nearby valid script, including strict and sloppy cases where the rule differs. Trace the rejection through `src/script-record.ts`, `src/host/script-observation.ts`, and the runner verdict. Preserve the unsupported result for grammar Rift cannot yet distinguish. Verify that a parse-negative test body never executes.
-
-## ES modules and dynamic import · difficulty 5/5
-
-The current run has 843 module-profile skips. Of 1,900 dynamic-import variants, 1,862 are unsupported and 38 are skipped; 0 pass. Some dynamic imports occur in ordinary scripts. The runner's async completion support can now measure their promise settlement.
-
-Start alongside the script records in `src/script-record.ts` with a distinct Module parse goal. Use a two-file fixture to drive host resolution, linking, and evaluation. Import a mutable binding and verify that the importer sees updates. Extend to cycles, namespaces, resolution errors, `import()` promise settlement, and top-level await. Keep fixture loading in the host. Compare `language/module-code` and `language/expressions/dynamic-import`, preserving the expected error phase.
+Trace ISO assumptions in `src/temporal/temporal-calendar.ts` and `src/temporal/temporal-calendar-parse.ts`. Use the pinned ICU4X backend in both execution lanes. Locale construction/canonicalization and ISO-to-calendar field bridges are implemented and tested, but full formatting, reverse calendar resolution and arithmetic remain. A first slice is calendar identifier handling and `Temporal.PlainDate` field conversion for one non-ISO calendar. For Intl builtins, start with locale canonicalization and negotiation shared by constructors. Enable the slice in the runner and compare `intl402/Temporal/PlainDate` and `intl402/Locale` separately.
 
 ## SharedArrayBuffer, Atomics, and agents · difficulty 5/5
 
 The feature policy skipped 1,198 variants for shared memory or Atomics (606 and 592 respectively); agent-profile skips are counted separately. Build on the guest binary backing store. Start with shared storage and single-agent `Atomics.load`, `store`, and `add` on integer typed arrays. Check alignment, bounds, coercion order, and results for both Number and BigInt views.
 
 Use the host boundary for agent startup, shared-buffer broadcast, and reporting. Add two-agent visibility and wait/notify tests with deadlines. Track `CanBlockIsTrue` and `CanBlockIsFalse` separately. Use `--no-feature-skips` for focused probes under `built-ins/Atomics`; the runner also checks profile flags in `tools/test262/runner-input.mjs`.
-
-## RegExp Unicode sets and execution limits · difficulty 4/5
-
-The RegExp bucket recorded 358 unsupported variants and 894 resource stops. Start with `built-ins/RegExp/unicodeSets`. Extend the grammar and pattern representation in `src/regexp/regexp-pattern.ts` and `src/regexp/regexp-pattern-types.ts` for the `v` flag, including intersection, subtraction, and properties of strings. Test both accepted patterns and syntax errors.
-
-For resource stops, inspect the reported limit and reproduce a representative case before changing the matcher. Distinguish guest harness loops exhausting their step budget from expensive work in `src/regexp/regexp-matcher.ts`. Re-run with the original budgets and verify that existing `u`-mode behavior still passes.

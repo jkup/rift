@@ -114,10 +114,9 @@ test("assignment-target certification parses the whole source before accepting a
         assert.equal((await executeTest(row, execution)).status, "pass");
     }
     for (const [index, source] of [
-        "(x + y) = 1; import('x');",
+        "(x + y) = 1; import.source('x');",
         "(x + y) = 1; @",
-        "f() = 1",
-        "(x + y) = 1; let duplicate; let duplicate;",
+        "(x + y) = 1; let duplicate; let duplicate; import.source('combined-scope-veto');",
     ].entries()) {
         for (const row of await prepare(
             "assignment-unsupported-" + index,
@@ -126,6 +125,570 @@ test("assignment-target certification parses the whole source before accepting a
         )) {
             assert.equal((await executeTest(row, execution)).status, "unsupported", source);
         }
+    }
+    for (const row of await prepare(
+        "assignment-combined-scope",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "throw new Test262Error('body ran'); (x + y) = 1; let duplicate; let duplicate;",
+    )) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass");
+        assert.equal(result.observation.testBodyEvaluated, false);
+        assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+    }
+    for (const row of await prepare(
+        "call-target-mode",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "f() = 1;",
+    )) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, row.variant === "strict" ? "pass" : "fail");
+        assert.equal(result.observation.testBodyEvaluated, false);
+    }
+});
+
+test("sloppy call targets produce runtime errors after evaluating only the target", async () => {
+    const rows = await prepare(
+        "call-target-runtime",
+        "flags: [noStrict]",
+        "var trace='';function f(){trace+='f';return 0}assert.throws(ReferenceError,function(){f()=(trace+='rhs')});assert.sameValue(trace,'f');",
+    );
+    const result = await executeTest(rows[0], execution);
+    assert.equal(result.status, "pass");
+    assert.equal(result.observation.testBodyEvaluated, true);
+});
+
+test("formal parameter errors are certified without executing the negative body", async () => {
+    const sources = [
+        "(a,a)=>{};",
+        "function f(a=1){'use strict';}",
+        "({get x(a){}});",
+        "class C{m(a,a){}}",
+    ];
+    for (const [index, source] of sources.entries()) {
+        const rows = await prepare(
+            "formal-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "throw new Test262Error('body ran');" + source,
+        );
+        for (const row of rows) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.testBodyEvaluated, false);
+        }
+    }
+    const rows = await prepare(
+        "formal-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "(a,a)=>{}; import.source('x');",
+    );
+    for (const row of rows) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("control-flow errors remain parse-only and preserve unsupported-source vetoes", async () => {
+    for (const [index, source] of [
+        "break;",
+        "a:{continue a;}",
+        "a:a:;",
+        "throw\n1;",
+        "switch(0){default:;default:;}",
+    ].entries()) {
+        for (const row of await prepare(
+            "control-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "control-flow");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "control-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "break; import.source('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("statement placement errors preserve parse phase and Annex B distinctions", async () => {
+    for (const [index, source] of [
+        "a:const x=1;",
+        "while(false)function f(){}",
+        "if(false)let [x]=[];",
+        "function outer(){'use strict';a:function f(){}}",
+    ].entries()) {
+        for (const row of await prepare(
+            "statement-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "declaration-statement");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "statement-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "a:const x=1; import.source('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("expression grammar errors are certified before executing the body", async () => {
+    for (const [index, source] of [
+        "a??b||c;",
+        "-2**3;",
+        "({__proto__:1,__proto__:2});",
+        "({x=1});",
+        "function f(){'use strict';delete x}",
+    ].entries()) {
+        for (const row of await prepare(
+            "expression-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "expression-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "expression-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "a??b||c; import.source('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("super and new.target context errors preserve whole-source certification", async () => {
+    for (const [index, source] of [
+        "super.x;",
+        "function f(){super()}",
+        "class C{constructor(){super()}}",
+        "class C extends B{constructor(){new super()}}",
+        "({m(){function f(){super.x}}});",
+        "()=>new.target;",
+        "class C{[new.target](){}}",
+    ].entries()) {
+        for (const row of await prepare(
+            "context-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "expression-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "context-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "super.x; import.source('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("malformed numeric and escape tokens require complete-source grammar coverage", async () => {
+    for (const [index, source] of [
+        "1e+;",
+        "0b2;",
+        "1abc;",
+        "'\\x';",
+        "`\\u`;",
+        "`a${1}\\8`;",
+    ].entries()) {
+        for (const row of await prepare(
+            "token-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "token-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "'\\x'; import.source('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+    for (const row of await prepare(
+        "tagged-invalid-escape",
+        "",
+        "function tag(s){assert.sameValue(s[0],undefined)}tag`\\u`;",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
+test("malformed identifier tokens cannot execute and retain unrelated scope vetoes", async () => {
+    for (const [index, source] of [
+        "var \\u0000;",
+        "class C{# x;}",
+        "class C{#\\u200D;}",
+        "o.# x;",
+    ].entries()) {
+        for (const row of await prepare(
+            "identifier-token-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "identifier-token-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "class C{# x;} class D{m(){return this.#missing}}",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("grammar boundaries retain ASI and resource-declaration distinctions", async () => {
+    for (const [index, source] of [
+        "x y;",
+        "/x/ y;",
+        "async function f(){await /x/ y;}",
+        "class C{x y}",
+        "({a:1 b:2});",
+        "({g\\u0065t m(){}});",
+        "class C{m(){super.#x}}",
+    ].entries()) {
+        for (const row of await prepare(
+            "grammar-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "grammar-resource-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "x y; import.source('resource');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+    for (const row of await prepare(
+        "grammar-asi",
+        "",
+        "var using=1;using\nusing=2;assert.sameValue(using,2);",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
+test("loop context errors distinguish for-of and for-await-of grammar", async () => {
+    for (const [index, source] of [
+        "for await(x of[]){}",
+        "async function f(){for await(x in{}){}}",
+        "async function f(){for await(;;){}}",
+        "for(async of[]){}",
+    ].entries()) {
+        for (const row of await prepare(
+            "loop-context-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "control-flow");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "loop-context-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "for await(x of[]){} import.source('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+    for (const row of await prepare(
+        "loop-context-valid",
+        "",
+        "var async;for((async) of[2]){}assert.sameValue(async,2);",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
+test("for-in initializers execute only in sloppy code", async () => {
+    for (const source of [
+        "'use strict';print('must not run');for(var x=1 in{}){}",
+        "print('must not run');class C{m(){for(var x=1 in{}){}}}",
+    ]) {
+        for (const row of await prepare(
+            "strict-for-in-initializer",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "sloppy-for-in-initializer",
+        "flags: [noStrict]",
+        "var seen='';for(var x=(seen+='i',7) in(seen+=x,{a:1}))seen+=x;assert.sameValue(seen,'i7a');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+    for (const row of await prepare(
+        "for-in-initializer-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "'use strict';for(var x=import.source('x') in{}){}",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("declaration grammar errors retain all loop-head expressions for auditing", async () => {
+    for (const source of [
+        "const x;",
+        "var [x];",
+        "let {x};",
+        "for(var x,y of[]){}",
+        "for(let x=1 in{}){}",
+        "for(const [x]=[] of[]){}",
+        "async function f(){for await(var [x]=[] of[]){}}",
+    ]) {
+        for (const row of await prepare(
+            "declaration-grammar-error",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const source of [
+        "for(var x=import.source('x'),y of[]){}",
+        "let {x=import.source('x')};",
+    ]) {
+        for (const row of await prepare(
+            "declaration-grammar-veto",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            assert.equal((await executeTest(row, execution)).status, "unsupported");
+        }
+    }
+});
+
+test("string and comment boundaries are certified without executing malformed tokens", async () => {
+    for (const source of [
+        "'unfinished",
+        "var x='a\nb';",
+        'var x="a\rb";',
+        "'dangling\\",
+        "/*unfinished",
+        "function f(){/*unfinished",
+    ]) {
+        for (const row of await prepare(
+            "lexical-boundary-error",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const source of [
+        "import.source('x');'unfinished",
+        "'a\nb';import.source('x');",
+        "function f(){import.source('veto');/*unfinished",
+    ]) {
+        for (const row of await prepare(
+            "lexical-boundary-veto",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            source,
+        )) {
+            assert.equal((await executeTest(row, execution)).status, "unsupported");
+        }
+    }
+});
+
+test("object property grammar rejects private names and malformed methods before execution", async () => {
+    for (const source of [
+        "({#x(){}});",
+        "({async *#x(){}});",
+        "class C{#x;field={get #x(){}}}",
+        "({1});",
+        "({[x]});",
+        "({get x:1});",
+        "({*x:1});",
+    ]) {
+        for (const row of await prepare(
+            "object-grammar-error",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "grammar-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "object-grammar-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "({#x(){import.source('x')}});",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("sloppy eval parameter conflicts occur during function initialization", async () => {
+    for (const source of [
+        "function f(a=eval('var a=42')){}f();",
+        "var f=(a=eval('var a=42'))=>0;f();",
+        "function* f(a=eval('var a=42')){}f();",
+        "async function* f(a=eval('var a=42')){}f();",
+    ]) {
+        for (const row of await prepare(
+            "eval-parameter-conflict",
+            "flags: [noStrict]\nnegative:\n  phase: runtime\n  type: SyntaxError",
+            source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.testBodyEvaluated, true);
+        }
+    }
+    for (const row of await prepare(
+        "eval-parameter-shadowing",
+        "flags: [noStrict]",
+        "function f(a=eval('var q=1'),read=()=>q){var q=2;assert.sameValue(read(),1);assert.sameValue(q,2)}f();",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+});
+
+test("token auditing also traverses covered grammar errors", async () => {
+    for (const source of ["'''", "const x;0x;", "({a:0x b:2});", "({#x(){}});'\\x';"]) {
+        for (const row of await prepare(
+            "mixed-token-grammar",
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "token-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "mixed-token-grammar-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "const x;'\\x';import.source('x');",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("rest and destructuring errors retain parse-only provenance", async () => {
+    for (const [index, source] of [
+        "var [...x=[]]=[];",
+        "var [...x,y]=[];",
+        "var {...x,y}={};",
+        "function f(...x,){}",
+        "(...x=[])=>0;",
+        "[f()]=[];",
+        "([...x=[]])=>0;",
+        "([...{x}=[]]=[])=>0;",
+        "async({...x={}})=>0;",
+    ].entries()) {
+        for (const row of await prepare(
+            "pattern-error-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not run');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", JSON.stringify({ source, result }));
+            assert.equal(result.observation.result.ruleCode, "pattern-syntax");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "pattern-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        "var [...x=import.source('x')]=[];",
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
+    }
+});
+
+test("Test262 print exposes synchronous output and preserves conversion and realm behavior", async () => {
+    const rows = await prepare(
+        "host-print",
+        "",
+        `
+        var descriptor = Object.getOwnPropertyDescriptor(globalThis, 'print');
+        assert.sameValue(descriptor.writable, true);
+        assert.sameValue(descriptor.enumerable, false);
+        assert.sameValue(descriptor.configurable, true);
+        assert.sameValue(print.length, 1);
+        var converted = 0;
+        var message = { [Symbol.toPrimitive]: function(hint) {
+            assert.sameValue(hint, 'string'); converted++; return 'root';
+        }};
+        var ignored = { toString: function() { throw new Test262Error('extra argument converted'); } };
+        assert.sameValue(print(message, ignored), undefined);
+        assert.sameValue(converted, 1);
+        assert.throws(RangeError, function() { print({ toString: function() { throw new RangeError(); } }); });
+        assert.throws(TypeError, function() { print(Symbol()); });
+        var other = $262.createRealm();
+        assert.sameValue(Object.getPrototypeOf(other.global.print), other.global.Function.prototype);
+        other.global.print('child');
+        print();
+    `,
+    );
+    for (const row of rows) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass", JSON.stringify(result));
+        assert.equal(result.output.replaceAll("\r\n", "\n"), "root\nchild\nundefined\n");
     }
 });
 
@@ -309,7 +872,8 @@ test("raw tests receive no harness; unsupported profiles retain variants", async
     assert.ok(skipped.every((row) => row.status === "skip" && row.reason.includes("WeakRef")));
     const module = await prepare("module", "flags: [module]", "export default 1;");
     assert.equal(module[0].variant, "module");
-    assert.equal(module[0].status, "skip");
+    assert.equal(module[0].status, undefined);
+    assert.equal(module[0].inputs.length, 3);
     assert.equal(
         skipReason({ flags: [], features: ["unknown-new-feature"] }, "test/a.js", policy),
         null,
@@ -358,10 +922,16 @@ test("async planning loads completion before includes and retains unsupported ho
             "profile:test262-host-services",
         ],
         ["unflagged-done", "[]", "$DONE();", "profile:test262-host-services"],
-        ["async-module", "[async, module]", "$DONE();", "profile:module"],
+        ["async-module", "[async, module]", "$DONE();", null],
         ["async-agent", "[async, CanBlockIsTrue]", "$DONE();", "profile:CanBlockIsTrue"],
     ]) {
         const skipped = await prepare(name, `flags: ${flags}`, source);
+        if (reason === null) {
+            assert.equal(skipped.length, 1);
+            assert.equal(skipped[0].status, undefined);
+            assert.equal(skipped[0].inputs.length, 4);
+            continue;
+        }
         assert.ok(
             skipped.every((row) => row.status === "skip" && row.reason === reason),
             name,
@@ -547,8 +1117,10 @@ test("async results are bound to the requested action and validate failure prove
 
 test("current corpus raw modules and CR-only metadata preserve source bytes", async () => {
     const module = await prepare("raw-module", "flags: [module, raw]", "#!");
-    assert.equal(module[0].status, "skip");
+    assert.equal(module[0].status, undefined);
     assert.equal(module[0].variant, "module");
+    assert.equal(module[0].inputs.length, 1);
+    assert.ok(module[0].inputs[0].text.endsWith("#!"));
     const text = "/*---\rdescription: CR-only source\rflags: [noStrict]\r---*/\r1;";
     await writeFile(join(corpus, "test/cr.js"), text);
     const rows = await store.prepare("test/cr.js", policy);
@@ -776,9 +1348,9 @@ test("binding identifier certification respects strictness, context, and complet
         }
     }
     for (const [index, source] of [
-        'var enum; import("x");',
+        'var enum; import.source("x");',
         '"use strict"; var eval; @',
-        "async (await) => 0; var broken = ;",
+        "async (await) => 0; import.source('uncovered-expression');",
         "var enum; let x; let x;",
     ].entries()) {
         for (const row of await prepare(
@@ -831,10 +1403,28 @@ test("declaration conflict certification preserves scope boundaries and sloppy A
             assert.equal((await executeTest(row, execution)).status, "pass", source);
         }
     }
+    const duplicateFunctions =
+        "{ function f() { return 1; } function f() { return 2; } assert.sameValue(f(), 2); } assert.sameValue(f(), 2);";
+    for (const row of await prepare(
+        "conflict-sloppy-block",
+        "flags: [noStrict]",
+        duplicateFunctions,
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "pass");
+    }
+    for (const row of await prepare(
+        "conflict-strict-block",
+        "flags: [onlyStrict]\nnegative:\n  phase: parse\n  type: SyntaxError",
+        duplicateFunctions,
+    )) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass");
+        assert.equal(result.observation.testBodyEvaluated, false);
+    }
     for (const [index, source] of [
-        'let x; let x; import("x");',
+        'let x; let x; import.source("x");',
         "let x; let x; @",
-        "{ function f() {} function f() {} }",
+        '{ function f() {} function f() {} } import.source("veto");',
         "let x; let x; try {} catch (e) { let e; }",
     ].entries()) {
         for (const row of await prepare(
@@ -844,6 +1434,36 @@ test("declaration conflict certification preserves scope boundaries and sloppy A
         )) {
             assert.equal((await executeTest(row, execution)).status, "unsupported", source);
         }
+    }
+});
+
+test("class early errors retain parse-only provenance and complete-source vetoes", async () => {
+    const invalid = [
+        "class C { constructor(){} constructor(){} }",
+        "class C { async constructor(){} }",
+        "class C { static prototype(){} }",
+        "class C { constructor = print('must not execute'); }",
+        "class C { static constructor; }",
+    ];
+    for (const [index, source] of invalid.entries()) {
+        for (const row of await prepare(
+            "class-invalid-" + index,
+            "negative:\n  phase: parse\n  type: SyntaxError",
+            "print('must not execute');" + source,
+        )) {
+            const result = await executeTest(row, execution);
+            assert.equal(result.status, "pass", source + JSON.stringify(result));
+            assert.equal(result.observation.result.ruleCode, "class-definition");
+            assert.equal(result.observation.testBodyEvaluated, false);
+            assert.equal(result.output, "");
+        }
+    }
+    for (const row of await prepare(
+        "class-veto",
+        "negative:\n  phase: parse\n  type: SyntaxError",
+        'class C {constructor;} import.source("x");',
+    )) {
+        assert.equal((await executeTest(row, execution)).status, "unsupported");
     }
 });
 

@@ -14,6 +14,8 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/lexer.ts`, `src/parser.ts`, `src/syntax.ts` | Tokens, grammar and syntax trees. |
 | `src/script-record.ts` | Parse and check a script before execution. |
 | `src/script-execution.ts` | Create a session and evaluate a prepared script. |
+| `src/module-record.ts`, `src/module-linker.ts`, `src/module-evaluation.ts` | Prepare Module code, resolve live bindings, link cycles and evaluate graphs with top-level await. |
+| `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON and text modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |
 | `src/script-associations.ts` | Validate parser/declaration identities before retaining executable state. |
 | `src/script-continuation.ts` | Suspended generator and async execution frame types. |
@@ -70,14 +72,15 @@ measurement is **83,484 / 103,352 (80.78%, 2026-12-04)**, including skips.
 | Generators and async | Implemented within scope | Generators, async functions, async generators and for-await-of. The corpus runner supports Test262 async completion and bounded guest job draining; agents remain unavailable. |
 | Core builtins | Implemented | Objects, arrays, Number, BigInt, strings, symbols, Map, Set (including algebra and relationship methods), iterators, JSON (including rawJSON/isRawJSON and reviver source context) and Reflect. |
 | Proxy | Implemented within scope | All essential traps, revocation, target invariants, receiver forwarding, callable/constructible targets and array branding. Forwarding shares the execution depth budget. |
-| Iterator helpers | Partial | Public Iterator, Iterator.from, lazy map/filter/flatMap/take/drop/chunks/windows and eager toArray, forEach, some, every, find, reduce, includes and join. Iterator disposal is implemented; Iterator.zip and zipKeyed are not yet implemented. |
-| Error objects | Implemented | Standard error constructors, AggregateError and SuppressedError. |
-| Explicit resource management | Partial | Synchronous DisposableStack, including use, adopt, defer, move and disposal with suppressed errors. No using/await using declarations or AsyncDisposableStack. |
+| Iterator helpers | Implemented within scope | Public Iterator, Iterator.from, concat, zip and zipKeyed, lazy map/filter/flatMap/take/drop/chunks/windows and eager toArray, forEach, some, every, find, reduce, includes and join. Iterator disposal and shortest/longest/strict zip modes are implemented; large test matrices can exhaust the execution budget. |
+| Error objects | Implemented | Standard error constructors, AggregateError, SuppressedError and the stack accessor. Stack strings retain the intrinsic error type and guest creation line/column; they do not currently include full caller chains, source filenames or async ancestry. |
+| Explicit resource management | Implemented within scope | using and await using declarations, DisposableStack and AsyncDisposableStack, including suppressed errors and asynchronous disposal. |
 | Date and Temporal | Implemented within scope | Date defaults to UTC with selectable pinned IANA zones; Temporal supports ISO-calendar operations. |
-| RegExp | Partial | Unicode mode, property escapes, backreferences, lookaround, scoped modifiers, RegExp.escape and legacy compile/static accessors; no Unicode sets. |
+| RegExp | Implemented within scope | Unicode and Unicode-set modes, character and string properties, set operations, backreferences, lookaround, scoped modifiers, RegExp.escape and legacy compile/static accessors. Large quantifiers use counted loops; parsing and backtracking remain budgeted. |
 | WeakMap and WeakSet | Partial | Patched native compiler typed weak storage; no weak symbol keys. |
 | Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed and resizable buffers, transfer/detachment, views over the same buffer, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. SharedArrayBuffer, Atomics and immutable buffers remain unavailable. |
-| Modules and Intl | Unsupported | Explicitly skipped by the corpus runner. |
+| Modules | Implemented within scope | Static imports/exports, live bindings, cycles, namespaces, import.meta, dynamic import and top-level await. Hosts supply resolution and source reads; JSON and text imports use separate format caches. Deferred/source-phase imports, byte imports and ShadowRealm remain unavailable. The CLI selects Script code; the embedding API and Test262 host support Module code. |
+| Intl | Unsupported | Explicitly skipped by the corpus runner. |
 | WeakRef and FinalizationRegistry | Unsupported | Explicit feature skips in the corpus runner. |
 | Shared memory and Atomics | Unsupported | Explicit feature skips; no agent/shared-memory services. |
 | Browser and Node host APIs | Unavailable to guests | No DOM, browser event loop, filesystem, network or Node API. |

@@ -1,3 +1,7 @@
+import {
+    asyncHostContract,
+    moduleDriverContract,
+} from "./test-support/driver-contract-amendments.mjs";
 import { readFixtureFileSync as readFileSync } from "./test-support/fixture-files.mjs";
 import { sourceStructure } from "./test-support/source-structure.mjs";
 import test from "node:test";
@@ -177,17 +181,17 @@ test("approved closure: every forbidden neighbor remains rejected in both bounda
         reject(r);
     }
 });
-test("approved closure: exactly the reviewed C predicates and D2/D4 rules and array and JSON capabilities changed from accepted base", () => {
+test("approved closure: exactly the reviewed predicates, rules, capabilities and async host additions changed from accepted base", () => {
     const from =
         "need(b.action==='execute' && op.phase!=='parse' && ['resource-limit','unsupported-operation'].includes(o.kind));";
     const to =
         "need((b.action==='execute' || op.stage==='harness') && op.phase!=='parse' && ['resource-limit','unsupported-operation'].includes(o.kind));";
     const ruleFrom = "ruleCode:one(['return-outside-function'])";
     const ruleTo =
-        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','declaration-conflict','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape'])";
+        "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','declaration-conflict','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape','class-definition','formal-parameters','declaration-statement','expression-syntax','pattern-syntax','token-syntax','grammar-syntax','control-flow'])";
     const runtimeFrom = "'runtime.map-species']",
         runtimeTo =
-            "'runtime.map-species','runtime.splice-species','runtime.json-reviver','runtime.slice-species','runtime.concat-species','runtime.filter-species','runtime.flat-species','runtime.flatmap-species','runtime.dynamic-function-source','runtime.eval-source','runtime.regexp-pattern','runtime.temporal-time-zone','runtime.weak-symbol-key']";
+            "'runtime.map-species','runtime.splice-species','runtime.json-reviver','runtime.slice-species','runtime.concat-species','runtime.filter-species','runtime.flat-species','runtime.flatmap-species','runtime.module-source','runtime.dynamic-function-source','runtime.eval-source','runtime.regexp-pattern','runtime.temporal-time-zone','runtime.weak-symbol-key']";
     const vocabulary = readFileSync(
         new URL("runtime-capability-codes.mjs", import.meta.url),
         "utf8",
@@ -241,15 +245,15 @@ test("approved closure: exactly the reviewed C predicates and D2/D4 rules and ar
         const phaseFrom =
             "need(['source-units','parse-depth'].includes(o.guardCode)===(op.phase==='parse'));";
         assert.equal(expected.split(phaseFrom).length, 2);
-        assert.deepEqual(
-            sourceStructure(actual),
-            sourceStructure(
-                expected
-                    .replace(expectedDeclaration, "")
-                    .replace(guardDeclaration, "")
-                    .replace(phaseFrom, "need(guardPhaseAllowed(o.guardCode,op.phase));") + suffix,
-            ),
-        );
+        let amended =
+            expected
+                .replace(expectedDeclaration, "")
+                .replace(guardDeclaration, "")
+                .replace(phaseFrom, "need(guardPhaseAllowed(o.guardCode,op.phase));") + suffix;
+        if (name === "script-driver-result.mjs") {
+            amended = moduleDriverContract(asyncHostContract(amended));
+        }
+        assert.deepEqual(sourceStructure(actual), sourceStructure(amended));
         assert.equal(
             createHash("sha256").update(suffix).digest("hex"),
             name === "script-result.mjs"

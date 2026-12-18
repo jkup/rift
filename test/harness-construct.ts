@@ -587,7 +587,37 @@ for (const source of negatives) {
         const s = createScriptSession();
         const prefix = strict ? '"use strict";' : "";
         const p = prepareBoundedScript({ id: "N", text: prefix + "out(9);" + source }, r);
-        if (source === "new (function named(){})();") {
+        if (source === "new new C();") {
+            check(
+                p.kind === "ready" && out.length === 0 && s.inspect().steps === 0,
+                "nested construction preparation is inert",
+            );
+            const result = run(
+                prefix + "function C(){return function D(){this.x=7}}" + source,
+                r,
+                s,
+            );
+            check(
+                result.type === "normal" && result.value.kind === "object",
+                "nested construction",
+            );
+            if (result.type === "normal") {
+                define(r, "nested", result.value);
+                expect(
+                    run("nested.x;", r, s),
+                    number(7),
+                    "inner constructor supplies outer target",
+                );
+            }
+            throws(run(prefix + "function B(){}new new B();", r, s), "TypeError");
+            check(
+                prepareBoundedScript(
+                    { id: "nested-veto", text: source + "import.source('veto');" },
+                    r,
+                ).kind !== "ready",
+                "nested construction retains whole-source veto",
+            );
+        } else if (source === "new (function named(){})();") {
             check(
                 p.kind === "ready" && out.length === 0 && s.inspect().steps === 0,
                 "named constructor prepares",
@@ -626,6 +656,16 @@ for (const source of negatives) {
                 run("new C() instanceof C;", r, s),
                 { kind: "boolean", value: true },
                 "new.target constructor executes",
+            );
+        } else if (source === "new C();with(o){}" && !strict) {
+            check(
+                p.kind === "ready" && out.length === 0 && s.inspect().steps === 0,
+                "with after constructor prepares",
+            );
+            expect(
+                run("function C(){}var o={};" + source, r, s),
+                UNDEFINED,
+                "with after constructor executes",
             );
         } else if (source === "new C();eval('1');") {
             check(

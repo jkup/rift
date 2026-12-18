@@ -80,7 +80,10 @@ if (legacy.arrayPrototype.getOwnProperty(wellKnownUnscopables) !== undefined) {
     throw new Error("legacy property changed");
 }
 const withStatement = prepareBoundedScript({ id: "with-boundary", text: "with([]){}" }, first);
-if (withStatement.kind === "ready") {
-    throw new Error("unexpected with-statement admission");
+if (withStatement.kind !== "ready") {
+    throw new Error("with-statement preparation");
+}
+if (evaluateScript(createScriptSession(), withStatement.record).completion.type !== "normal") {
+    throw new Error("with-statement execution");
 }
 console.log("array unscopables passed");

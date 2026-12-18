@@ -197,7 +197,7 @@ console.log("PASS A02");
             keysEqual(
                 p,
                 name === "Error"
-                    ? ["name", "message", "constructor", "toString"]
+                    ? ["name", "message", "stack", "constructor", "toString"]
                     : ["name", "message", "constructor"],
             ),
             "complete prototype keys",

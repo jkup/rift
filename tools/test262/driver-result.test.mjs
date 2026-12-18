@@ -66,6 +66,7 @@ test("T07 mode, body, stage and location must describe a possible driver operati
             "runtime.filter-species",
             "runtime.flat-species",
             "runtime.flatmap-species",
+            "runtime.module-source",
             "runtime.dynamic-function-source",
             "runtime.eval-source",
             "runtime.regexp-pattern",

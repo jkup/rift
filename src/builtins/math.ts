@@ -1,3 +1,4 @@
+import { registerPreciseSum } from "./math-sum.js";
 import type { Realm } from "../realm.js";
 import { toPrimitive } from "../primitive-conversion.js";
 import { toNumber, type NumberCompletion } from "../conversion.js";
@@ -45,6 +46,7 @@ function createMathObject(realm: Realm): GuestObject {
         value: { kind: "string", value: "Math" },
         configurable: true,
     });
+    registerPreciseSum(realm, object);
     return object;
 }
 

@@ -1,3 +1,4 @@
+import { registerKeyedPromises } from "./promise-keyed.js";
 import type { Realm } from "../realm.js";
 import { arrayFromList } from "../array-create.js";
 import {
@@ -190,6 +191,7 @@ function performCombinator(
 }
 
 export function registerPromiseCombinators(realm: Realm, constructor: GuestObject): void {
+    registerKeyedPromises(realm, constructor);
     for (const name of ["all", "allSettled", "any", "race"] as const) {
         realm.registerBuiltin(
             constructor,

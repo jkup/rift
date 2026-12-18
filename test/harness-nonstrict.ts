@@ -675,6 +675,9 @@ for (const source of negatives) {
         expect(run(source, r), UNDEFINED, "original duplicate function executes");
         expect(run("f(1,7);", r), UNDEFINED, "empty duplicate function returns undefined");
         expect(run("f.length;", r), { kind: "number", value: 2 }, "duplicate function length");
+    } else if (source === "with(o){}") {
+        check(p.kind === "ready", "with prepares");
+        expect(run("var o={};" + source, r), UNDEFINED, "with executes");
     } else if (source === "eval('1');") {
         check(p.kind === "ready", "eval prepares");
         expect(run(source, r), { kind: "number", value: 1 }, "eval executes");
@@ -1548,8 +1551,8 @@ for (const strict of [false, true]) {
         );
     check(
         p.kind === "blocked" &&
-            p.rejection.kind === "unsupported-syntax" &&
-            p.rejection.capabilityCode === "parse.delete-identifier",
+            p.rejection.kind === "syntax-error" &&
+            p.rejection.ruleCode === "expression-syntax",
         "const tail exposes strict delete rejection",
     );
     check(

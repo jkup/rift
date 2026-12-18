@@ -8,7 +8,7 @@ export function lineTerminator(c: string): boolean {
 export function commentEnd(
     source: string,
     start: number,
-    script: boolean,
+    script: boolean | "module",
     lineHasToken: boolean,
 ): number {
     if (source.startsWith("/*", start)) {
@@ -17,9 +17,9 @@ export function commentEnd(
     }
     const singleLine =
         source.startsWith("//", start) ||
-        (script && start === 0 && source.startsWith("#!", start)) ||
-        (script && source.startsWith("<!--", start)) ||
-        (script && !lineHasToken && source.startsWith("-->", start));
+        (script !== false && start === 0 && source.startsWith("#!", start)) ||
+        (script === true && source.startsWith("<!--", start)) ||
+        (script === true && !lineHasToken && source.startsWith("-->", start));
     if (!singleLine) {
         return start;
     }

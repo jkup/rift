@@ -43,3 +43,16 @@ export function scriptSourceSite(
     }
     return { unitId, realmId, location: { line: snapshot.loc.line, column: snapshot.loc.column } };
 }
+
+export function verifyScriptCleanup(session: ScriptSession, previousSteps: number): number {
+    const state = session.inspect();
+    if (
+        state.active !== null ||
+        state.calls !== 0 ||
+        state.depth !== 0 ||
+        state.steps < previousSteps
+    ) {
+        throw new Error("Script cleanup/budget");
+    }
+    return state.steps;
+}

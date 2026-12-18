@@ -11,16 +11,17 @@ Rift parses JavaScript into a syntax tree and walks that tree to execute it. It
 implements its own values, objects, scopes and control flow. The same TypeScript
 source runs under Node.js or compiles to a native executable with ScriptC.
 
-Rift is a work in progress. It runs JavaScript scripts, but does not support
-modules (`import`/`export`) or provide Node.js or browser APIs such as filesystem
-access, networking or the DOM. See [supported features and limits](docs/architecture.md#supported-features-and-limits)
+Rift is a work in progress. It runs JavaScript scripts and supports ES modules
+through its embedding and Test262 hosts. The CLI currently selects the Script
+parse goal. Guests have no Node.js or browser APIs such as filesystem access,
+networking or the DOM. See [supported features and limits](docs/architecture.md#supported-features-and-limits)
 for supported JavaScript features and other known gaps.
 The current source includes ArrayBuffer, DataView and all twelve typed-array
 constructors, with resizable buffers, transfer/detachment and Uint8Array base64/hex
 methods. The Test262 runner also supports async completion, cross-realm evaluation and buffer detachment.
 
-The latest full **Windows x64 native** Test262 run (2026-12-04, source `f350477e`)
-passed **83,484 / 103,352 variants (80.78%)**, including skips in the denominator.
+The latest full **Windows x64 native** Test262 run (2026-12-06, source `618e2182`)
+passed **92,459 / 103,352 variants (89.46%)**, including skips in the denominator.
 Conformance remains incomplete, with 0 driver crashes in this run. The
 [current support tables and limitations](docs/test262.md) report every outcome
 by API and language area; this score does not describe older release binaries.

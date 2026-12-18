@@ -1,8 +1,10 @@
+import type { RegExpClassSet } from "./regexp-class-set-types.js";
 export type RegExpClassPart =
     | { kind: "range"; from: number; to: number }
     | { kind: "property"; index: number; inverted: boolean }
     | { kind: "builtin"; name: "digit" | "word" | "space"; inverted: boolean };
 export type RegExpAtom =
+    | { kind: "class-set"; set: RegExpClassSet; mayContainStrings: boolean }
     | { kind: "character"; value: number }
     | { kind: "dot" }
     | { kind: "backreference"; index: number }

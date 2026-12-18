@@ -281,7 +281,7 @@
             "filename": "src/host/script-observation.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 1145
+            "value": 1137
         },
         {
             "filename": "src/host/script-observation.ts",
@@ -305,103 +305,55 @@
             "filename": "src/lexer.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 742
+            "value": 693
         },
         {
             "filename": "src/lexer.ts",
             "name": "createLexer",
             "rule": "functionLines",
-            "value": 681
+            "value": 638
         },
         {
             "filename": "src/lexer.ts",
             "name": "createLexer.templatePart",
             "rule": "functionLines",
-            "value": 110
+            "value": 106
         },
         {
             "filename": "src/lexer.ts",
             "name": "createLexer.next",
             "rule": "functionLines",
-            "value": 387
-        },
-        {
-            "filename": "src/lexer.ts",
-            "name": "createLexer.next",
-            "rule": "depth",
-            "value": 7
+            "value": 259
         },
         {
             "filename": "src/parser.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 4536
+            "value": 2860
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.statementInner.callback",
             "rule": "functionLines",
-            "value": 450
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.statementInner.callback",
-            "rule": "depth",
-            "value": 5
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.declarationList.callback",
-            "rule": "functionLines",
-            "value": 149
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.admitGeneratorExpression.callback",
-            "rule": "functionLines",
-            "value": 270
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.admitGeneratorExpression.callback",
-            "rule": "depth",
-            "value": 6
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.admitSuspendingBody.callback",
-            "rule": "functionLines",
-            "value": 116
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.admitSuspendingBody.callback",
-            "rule": "depth",
-            "value": 5
+            "value": 245
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.expression.callback",
             "rule": "functionLines",
-            "value": 347
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.expression.callback",
-            "rule": "depth",
-            "value": 6
+            "value": 277
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.classDefinition.callback",
             "rule": "functionLines",
-            "value": 193
+            "value": 154
         },
         {
             "filename": "src/parser.ts",
             "name": "Parser.objectExpression.callback",
             "rule": "functionLines",
-            "value": 173
+            "value": 103
         },
         {
             "filename": "src/parser.ts",
@@ -411,57 +363,33 @@
         },
         {
             "filename": "src/parser.ts",
-            "name": "Parser.parenthesizedExpression.callback",
-            "rule": "functionLines",
-            "value": 145
-        },
-        {
-            "filename": "src/parser.ts",
             "name": "Parser.primary.callback",
             "rule": "functionLines",
-            "value": 528
-        },
-        {
-            "filename": "src/parser.ts",
-            "name": "Parser.primary.callback",
-            "rule": "depth",
-            "value": 5
+            "value": 285
         },
         {
             "filename": "src/realm.ts",
             "name": "Realm.constructor.callback",
             "rule": "functionLines",
-            "value": 170
-        },
-        {
-            "filename": "src/regexp/regexp-matcher.ts",
-            "name": "<module>",
-            "rule": "fileLines",
-            "value": 659
-        },
-        {
-            "filename": "src/regexp/regexp-matcher.ts",
-            "name": "PatternCompiler.atom.callback",
-            "rule": "depth",
-            "value": 6
+            "value": 154
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",
             "name": "PatternMatcher.match.callback",
             "rule": "functionLines",
-            "value": 229
+            "value": 161
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",
             "name": "PatternMatcher.match.callback",
             "rule": "depth",
-            "value": 7
+            "value": 5
         },
         {
             "filename": "src/regexp/regexp-pattern-syntax.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 837
+            "value": 759
         },
         {
             "filename": "src/regexp/regexp-pattern-syntax.ts",
@@ -485,25 +413,25 @@
             "filename": "src/runtime.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 719
+            "value": 692
         },
         {
             "filename": "src/script-declarations.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2130
+            "value": 1902
         },
         {
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.visitStatement.callback",
             "rule": "functionLines",
-            "value": 291
+            "value": 273
         },
         {
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.visitExpression.callback",
             "rule": "functionLines",
-            "value": 209
+            "value": 192
         },
         {
             "filename": "src/script-declarations.ts",
@@ -515,31 +443,19 @@
             "filename": "src/script-declarations.ts",
             "name": "DeclarationCollector.project.callback",
             "rule": "functionLines",
-            "value": 250
-        },
-        {
-            "filename": "src/script-declarations.ts",
-            "name": "DeclarationCollector.legacyBlockFunctions.callback",
-            "rule": "depth",
-            "value": 5
-        },
-        {
-            "filename": "src/script-declarations.ts",
-            "name": "DeclarationCollector.audit.callback",
-            "rule": "functionLines",
-            "value": 102
+            "value": 170
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 11490
+            "value": 11228
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutableScript.materializeFunction.callback",
             "rule": "functionLines",
-            "value": 134
+            "value": 128
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -555,15 +471,9 @@
         },
         {
             "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.statementInner.callback",
-            "rule": "functionLines",
-            "value": 107
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.expression.callback#2",
             "rule": "functionLines",
-            "value": 415
+            "value": 410
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -581,19 +491,19 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.initializeClassElements.callback",
             "rule": "functionLines",
-            "value": 133
+            "value": 114
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.forEachBody.callback",
             "rule": "functionLines",
-            "value": 151
+            "value": 140
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.scriptStatement.callback",
             "rule": "functionLines",
-            "value": 741
+            "value": 634
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -617,7 +527,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.performEval.callback",
             "rule": "functionLines",
-            "value": 152
+            "value": 140
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -629,7 +539,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.evaluateSuspendingExpression.callback",
             "rule": "functionLines",
-            "value": 1596
+            "value": 1586
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -639,27 +549,21 @@
         },
         {
             "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.advancePatternTarget.callback",
-            "rule": "functionLines",
-            "value": 115
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.advancePattern.callback",
             "rule": "functionLines",
-            "value": 285
+            "value": 278
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.receiveSuspension.callback",
             "rule": "functionLines",
-            "value": 328
+            "value": 272
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.unwindContinuation.callback",
             "rule": "functionLines",
-            "value": 271
+            "value": 246
         },
         {
             "filename": "src/script-execution-internal.ts",

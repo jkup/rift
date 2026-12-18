@@ -16,6 +16,9 @@ import { toObject } from "../object-conversion.js";
 import { registerEagerIteratorMethods } from "./iterator-eager.js";
 import { registerIteratorFrom } from "./iterator-from.js";
 import { registerLazyIteratorMethods } from "./iterator-lazy.js";
+import { createIteratorHelperPrototype } from "./iterator-helper.js";
+import { registerIteratorConcat } from "./iterator-concat.js";
+import { registerIteratorZip } from "./iterator-zip.js";
 
 function disposeIterator(
     receiver: Value,
@@ -158,7 +161,10 @@ export function registerIterator(realm: Realm): void {
         configurable: true,
     });
     registerEagerIteratorMethods(realm);
-    registerLazyIteratorMethods(realm);
+    const helperPrototype = createIteratorHelperPrototype(realm);
+    registerLazyIteratorMethods(realm, helperPrototype);
+    registerIteratorConcat(realm, constructor, helperPrototype);
+    registerIteratorZip(realm, constructor, helperPrototype);
     registerIteratorFrom(realm, constructor);
     realm.defineScriptGlobal("Iterator", {
         value: { kind: "object", object: constructor },

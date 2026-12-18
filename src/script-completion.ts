@@ -2,6 +2,15 @@ import type { GeneratorYieldReceiver } from "./generator-yield-receiver.js";
 import type { Expr, Location } from "./syntax.js";
 import type { Value, ValueCompletion, ThrowCompletion } from "./runtime.js";
 
+export function guestThrow(value: Value, loc: Location): ThrowCompletion {
+    return {
+        type: "throw",
+        origin: { kind: "guest" },
+        value,
+        diagnostic: { phase: "runtime", name: "Uncaught", message: "guest throw", loc },
+    };
+}
+
 // Empty is statement bookkeeping, never a guest Value or legacy undefined.
 export type ScriptStatementPayload =
     | { readonly kind: "empty" }

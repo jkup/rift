@@ -4,6 +4,8 @@ import type { ScriptBindingReference, ScriptEnvironment } from "./script-environ
 import type { DestructuringPattern, Location, Stmt, SwitchStmt, ForStmt } from "./syntax.js";
 
 export type GeneratorYieldReceiver =
+    | { kind: "with-object"; body: Stmt; loc: Location }
+    | { kind: "invalid-call-target"; loc: Location }
     | { kind: "return" }
     | {
           kind: "declaration-pattern";
@@ -34,4 +36,10 @@ export type GeneratorYieldReceiver =
           loc: Location;
       }
     | { kind: "binding"; reference: ScriptBindingReference }
-    | { kind: "initialization"; environment: ScriptEnvironment; name: string; loc: Location };
+    | {
+          kind: "initialization";
+          environment: ScriptEnvironment;
+          name: string;
+          loc: Location;
+          disposal?: "sync" | "async";
+      };

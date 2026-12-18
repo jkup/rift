@@ -181,7 +181,7 @@ budget(
         loc,
     ),
 );
-for (const source of ["a{1000000000}", "(?:){1000000000}", "[\\u0000-\\uffff]"]) {
+for (const source of ["a".repeat(1000), "(?:)".repeat(1000), "[\\u0000-\\uffff]"]) {
     const parsed = parseRegExpPattern(source, context(), loc);
     if (parsed.kind !== "ready") {
         throw new Error("budget pattern parse");
@@ -197,6 +197,57 @@ for (const source of ["a{1000000000}", "(?:){1000000000}", "[\\u0000-\\uffff]"])
         "compile budget: " + source,
     );
 }
+expect("a{9007199254740991}", "a", null);
+expect("a{0,9007199254740991}", "aaaa", ["aaaa"]);
+expect("a{0,9007199254740991}?", "aaaa", [""]);
+expect("(a?){9}", "a", ["a", ""]);
+expect("(a?){1,9}", "a", ["a", "a"]);
+expect("(){0,9}", "", ["", undefined]);
+expect("(){9,12}", "", ["", ""]);
+expect("(?:(a)|(b)){0,9}", "ab", ["ab", undefined, "b"]);
+expect("(a{0,9}){0,9}b", "aaab", ["aaab", "aaa"]);
+expect("(?<=(a{1,9}))b", "aaab", ["b", "aaa"], 3);
+expect("(a{0,9})\\1", "aaaa", ["aaaa", "aa"]);
+expect("(?=(a{1,9}))a*b\\1", "aaabaa", ["aabaa", "aa"], 1);
+for (const source of ["a{1000000000}", "(?:){1000000000}"]) {
+    const parsed = parseRegExpPattern(source, context(), loc);
+    if (parsed.kind !== "ready") {
+        throw new Error("large repeat parse");
+    }
+    const compiled = compileRegExpPattern(
+        parsed.pattern,
+        { ignoreCase: false, multiline: false, dotAll: false },
+        context(100),
+        loc,
+    );
+    check(compiled.kind === "ready" && compiled.program.instructions.length < 10, "compact repeat");
+}
+budget(matchRegExp(program("(?:){1000000000}"), "", 0, false, context(100), loc));
+budget(matchRegExp(program("(a|aa){0,1000000000}b"), "a".repeat(40), 0, false, context(1000), loc));
+expect("(?:(?=(a+))a*b\\1|a+)", "aaaa", ["aaaa", undefined]);
+expect("(?!(a+))b|a+", "aaaa", ["aaaa", undefined]);
+expect("((?=(a{1,9}))a){1,9}b", "aaab", ["aaab", "a", "a"]);
+const captureRichInput = "a".repeat(2000) + "b";
+const captureRich = matchRegExp(
+    program("()".repeat(40) + "a*b"),
+    captureRichInput,
+    0,
+    false,
+    context(100000),
+    loc,
+);
+check(captureRich.kind === "match", "capture-rich matching stays within its work budget");
+if (captureRich.kind === "match") {
+    check(
+        captureRich.start === 0 && captureRich.end === captureRichInput.length,
+        "complete capture-rich match",
+    );
+    check(captureRich.captures.length === 82, "all capture slots retained");
+    for (let slot = 2; slot < captureRich.captures.length; slot++) {
+        check(captureRich.captures[slot] === 0, "empty leading capture retained");
+    }
+}
+budget(matchRegExp(program("(?:" + "()".repeat(40) + "a|b)"), "b", 0, false, context(180), loc));
 const reusable = program("(a|b)+");
 check(matchRegExp(reusable, "abba", 0, false, context(), loc).kind === "match", "first execution");
 check(

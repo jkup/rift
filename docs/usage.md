@@ -98,6 +98,55 @@ Job failures and resource stops must be checked as well as the script's completi
 The older `interpreter.ts` and `evaluator.ts` interfaces serve legacy regression
 tests and are not the starting point for new hosts.
 
+### Modules
+
+Module preparation and graph evaluation are available from `src/module-record.ts`.
+The host supplies resolution and source reads through `ModuleSourceHost`; the
+semantic core performs no filesystem or network I/O. For example, an in-memory
+host can load two modules with shared live bindings:
+
+```ts
+import { createScriptRealm, createScriptSession, drainScriptJobs } from "./src/script.js";
+import { prepareModule, evaluateModuleGraph } from "./src/module-record.js";
+import { ModuleSourceHost } from "./src/host/module-source-host.js";
+import type { ModuleRequest } from "./src/module-syntax.js";
+
+const files = new Map([
+    ["main.mjs", "import {value, next} from './counter.mjs'; next(); console.log(value);"],
+    ["counter.mjs", "export let value=1; export function next(){value++;}"],
+]);
+const realm = createScriptRealm((line: string) => console.log(line));
+new ModuleSourceHost(
+    realm,
+    (_referrer: string, request: ModuleRequest): string | null =>
+        request.specifier.startsWith("./") ? request.specifier.slice(2) : null,
+    (id: string): string | null => files.get(id) ?? null,
+).install();
+const prepared = prepareModule({ id: "main.mjs", text: files.get("main.mjs")! }, realm);
+if (prepared.kind !== "ready") {
+    throw new Error("Module preparation failed: " + prepared.kind);
+}
+const root = realm.modules.registerSource("main.mjs", prepared.record);
+const session = createScriptSession();
+const result = evaluateModuleGraph(session, root); // Prints 2.
+const jobs = drainScriptJobs(session);
+if (result.completion.type === "throw" || jobs.fatal || jobs.failures.length !== 0) {
+    throw new Error("Module execution failed");
+}
+```
+
+This example's resolver handles a flat in-memory directory. A filesystem host
+must canonicalize paths and define its own loading boundaries. Reuse a Realm to
+share module identity; separate Realms have separate caches. The source host
+requires `type: "json"` for `.json` files and accepts `type: "text"` for any file.
+Text imports expose the supplied string without parsing or executing it.
+
+Graphs with top-level await can remain pending when evaluation returns. Drain
+jobs, then use `inspectModuleEvaluation` from `src/script-throw-inspection.ts` to
+observe settlement without running the module again; `null` means still pending.
+Check the returned completion for rejection. `evaluateModuleObserved` from the
+same module retains dependency source locations for hosts that inspect throws.
+
 ## Validation
 
 The normal contributor checks are in [CONTRIBUTING.md](../CONTRIBUTING.md).

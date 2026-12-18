@@ -12,6 +12,16 @@ import type { ScriptResult } from "./script-observation-types.js";
 
 type AsyncCheckpoint = { result: ScriptResult; source: ScriptSourceSnapshot | null };
 
+export function drainTestJobs(session: ScriptSession): AsyncCheckpoint | null {
+    const drained = drainScriptJobs(session);
+    if (drained.failures.length === 0) {
+        return null;
+    }
+    // A fatal stop wins over an earlier ordinary job failure.
+    const index = drained.fatal ? drained.failures.length - 1 : 0;
+    return jobFailure(drained.failures[index]);
+}
+
 function jobFailure(failure: ScriptJobFailure): AsyncCheckpoint {
     const origin = failure.completion.origin;
     if (origin.kind === "resource-limit") {
@@ -82,13 +92,10 @@ export class AsyncTestCompletion {
     finish(session: ScriptSession): AsyncCheckpoint {
         // Never stop on the first completion: later jobs can fail, call $DONE
         // again, or exhaust the same budget used by harness and test evaluation.
-        const drained = drainScriptJobs(session);
-        if (drained.failures.length > 0) {
-            // A fatal stop must retain its resource/unsupported classification,
-            // even when an ordinary job failure preceded it.
-            const index = drained.fatal ? drained.failures.length - 1 : 0;
-            return jobFailure(drained.failures[index]);
-        }
+        return drainTestJobs(session) ?? this.check();
+    }
+
+    check(): AsyncCheckpoint {
         let result: ScriptResult = { kind: "normal" };
         if (this.failureMessage !== null) {
             result = {

@@ -1,0 +1,41 @@
+{
+  "version": "2.4.0",
+  "source": {
+    "url": "https://codeload.github.com/unicode-org/icu4x/tar.gz/refs/tags/icu%402.4.0",
+    "sha256": "a21796945e1f797157d18bba04a0458a4eb9e93e215e99fe654679f8ee9142d7",
+    "prefix": "icu4x-icu-2.4.0"
+  },
+  "libraries": {
+    "win32-x64": {
+      "triple": "x86_64-pc-windows-msvc",
+      "url": "https://github.com/unicode-org/icu4x/releases/download/icu%402.4.0/icu4x-2-static-with_data-x86_64-pc-windows-msvc",
+      "sha256": "776c98746b793ac36450e8e5f2c09a86b8a9e06da59e93341b125169d3d550f3"
+    },
+    "linux-x64": {
+      "triple": "x86_64-unknown-linux-gnu",
+      "url": "https://github.com/unicode-org/icu4x/releases/download/icu%402.4.0/icu4x-2-static-with_data-x86_64-unknown-linux-gnu",
+      "sha256": "e2537db56bd55147cda4e054700822db29067283f5cc28bf2bc54b56eaf7ffc0"
+    },
+    "darwin-x64": {
+      "triple": "x86_64-apple-darwin",
+      "url": "https://github.com/unicode-org/icu4x/releases/download/icu%402.4.0/icu4x-2-static-with_data-x86_64-apple-darwin",
+      "sha256": "6516c5083ae4493aa81afd7cad334a2c70587add286ad29033d593252c2c4d69"
+    },
+    "darwin-arm64": {
+      "triple": "aarch64-apple-darwin",
+      "url": "https://github.com/unicode-org/icu4x/releases/download/icu%402.4.0/icu4x-2-static-with_data-aarch64-apple-darwin",
+      "sha256": "2e5f3526ecd72ec99700e2c12651320f4a3800633e1e105abc6d0f317228814d"
+    }
+  },
+  "node": {
+    "version": "24.22.0",
+    "headers": {
+      "url": "https://nodejs.org/dist/v24.22.0/node-v24.22.0-headers.tar.gz",
+      "sha256": "00e9f08b9057f9f5428387a5ffd496e53f274565b40b144b7ba876700755352a"
+    },
+    "windowsLibrary": {
+      "url": "https://nodejs.org/dist/v24.22.0/win-x64/node.lib",
+      "sha256": "a0a84aa03917b578d286010b7521837e9ff1136ffb2e4a406c14316c33fd06f7"
+    }
+  }
+}

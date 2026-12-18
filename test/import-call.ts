@@ -1,0 +1,252 @@
+import { ModuleSourceHost } from "../src/host/module-source-host.js";
+import { prepareBoundedScript } from "../src/script-record.js";
+import { prepareModule, evaluateModuleGraph } from "../src/module-record.js";
+import { createScriptSession, evaluateScript, drainScriptJobs } from "../src/script-execution.js";
+import { Realm } from "../src/realm.js";
+import type { ModuleRequest } from "../src/module-syntax.js";
+
+function check(ok: boolean, label: string): void {
+    if (!ok) {
+        throw new Error(label);
+    }
+}
+const realm = new Realm((_line: string) => {}, "script");
+const session = createScriptSession({ maxSteps: 1000000, maxCalls: 64 });
+const sources = new Map<string, string>();
+const referrers: string[] = [];
+let reads = 0;
+const host = new ModuleSourceHost(
+    realm,
+    (referrer: string, request: ModuleRequest): string | null => {
+        referrers.push(referrer);
+        return request.specifier;
+    },
+    (id: string): string | null => {
+        reads++;
+        return sources.get(id) ?? null;
+    },
+);
+host.install();
+function run(text: string, id = "entry"): void {
+    const prepared = prepareBoundedScript({ id, text }, realm);
+    if (prepared.kind !== "ready") {
+        throw new Error("prepare: " + text);
+    }
+    const result = evaluateScript(session, prepared.record).completion;
+    check(result.type === "normal" && result.value.kind === "boolean" && result.value.value, text);
+}
+function jobs(): void {
+    const drained = drainScriptJobs(session);
+    check(!drained.fatal && drained.failures.length === 0, "import jobs");
+}
+sources.set(
+    "counter",
+    "globalThis.events.push('body'); export let count=1; export function inc(){count++;}",
+);
+run(
+    "var events=[], ns, ns2; var p=import('counter').then(x=>{ns=x;events.push('then');}); events.push('after'); events.join(',')==='after'",
+);
+check(reads === 1, "synchronous source load");
+jobs();
+run("events.join(',')==='after,body,then' && ns.count===1 && Object.getPrototypeOf(ns)===null");
+run("import('counter',).then(x=>ns2=x); true");
+jobs();
+run("ns===ns2 && (ns.inc(),ns2.count===2)");
+check(reads === 1, "cached identity and once-only evaluation");
+
+run(
+    "var marker={}, caught=false; try{import((()=>{throw marker;})());}catch(e){caught=e===marker;} caught",
+);
+run(
+    "var coercions=0; caught=false; try{import({toString(){coercions++;return 'counter';}},(()=>{throw marker;})());}catch(e){caught=e===marker;} caught && coercions===0",
+);
+run(
+    "var rejected, sync=false; try{import({toString(){throw marker;}}).catch(e=>rejected=e);}catch(e){sync=true;} !sync && rejected===undefined",
+);
+jobs();
+run("rejected===marker");
+run(
+    "events=[]; import({toString(){events.push('string');return 'counter';}},(events.push('options'),{get with(){events.push('with');return {};}})); events.join(',')==='options,string,with'",
+);
+jobs();
+run(
+    "var failures=0; for(const o of [null,0,'',true,Symbol(),1n]){import('counter',o).catch(e=>{if(e instanceof TypeError)failures++;});} true",
+);
+jobs();
+run("failures===6");
+run(
+    "events=[]; rejected=undefined; import('counter',{with:{get a(){events.push('a');return 0;},get b(){events.push('b');throw marker;}}}).catch(e=>rejected=e); events.join(',')==='a,b'",
+);
+jobs();
+run("rejected===marker");
+run(
+    "var symbolRead=false; var attrs={}; Object.defineProperty(attrs,'hidden',{get(){throw marker;}}); attrs[Symbol()]={}; import('counter',{with:attrs}); true",
+);
+jobs();
+run("rejected=undefined; import('counter',{with:{unknown:'x'}}).catch(e=>rejected=e); true");
+jobs();
+run("rejected instanceof TypeError");
+run("rejected=undefined; import(Symbol()).catch(e=>rejected=e); true");
+jobs();
+run("rejected instanceof TypeError");
+run("rejected=undefined; import('missing').catch(e=>rejected=e); true");
+jobs();
+run("rejected instanceof TypeError");
+sources.set("throws", "throw globalThis.marker;");
+run("rejected=undefined; import('throws').catch(e=>rejected=e); true");
+jobs();
+run("rejected===marker");
+sources.set("invalid", "let duplicate; let duplicate;");
+run("rejected=undefined; import('invalid').catch(e=>rejected=e); true");
+jobs();
+run("rejected instanceof SyntaxError");
+sources.set("unlinked", "import {missing} from 'counter';");
+run("rejected=undefined; import('unlinked').catch(e=>rejected=e); true");
+jobs();
+run("rejected instanceof SyntaxError");
+
+sources.set("awaited", "await 0; export const value=9;");
+run(
+    "var asyncValue=0; (async()=>{asyncValue=(await import(await Promise.resolve('awaited'),await Promise.resolve({}))).value;})(); true",
+);
+jobs();
+run("asyncValue===9");
+run(
+    "function* loader(){return import(yield 'specifier',yield 'options');} var iterator=loader(); iterator.next().value==='specifier' && iterator.next('counter').value==='options'",
+);
+run("iterator.next({}).value.then(x=>ns2=x); true");
+jobs();
+run("ns2===ns");
+run(
+    "function* cancelled(){try{return import(yield 1);}finally{events.push('close');}} var cancelledIterator=cancelled(); cancelledIterator.next(); cancelledIterator.return(); events[events.length-1]==='close'",
+);
+
+sources.set("thenable", "export function then(resolve){resolve(17);}");
+run("var thenableValue; import('thenable').then(x=>thenableValue=x); true");
+jobs();
+run("thenableValue===17");
+run(
+    "var savedPromise=Promise; Promise=function(){throw marker;}; import('counter').then(x=>ns2=x); Promise=savedPromise; true",
+);
+jobs();
+run("ns===ns2");
+
+run(
+    "var dynamic=Function('return import(\"counter\")'); var fromEval=eval('(function(){return import(\"counter\");})'); true",
+    "creation-source",
+);
+const beforeReferrers = referrers.length;
+run("dynamic(); fromEval(); (0,eval)('import(\"counter\")'); true", "caller-source");
+jobs();
+check(
+    referrers[beforeReferrers] === "creation-source" &&
+        referrers[beforeReferrers + 1] === "creation-source" &&
+        referrers[beforeReferrers + 2] === "caller-source",
+    "dynamic source referrers",
+);
+
+const module = prepareModule(
+    { id: "module-root", text: "export const value=(await import('awaited')).value;" },
+    realm,
+);
+if (module.kind !== "ready") {
+    throw new Error("prepare importing module");
+}
+const record = realm.modules.registerSource("module-root", module.record);
+check(evaluateModuleGraph(session, record).completion.type === "normal", "module dynamic import");
+jobs();
+check(
+    record.evaluation.status === "evaluated" && record.evaluation.error === null,
+    "module import settled",
+);
+check(referrers[referrers.length - 1] === "module-root", "Module referrer");
+
+const foreign = new Realm((_line: string) => {}, "script");
+let foreignReferrer = "";
+new ModuleSourceHost(
+    foreign,
+    (referrer: string, request: ModuleRequest): string | null => {
+        foreignReferrer = referrer;
+        return request.specifier;
+    },
+    (_id: string): string | null => "export const value=23;",
+).install();
+for (const name of ["Function", "Promise"]) {
+    const descriptor = foreign.globalObject.getOwnProperty(name);
+    if (descriptor === undefined || descriptor.kind !== "data") {
+        throw new Error("missing foreign intrinsic");
+    }
+    realm.globalObject.bootstrapDefine("Other" + name, { value: descriptor.value });
+}
+run(
+    "var foreignLoad=OtherFunction('return import(\"foreign\")'); var foreignValue=0; var foreignPromise=foreignLoad(); foreignPromise.then(x=>foreignValue=x.value); Object.getPrototypeOf(foreignPromise)===OtherPromise.prototype",
+    "foreign-creation",
+);
+jobs();
+run("foreignValue===23");
+check(foreignReferrer === "foreign-creation", "foreign constructor retains creating source");
+
+// Fatal engine stops must escape both the call and the job checkpoint; a guest
+// rejection handler cannot turn a bounded execution failure into success.
+for (const source of ["@decorator class C{}", "while(true){}", "await 0;while(true){}"]) {
+    const limitedRealm = new Realm((_line: string) => {}, "script");
+    new ModuleSourceHost(
+        limitedRealm,
+        (_referrer: string, request: ModuleRequest): string | null => request.specifier,
+        (_id: string): string | null => source,
+    ).install();
+    const limitedSession = createScriptSession({ maxSteps: 1000, maxCalls: 64 });
+    const limitedRecord = prepareBoundedScript(
+        { id: "fatal", text: "var caught=false;import('fatal').catch(()=>caught=true);" },
+        limitedRealm,
+    );
+    if (limitedRecord.kind !== "ready") {
+        throw new Error("prepare fatal import");
+    }
+    const result = evaluateScript(limitedSession, limitedRecord.record).completion;
+    if (source.startsWith("@")) {
+        check(
+            result.type === "throw" && result.origin.kind === "unsupported-operation",
+            "source capability escapes import",
+        );
+    } else {
+        check(result.type === "normal", "fatal body waits for job");
+        const drained = drainScriptJobs(limitedSession);
+        check(drained.fatal, "fatal module body escapes checkpoint");
+    }
+    const caught = limitedRealm.globalObject.getOwnProperty("caught");
+    check(
+        caught?.kind === "data" && caught.value.kind === "boolean" && !caught.value.value,
+        "fatal import is not catchable",
+    );
+}
+
+for (const source of [
+    "import()",
+    "import(...[])",
+    "import('x',{},0)",
+    "import?.('x')",
+    "new import('x')",
+    "new import('x').x",
+    "impo\\u0072t('x')",
+    "import('x')=0",
+]) {
+    check(
+        prepareBoundedScript({ id: "invalid", text: source }, realm).kind !== "ready",
+        "invalid import call: " + source,
+    );
+}
+for (const source of [
+    "import('x',)",
+    "import('x',{},)",
+    "new (import('x'))",
+    "import('x')`tag`",
+    "import('x')()",
+    "import('x')?.then",
+]) {
+    check(
+        prepareBoundedScript({ id: "valid", text: source }, realm).kind === "ready",
+        "valid import call: " + source,
+    );
+}
+console.log("Dynamic imports passed");

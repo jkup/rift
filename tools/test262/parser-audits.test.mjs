@@ -495,6 +495,26 @@ for (const [driver, directory, count] of [
                 });
             }
         }
+        if (driver === "script-strict-parameter-audit") {
+            assert.equal(
+                rows.find((row) => row.id === "E09").text,
+                'function f(a,a,){"use strict";}',
+            );
+            expected.set("E09", {
+                kind: "eligible",
+                sourceUnits: 31,
+                consumedUnits: 31,
+                candidates: [
+                    {
+                        ruleCode: "duplicate-strict-parameter",
+                        functionStart: 0,
+                        functionEnd: 31,
+                        first: { name: "a", start: 11, end: 12, loc: { line: 1, column: 12 } },
+                        second: { name: "a", start: 13, end: 14, loc: { line: 1, column: 14 } },
+                    },
+                ],
+            });
+        }
         for (const lane of ["node", "native"]) {
             for (const row of rows) {
                 let file;
@@ -1078,6 +1098,46 @@ for (const [driver, directory, count, variants] of [
                           };
                 }
             }
+        }
+        if (driver === "script-assignment-target-audit") {
+            const call = rows.find((row) => row.id === "U7");
+            assert.equal(call.text, "f()=7;");
+            call.expected = { kind: "none", sourceUnits: 6, consumedUnits: 6 };
+            const mixed = rows.find((row) => row.id === "U15");
+            assert.equal(mixed.text, "42=7;f()=8;");
+            mixed.expected = {
+                kind: "eligible",
+                sourceUnits: 11,
+                consumedUnits: 11,
+                candidates: [
+                    {
+                        ruleCode: "assignment-target",
+                        target: { text: "42", start: 0, end: 2, loc: { line: 1, column: 1 } },
+                        operator: { text: "=", start: 2, end: 3, loc: { line: 1, column: 3 } },
+                    },
+                ],
+            };
+        }
+        if (driver === "script-lexical-statement-audit") {
+            const sloppy = rows.find((row) => row.id === "linebreak-sloppy");
+            assert.equal(sloppy.text, "while(false) let\nx;");
+            sloppy.expected = { kind: "none", sourceUnits: 19, consumedUnits: 19 };
+            const strict = rows.find((row) => row.id === "linebreak-strict");
+            assert.equal(strict.text, '"use strict";\nwhile(false) let\nx;');
+            strict.expected = {
+                kind: "blocked",
+                reason: "scope-restriction",
+                diagnostic: {
+                    phase: "parse",
+                    name: "SyntaxError",
+                    message: "let is reserved in strict code",
+                    loc: { line: 2, column: 14 },
+                },
+                rejection: {
+                    kind: "unsupported-syntax",
+                    capabilityCode: "parse.binding-identifier",
+                },
+            };
         }
         for (const lane of ["node", "native"]) {
             for (const order of [variants, variants.toReversed()]) {

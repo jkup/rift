@@ -1,3 +1,4 @@
+import { errorCreationTrace } from "../error-trace.js";
 import { getPrototypeFromConstructor } from "../constructor-prototype.js";
 import { toString } from "../conversion.js";
 import { toPrimitive } from "../primitive-conversion.js";
@@ -28,7 +29,7 @@ function createSuppressedError(
     if (allocation.type === "throw") {
         return allocation;
     }
-    const error = new GuestError(prototype.value);
+    const error = new GuestError(prototype.value, errorCreationTrace("SuppressedError", loc));
     const message = args.length < 3 ? UNDEFINED : args[2];
     if (message.kind !== "undefined") {
         const primitive = toPrimitive(message, "string", context, loc);

@@ -1,0 +1,82 @@
+import { Realm } from "../src/realm.js";
+import { registerIntl } from "../src/builtins/intl/intl.js";
+import { prepareBoundedScript } from "../src/script-record.js";
+import { createScriptSession, evaluateScript } from "../src/script-execution.js";
+import type { ValueCompletion } from "../src/runtime.js";
+
+function makeRealm(): Realm {
+    const realm = new Realm((_line: string): void => {}, "script");
+    registerIntl(realm);
+    return realm;
+}
+function run(text: string, realm: Realm = makeRealm()): ValueCompletion {
+    const prepared = prepareBoundedScript({ id: "intl-locale", text }, realm);
+    if (prepared.kind !== "ready") {
+        throw new Error("prepare: " + text);
+    }
+    return evaluateScript(createScriptSession(), prepared.record).completion;
+}
+function check(text: string, realm: Realm = makeRealm()): void {
+    const result = run(text, realm);
+    if (result.type !== "normal" || result.value.kind !== "boolean" || !result.value.value) {
+        throw new Error("Intl check failed: " + text);
+    }
+}
+for (const text of [
+    'new Intl.Locale("und").maximize().toString()==="en-Latn-US"&&new Intl.Locale("und").minimize().toString()==="en"',
+    'var l=new Intl.Locale("abcde-u-ca-true-foo");l.toString()==="abcde-u-ca-true-foo"&&l.calendar==="true-foo"&&l.maximize().toString()===l.toString()',
+    'Intl.getCanonicalLocales(["iw-IL", "he-IL", "EN-us"]).join() === "he-IL,en-US"',
+    "Intl.getCanonicalLocales(undefined).length===0&&Intl.getCanonicalLocales(7).length===0",
+    'var x=Intl.getCanonicalLocales("en"); x.push("fr"); x.join()==="en,fr"',
+    'var seen=[];var list=new Proxy({0:"en",2:"fr",length:3},{get(t,k){seen.push("get:"+k);return t[k]},has(t,k){seen.push("has:"+k);return k in t}});Intl.getCanonicalLocales(list).join()==="en,fr"&&seen.join()==="get:length,has:0,get:0,has:1,has:2,get:2"',
+    'var list=Object.create({1:"FR"});list.length=2;Intl.getCanonicalLocales(list).join()==="fr"',
+    'var seen=[];var tag={get [Symbol.toPrimitive](){seen.push("primitive");return function(hint){seen.push(hint);return "iw"}}};Intl.getCanonicalLocales([tag]).join()==="he"&&seen.join()==="primitive,string"',
+    'var count=0;try{Intl.getCanonicalLocales([1,{toString(){count++;return "en"}}])}catch(e){count+=e instanceof TypeError?10:100}count===10',
+    "var marker={};var seen=0;try{Intl.getCanonicalLocales(new Proxy({length:1},{has(){throw marker},get(t,k){seen++;return t[k]}}))}catch(e){seen+=e===marker?10:100}seen===11",
+    'var list={length:2,get 0(){this.length=0;return "en"},1:"fr"};Intl.getCanonicalLocales(list).join()==="en,fr"',
+    'var l=new Intl.Locale("iw-u-ca-islamicc");l.toString()==="he-u-ca-islamic-civil"&&l.calendar==="islamic-civil"',
+    'var l=new Intl.Locale("zh-TW");l.maximize().toString()==="zh-Hant-TW"&&l.maximize().minimize().toString()==="zh-TW"',
+    'var l=new Intl.Locale("en-u-kn-kf-upper-nu-latn-ca-gregory");l.numeric&&l.caseFirst==="upper"&&l.numberingSystem==="latn"&&l.calendar==="gregory"',
+    'var l=new Intl.Locale("en");l.language==="en"&&l.baseName==="en"&&l.script===undefined&&l.region===undefined&&l.variants===undefined&&l.calendar===undefined&&!l.numeric',
+    'var l=new Intl.Locale("EN-Latn-US-fonipa-u-ca-gregory-x-foo",{language:"fr",region:"CA",variants:"1994-abcde",calendar:"ISLAMICC",firstDayOfWeek:1,numeric:true});l.toString()==="fr-Latn-CA-1994-abcde-u-ca-islamic-civil-fw-mon-kn-x-foo"&&l.firstDayOfWeek==="mon"',
+    'var l=new Intl.Locale("en",{calendar:"true",collation:"true",hourCycle:undefined});l.calendar===""&&l.collation===""&&l.hourCycle===undefined&&l.toString()==="en-u-ca-co"',
+    'var seen=[];var options=new Proxy({},{get(t,k){seen.push(k)}});new Intl.Locale("en",options);seen.join()==="language,script,region,variants,calendar,collation,firstDayOfWeek,hourCycle,caseFirst,numeric,numberingSystem"',
+    'var seen=[];function F(){}var target=new Proxy(F,{get(t,k){seen.push(k);return t[k]}});Reflect.construct(Intl.Locale,[{toString(){seen.push("tag");return "en"}},new Proxy({},{get(t,k){seen.push(k)}})],target);seen.join()==="prototype,tag,language,script,region,variants,calendar,collation,firstDayOfWeek,hourCycle,caseFirst,numeric,numberingSystem"',
+    'var seen=0;try{new Intl.Locale("bad_tag",{get language(){seen++}})}catch(e){seen+=e instanceof RangeError?10:100}seen===10',
+    'var seen=0;try{new Intl.Locale("bad_tag",null)}catch(e){seen+=e instanceof TypeError?10:100}seen===10',
+    'var seen=0;try{new Intl.Locale("en",{language:"abcd",get script(){seen++}})}catch(e){seen+=e instanceof RangeError?10:100}seen===10',
+    'var seen=0;var l=new Intl.Locale("en",{numeric:{valueOf(){seen++}}});l.numeric&&seen===0',
+    'var l=new Intl.Locale("en");l.toString=function(){throw 42};l[Symbol.toPrimitive]=function(){throw 43};Intl.getCanonicalLocales(l)[0]==="en"&&Intl.getCanonicalLocales([l])[0]==="en"&&new Intl.Locale(l).toString()==="en"',
+    'var l=new Intl.Locale("en");var count=0;try{Intl.Locale.prototype.toString.call(new Proxy(l,{}))}catch(e){count+=e instanceof TypeError?1:100}try{Intl.Locale.prototype.maximize.call(Intl.Locale.prototype)}catch(e){count+=e instanceof TypeError?1:100}count===2',
+    'class L extends Intl.Locale{}var l=new L("en");l instanceof L&&l.maximize() instanceof Intl.Locale&&!(l.maximize() instanceof L)',
+    'var L=Intl.Locale,l=new L("en");Intl.Locale=function(){throw 42};l.constructor=function(){throw 43};Object.getPrototypeOf(l.maximize())===L.prototype',
+    'var descriptor=Object.getOwnPropertyDescriptor(Intl.Locale,"prototype");!descriptor.writable&&!descriptor.enumerable&&!descriptor.configurable&&Intl.Locale.name==="Locale"&&Intl.Locale.length===1&&Intl.getCanonicalLocales.length===1',
+    'Object.prototype.toString.call(Intl)==="[object Intl]"&&Object.prototype.toString.call(new Intl.Locale("en"))==="[object Intl.Locale]"',
+    'var n=0;for(var value of [undefined,null,1,true,Symbol(),1n]){try{new Intl.Locale(value)}catch(e){if(e instanceof TypeError)n++}}try{Intl.Locale("en")}catch(e){if(e instanceof TypeError)n++}n===7',
+]) {
+    check(text);
+}
+
+const owner = makeRealm(),
+    caller = makeRealm();
+const constructor = run("Intl.Locale", owner);
+const canon = run("Intl.getCanonicalLocales", owner);
+const foreign = run("function Target(){};Target.prototype=0;Target", caller);
+if (constructor.type !== "normal" || canon.type !== "normal" || foreign.type !== "normal") {
+    throw new Error("missing cross-Realm values");
+}
+caller.defineScriptGlobal("ForeignLocale", { value: constructor.value });
+caller.defineScriptGlobal("foreignCanonical", { value: canon.value });
+check(
+    'var l=Reflect.construct(ForeignLocale,["en"],Target);Object.getPrototypeOf(l)===Intl.Locale.prototype',
+    caller,
+);
+const failure = run("foreignCanonical([1])", caller);
+if (
+    failure.type !== "throw" ||
+    failure.value.kind !== "object" ||
+    failure.value.object.getPrototypeOf() !== owner.getErrorPrototype("TypeError")
+) {
+    throw new Error("Intl error used the calling Realm");
+}
+console.log("Intl locale semantics passed");
