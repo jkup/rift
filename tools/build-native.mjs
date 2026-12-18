@@ -1,23 +1,23 @@
-import { nativeEntries as entries, validateNativeEntries } from "./native-entry-manifest.mjs";
+import { selectNativeEntries } from "./native-entry-manifest.mjs";
 import { scriptcPath } from "./scriptc-path.mjs";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { completed, probeVerdict } from "./probe-verdict.mjs";
 import { runNativeCommand, mapConcurrent } from "./native-build-runner.mjs";
-import { requireZigVersion } from "./native-release-support.mjs";
+import { linkerEnvironment } from "./native-linker.mjs";
+import { nativeExecutable } from "./native-executable.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
+const names = process.argv.slice(2);
+const entries = selectNativeEntries(names);
 const scriptc = scriptcPath(root);
-const suffix = process.platform === "win32" ? ".exe" : "";
 const jobs = Number(process.env.RIFT_NATIVE_JOBS ?? 2);
 if (!Number.isSafeInteger(jobs) || jobs < 1) {
     throw new Error("RIFT_NATIVE_JOBS must be a positive safe integer");
 }
-const pin = JSON.parse(readFileSync(join(root, "toolchain/scriptc/source.json"), "utf8"));
-requireZigVersion(pin.buildDependencies.zig);
+const { env } = await linkerEnvironment(root, scriptc);
 mkdirSync(join(root, "build/native"), { recursive: true });
-const run = (args) => runNativeCommand(scriptc, args, { cwd: root });
-validateNativeEntries(entries);
+const run = (args) => runNativeCommand(scriptc, args, { cwd: root, env });
 const started = Date.now();
 const results = await mapConcurrent(entries, jobs, async ([entry, name]) => {
     const build = await run([
@@ -27,7 +27,7 @@ const results = await mapConcurrent(entries, jobs, async ([entry, name]) => {
         "static-only",
         "--no-keep-llvm",
         "-o",
-        join(root, "build/native", name + suffix),
+        join(root, nativeExecutable(name)),
     ]);
     const coverage = await run(["coverage", entry]);
     // Reuse the fail-closed pinned coverage parser. Execution has its own suite.
@@ -45,5 +45,6 @@ const results = await mapConcurrent(entries, jobs, async ([entry, name]) => {
 console.log(
     `Native build: ${entries.length} entries, ${Math.min(jobs, entries.length)} workers, ${Date.now() - started}ms`,
 );
-writeFileSync(join(root, "build/native-build-results.json"), JSON.stringify(results, null, 2));
+const report = names.length ? "native-build-focused-results.json" : "native-build-results.json";
+writeFileSync(join(root, "build", report), JSON.stringify(results, null, 2));
 process.exitCode = results.every((r) => r.verdict === "PASS") ? 0 : 1;

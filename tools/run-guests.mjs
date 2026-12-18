@@ -1,17 +1,15 @@
 import { guestDriverExpectations } from "./guest-driver-expectations.mjs";
 import { cliCases } from "./cli-cases.mjs";
-import { runNativeCommandSync } from "./native-build-runner.mjs";
+import { prepareGuestRun, runGuestCase } from "./guest-runner.mjs";
+import { nativeExecutable } from "./native-executable.mjs";
 import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scriptHostCases, bootstrapFixtures } from "./script-host-cases.mjs";
 const root = fileURLToPath(new URL("..", import.meta.url));
 const lane = process.argv[2];
-if (process.argv.length !== 3 || !["node", "native"].includes(lane)) {
-    throw new Error("usage: run-guests.mjs node|native");
-}
-const suffix = process.platform === "win32" ? ".exe" : "";
-const command = lane === "node" ? process.execPath : join(root, "build/native/rift" + suffix);
+const { drivers, focused, report } = prepareGuestRun(root, lane, process.argv.slice(3));
+const command = lane === "node" ? process.execPath : join(root, nativeExecutable("rift"));
 const prefix = lane === "node" ? [join(root, "build/node/src/cli.js")] : [];
 const cases = JSON.parse(readFileSync(join(root, "test/cases.json"), "utf8"));
 // TS-027A C1/C2/C4-C7: literal CLI expectations for committed runtime files.
@@ -1873,11 +1871,12 @@ const generated = [
 ];
 mkdirSync(join(root, "build/guest-fixtures"), { recursive: true });
 for (const [name, source, status, errorContains, stdout = ""] of generated) {
-    const file = "build/guest-fixtures/" + name + ".js";
-    writeFileSync(join(root, file), source);
-    cases.push({ file, status, errorContains, stdout });
+    lineCase(name, source, { status, errorContains, stdout });
 }
 function lineCase(name, source, expected) {
+    if (!drivers.has("rift")) {
+        return;
+    }
     const file = "build/guest-fixtures/" + name + ".js";
     writeFileSync(join(root, file), source);
     cases.push({ file, ...expected });
@@ -2455,56 +2454,8 @@ for (const op of ["==", "!="]) {
     });
 }
 const results = [];
-function matchesExpectedError(stderr, name, expected) {
-    if (expected.error) {
-        return stderr === name + ":" + expected.error + "\n";
-    }
-    if (expected.errorPattern) {
-        const pattern =
-            "^" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ":" + expected.errorPattern + "\n$";
-        return new RegExp(pattern).test(stderr);
-    }
-    if (expected.errorContains) {
-        return stderr.includes(expected.errorContains);
-    }
-    return stderr === (expected.stderr ?? "");
-}
-
 function execute(name, executable, args, expected) {
-    const r = runNativeCommandSync(executable, args, {
-        cwd: root,
-        encoding: "utf8",
-        timeout: expected.timeoutMs ?? 10000,
-    });
-    const stdout = (r.stdout ?? "").replaceAll("\r\n", "\n");
-    const stderr = (r.stderr ?? "").replaceAll("\r\n", "\n");
-    let verdict = "PASS";
-    if (r.error) {
-        verdict = r.error.code === "ETIMEDOUT" ? "TIMEOUT" : "HARNESS-FAIL";
-    } else if (r.signal || r.status === null || r.status === 127 || r.status < 0) {
-        verdict = "CRASH";
-    } else if (r.status !== (expected.status ?? 0)) {
-        verdict = "STATUS-FAIL";
-    } else if (stdout !== (expected.stdout ?? "")) {
-        verdict = "OUTPUT-FAIL";
-    } else if (!matchesExpectedError(stderr, name, expected)) {
-        verdict = "ERROR-FAIL";
-    }
-    const result = {
-        name,
-        verdict,
-        status: r.status,
-        signal: r.signal,
-        error: r.error ? { code: r.error.code, message: r.error.message } : null,
-        stdout,
-        stderr,
-        expected,
-    };
-    results.push(result);
-    console.log(`${verdict} ${name}`);
-    if (verdict !== "PASS") {
-        console.error(result);
-    }
+    results.push(runGuestCase(root, name, executable, args, expected));
 }
 cases.push(
     {
@@ -2519,32 +2470,36 @@ cases.push(
     },
     { file: "test/fixtures/promise-unhandled.js", stdout: "no rejection tracker\n" },
 );
-for (const c of cases) {
-    execute(c.file, command, [...prefix, c.file], c);
-}
-execute("inline", command, [...prefix, "-e", "console.log(6 * 7);"], { stdout: "42\n" });
-execute("usage", command, prefix, {
-    status: 64,
-    stderr: "usage: rift [--time-zone <identifier>] <file.js> | -e <source>\n",
-});
-execute("missing-inline", command, [...prefix, "-e"], {
-    status: 64,
-    stderr: "usage: rift [--time-zone <identifier>] <file.js> | -e <source>\n",
-});
-execute("io", command, [...prefix, "build/nonexistent-guest.js"], {
-    status: 66,
-    stderr: "cannot read source: build/nonexistent-guest.js\n",
-});
-writeFileSync(
-    join(root, "build/guest-fixtures/cli-time-zone.js"),
-    "console.log(new Date(2024,2,10,2,30).toISOString());",
-);
-for (const row of cliCases) {
-    execute(row.name, command, [...prefix, ...row.args], row.expected);
+if (drivers.has("rift")) {
+    for (const c of cases) {
+        execute(c.file, command, [...prefix, c.file], c);
+    }
+    execute("inline", command, [...prefix, "-e", "console.log(6 * 7);"], { stdout: "42\n" });
+    execute("usage", command, prefix, {
+        status: 64,
+        stderr: "usage: rift [--time-zone <identifier>] <file.js> | -e <source>\n",
+    });
+    execute("missing-inline", command, [...prefix, "-e"], {
+        status: 64,
+        stderr: "usage: rift [--time-zone <identifier>] <file.js> | -e <source>\n",
+    });
+    execute("io", command, [...prefix, "build/nonexistent-guest.js"], {
+        status: 66,
+        stderr: "cannot read source: build/nonexistent-guest.js\n",
+    });
+    writeFileSync(
+        join(root, "build/guest-fixtures/cli-time-zone.js"),
+        "console.log(new Date(2024,2,10,2,30).toISOString());",
+    );
+    for (const row of cliCases) {
+        execute(row.name, command, [...prefix, ...row.args], row.expected);
+    }
 }
 function executeDriver(driver, expected, args = [], name = driver) {
-    const executable =
-        lane === "node" ? process.execPath : join(root, "build/native", driver + suffix);
+    if (!drivers.has(driver)) {
+        return;
+    }
+    const executable = lane === "node" ? process.execPath : join(root, nativeExecutable(driver));
     const prefix = lane === "node" ? [join(root, "build/node/test", driver + ".js")] : [];
     execute(name, executable, [...prefix, ...args], expected);
 }
@@ -2552,15 +2507,25 @@ executeDriver("realms", { stdout: "a 41\nb 7 undefined\na 42\na 23\nrealms indep
     "test/fixtures/realm-setup.js",
     "test/fixtures/realm-check.js",
 ]);
-for (const { name, text, stdout } of bootstrapFixtures(root)) {
-    const file = join(root, "build/guest-fixtures/script-realm-bootstrap-" + name + ".txt");
-    writeFileSync(file, text);
-    executeDriver("script-realm-bootstrap", { stdout }, [file], "script-realm-bootstrap-" + name);
+if (drivers.has("script-realm-bootstrap")) {
+    for (const { name, text, stdout } of bootstrapFixtures(root)) {
+        const file = join(root, "build/guest-fixtures/script-realm-bootstrap-" + name + ".txt");
+        writeFileSync(file, text);
+        executeDriver(
+            "script-realm-bootstrap",
+            { stdout },
+            [file],
+            "script-realm-bootstrap-" + name,
+        );
+    }
 }
 for (const [driver, { args = [], ...expected }] of Object.entries(guestDriverExpectations)) {
     executeDriver(driver, expected, args);
 }
 for (const { driver, variant, fixture, stdout, source } of scriptHostCases) {
+    if (!drivers.has(driver)) {
+        continue;
+    }
     if (source !== undefined) {
         writeFileSync(join(root, fixture), source);
     }
@@ -2568,7 +2533,11 @@ for (const { driver, variant, fixture, stdout, source } of scriptHostCases) {
         driver === "harness-errors-b" || driver === "harness-map-default" ? 30000 : 10000;
     executeDriver(driver, { stdout, timeoutMs }, [fixture], driver + "/" + variant);
 }
-writeFileSync(join(root, `build/guest-${lane}-results.json`), JSON.stringify(results, null, 2));
+if (results.length === 0) {
+    throw new Error("No guest cases executed");
+}
+writeFileSync(join(root, "build", report), JSON.stringify(results, null, 2));
 const passed = results.filter((r) => r.verdict === "PASS").length;
-console.log(`${passed}/${results.length} passed; no skips`);
+const scope = focused ? "focused " + [...drivers].join(", ") : "no skips";
+console.log(`${passed}/${results.length} passed; ${scope}`);
 process.exitCode = passed === results.length ? 0 : 1;

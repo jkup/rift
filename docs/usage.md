@@ -21,19 +21,43 @@ arguments, without npm's command banner.
 For downloadable packages and checksum verification, see
 [native releases](native-releases.md). To build from source, continue below.
 
-Prepare the [patched compiler](../toolchain/scriptc/README.md) and put Zig 0.16.0
-on PATH. `npm ci` does not install either. Native builds and compiler probes check
-the selected Zig version before compiling; if the check fails, follow the setup
-guide's PATH instructions in your current terminal. Then run:
+Prepare the [patched compiler](../toolchain/scriptc/README.md). Native builds
+and probes read the Zig directory from its manifest and verify the pinned version.
+For a custom compiler without a manifest, put Zig 0.16.0 on PATH.
+
+To build and run just the CLI, use the following commands. On Windows the
+executable is `.\build\native\rift.exe`.
 
 ```sh
-npm run build:native
+npm run build:native:cli
 ./build/native/rift examples/counter.js
 ```
 
-On Windows use `.\build\native\rift.exe`. The build compiles the CLI and all
-native test drivers. It uses two workers; `RIFT_NATIVE_JOBS` sets another positive
-worker count. Reports are written to `build/native-build-results.json`.
+For a focused change, pass exact output names after `--`. The CLI is `rift`.
+Most test drivers use the filename under `test/` without the `.ts` extension.
+
+```sh
+# Build and test two drivers, including all variants for each.
+npm run test:guest:native -- generator-yield global-environment
+
+# Build the standalone observation tools and run just the native lane.
+npm run build:native -- script-observation-driver script-observation
+npm run test:observations:script -- native
+
+# Run guest cases against binaries you already built.
+node tools/run-guests.mjs native generator-yield
+```
+
+`npm run build:native` builds the entire [manifest](../tools/native-entry-manifest.mjs).
+`npm run test:guest:native` builds that same set and runs all guest cases. With
+a selection, unknown or repeated names fail before compilation. Standalone
+tooling drivers have their own tests and are only accepted by the build command.
+Each build uses two workers by default. Set `RIFT_NATIVE_JOBS` to a positive integer
+to adjust this. Every entry must pass static compilation and a separate coverage check.
+
+Full reports use `build/native-build-results.json` and
+`build/guest-native-results.json`. Focused reports use
+`build/native-build-focused-results.json` and `build/guest-native-focused-results.json`.
 
 ## CLI
 

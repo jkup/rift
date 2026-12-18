@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname, delimiter } from "node:path";
 import test from "node:test";
-import { linkerEnvironment } from "./runner-build.mjs";
+import { linkerEnvironment } from "../native-linker.mjs";
 import { scriptcPath } from "../scriptc-path.mjs";
 
 const version = "0.42.0";

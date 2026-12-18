@@ -133,4 +133,4 @@ writeFileSync(
         "\n",
     { flag: "wx" },
 );
-console.log(`Compiler ready: ${output}\nAdd ${zigDirectory} to PATH before native builds.`);
+console.log(`Compiler ready: ${output}\nNative builds will use Zig from ${zigDirectory}.`);

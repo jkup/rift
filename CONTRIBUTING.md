@@ -74,14 +74,15 @@ target.value;
 
 ## CI
 
-The `readability`, `node`, `node-windows` and `observations` jobs run on main pushes, PRs and manual
-dispatch. Formatting and lint run on Ubuntu; Node guest and focused tooling checks
-run on both Ubuntu and Windows with Node 24. Windows checkout preserves the
-repository's fixture bytes. The jobs check TypeScript, readability regressions,
-guest results, the Test262 runner and release tooling. The observations job checks
-archived envelopes and runs the live Script controls under Node on Ubuntu. They do not run native
-builds, the complete tooling suite or the full Test262 corpus. Require these
-statuses in repository settings; the workflow does not configure merge protection.
+CI runs on main pushes, PRs and manual dispatch. Ubuntu checks formatting,
+lint, archived observation envelopes and the live Node Script controls. Ubuntu
+and Windows both check TypeScript, guest results, the Test262 runner and release
+tooling with Node 24. Windows checkout preserves the repository's fixture bytes.
+
+The Linux native smoke workflow builds the pinned compiler, runs the compiler
+probes and checks the native CLI and `generator-yield` guest cases. Broader
+native builds, all tooling tests and full Test262 runs remain separate.
+Configure required statuses in repository settings.
 
 The manually dispatched `Native release` workflow builds Windows x64, Linux x64,
 and macOS arm64/x64 packages and creates a draft preview after all four pass. See

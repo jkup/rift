@@ -791,7 +791,7 @@
             "filename": "tools/run-guests.mjs",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 2564
+            "value": 2534
         },
         {
             "filename": "tools/test262/dispatch-controls.test.mjs",

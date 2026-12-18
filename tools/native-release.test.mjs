@@ -139,6 +139,8 @@ test("native entry points reject a missing Zig before emitting or building", () 
             "native-release-support.mjs",
             "native-build-runner.mjs",
             "native-entry-manifest.mjs",
+            "native-executable.mjs",
+            "native-linker.mjs",
             "guest-driver-expectations.mjs",
             "module-driver-expectations.mjs",
             "probe-verdict.mjs",

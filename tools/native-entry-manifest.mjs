@@ -72,3 +72,23 @@ export function validateNativeEntries(entries) {
         names.add(name);
     }
 }
+
+export function selectNativeEntries(names) {
+    validateNativeEntries(nativeEntries);
+    if (names.length === 0) {
+        return nativeEntries;
+    }
+    const available = new Map(nativeEntries.map((entry) => [entry[1], entry]));
+    const selected = new Set();
+    return names.map((name) => {
+        if (selected.has(name)) {
+            throw new Error("Duplicate native entry: " + name);
+        }
+        const entry = available.get(name);
+        if (!entry) {
+            throw new Error("Unknown native entry: " + name);
+        }
+        selected.add(name);
+        return entry;
+    });
+}

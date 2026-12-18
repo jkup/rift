@@ -106,7 +106,8 @@ Both builds run the same Rift interpreter:
 | Build | What it produces | How it runs |
 | --- | --- | --- |
 | `npm run build:node` | JavaScript compiled from Rift's TypeScript | Node.js runs Rift |
-| `npm run build:native` | A native executable (`rift`, or `rift.exe` on Windows) and test drivers | The executable runs without Node.js |
+| `npm run build:native:cli` | The native CLI (`rift`, or `rift.exe` on Windows) | The executable runs without Node.js |
+| `npm run build:native` | The CLI and all native test drivers | Each executable runs without Node.js |
 
 In both cases, Rift parses and interprets your program. ScriptC compiles the
 interpreter itself; it does not compile the JavaScript files you give Rift.

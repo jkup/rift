@@ -43,31 +43,21 @@ Pass a new output directory as a second argument if the default is already used.
 It requires network access and can take substantial time and disk space.
 
 The resulting `rift-toolchain.json` records the compiler pin and downloaded Zig
-location. Add that Zig directory to PATH in the current terminal. With the default
-output directory, use PowerShell on Windows x64:
-
-```powershell
-$riftToolchain = Get-Content ./build/toolchain/win32-x64/rift-toolchain.json -Raw | ConvertFrom-Json
-$env:PATH = $riftToolchain.zigDirectory + [IO.Path]::PathSeparator + $env:PATH
-npm run test:compiler
-npm run build:native
-.\build\native\rift.exe examples/counter.js
-```
-
-On Linux or macOS, use a POSIX shell:
+directory. Compiler probes, native builds and the Test262 runner select that Zig
+automatically. Run the following from the Rift root. On Windows use
+`.\build\native\rift.exe` for the last command.
 
 ```sh
-RIFT_ZIG_DIRECTORY=$(node -p "require('./build/toolchain/' + process.platform + '-' + process.arch + '/rift-toolchain.json').zigDirectory")
-export PATH="$RIFT_ZIG_DIRECTORY:$PATH"
 npm run test:compiler
-npm run build:native
+npm run build:native:cli
 ./build/native/rift examples/counter.js
 ```
 
-The counter prints `total 36`, `next 14`, and `same object true`. The native build
-also compiles the test drivers. Repeat the PATH setup in each new terminal.
-For a custom compiler output, read its manifest instead and set `RIFT_SCRIPTC`
-to its `bin/scriptc` (or `bin/scriptc.exe`).
+The counter prints `total 36`, `next 14`, and `same object true`. See
+[focused and full builds](../../docs/usage.md#native-builds-optional) for test drivers.
+For a custom compiler output, set `RIFT_SCRIPTC` to its `bin/scriptc`
+(or `bin/scriptc.exe`). Release packaging and manual upstream builds still
+require the pinned Zig directory on PATH.
 
 The verified source archive is retained beside the output in `<output>-build/`.
 Only build inputs are extracted; the upstream test and documentation trees are
@@ -133,7 +123,8 @@ check extraction before treating it as a complete compiler test checkout.
 
 The default executable is `build/toolchain/<platform>-<arch>/bin/scriptc[.exe]`.
 Set `RIFT_SCRIPTC` to select another built compiler; relative paths resolve from
-the Rift root. An invalid path fails without falling back. Keep Zig 0.16.0 on PATH.
+the Rift root. An invalid path fails without falling back. If the compiler has no
+`rift-toolchain.json` manifest, keep Zig 0.16.0 on PATH.
 
 From Rift, validate the compiler before use:
 

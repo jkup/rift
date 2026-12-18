@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { statSync } from "node:fs";
 import { guestDriverExpectations } from "./guest-driver-expectations.mjs";
 import { scriptHostCases } from "./script-host-cases.mjs";
-import { nativeEntries, validateNativeEntries } from "./native-entry-manifest.mjs";
+import { prepareGuestRun, selectGuestDrivers } from "./guest-runner.mjs";
+import {
+    nativeEntries,
+    selectNativeEntries,
+    validateNativeEntries,
+} from "./native-entry-manifest.mjs";
 
 test("the native build covers every guest driver and host entry point", () => {
     validateNativeEntries(nativeEntries);
@@ -18,6 +23,7 @@ test("the native build covers every guest driver and host entry point", () => {
         "realms",
         "script-realm-bootstrap",
     ]);
+    assert.deepEqual(selectGuestDrivers([]), new Set(["rift", ...drivers]));
     for (const driver of drivers) {
         assert.equal(sources.get(driver), "test/" + driver + ".ts", driver);
     }
@@ -58,4 +64,40 @@ test("native manifest rejects duplicate builds and overwritten executables", () 
             ["test/b.ts", "a"],
         ]),
     );
+});
+
+test("native selection defaults to the entire manifest and resolves only exact names", () => {
+    assert.deepEqual(selectNativeEntries([]), nativeEntries);
+    assert.deepEqual(selectNativeEntries(["rift"]), [["src/cli.ts", "rift"]]);
+    assert.deepEqual(selectNativeEntries(["generator-yield", "observation-driver"]), [
+        ["test/generator-yield.ts", "generator-yield"],
+        ["src/host/observation-driver.ts", "observation-driver"],
+    ]);
+    for (const name of ["", "unknown", "--all", "generator", "../rift", "test/array-map.ts"]) {
+        assert.throws(() => selectNativeEntries(["rift", name]), /Unknown native entry/);
+    }
+    assert.throws(() => selectNativeEntries(["rift", "rift"]), /Duplicate native entry/);
+});
+
+test("guest selection recognizes CLI, ordinary and custom drivers and isolates focused reports", () => {
+    const names = ["rift", "array-map", "realms", "script-realm-bootstrap", "global-environment"];
+    for (const lane of ["node", "native"]) {
+        const focused = prepareGuestRun(".", lane, names);
+        assert.deepEqual(focused.drivers, new Set(names));
+        assert.equal(focused.focused, true);
+        assert.equal(focused.report, `guest-${lane}-focused-results.json`);
+        const full = prepareGuestRun(".", lane, []);
+        assert.equal(full.focused, false);
+        assert.equal(full.report, `guest-${lane}-results.json`);
+    }
+});
+
+test("bad guest selections fail before invoking the compiler or executing a partial set", () => {
+    for (const [name, reason] of [
+        ["observation-driver", /No guest tests/],
+        ["generator-typo", /Unknown native entry/],
+        ["rift", /Duplicate native entry/],
+    ]) {
+        assert.throws(() => prepareGuestRun(".", "native", ["--build", "rift", name]), reason);
+    }
 });

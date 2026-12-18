@@ -1,0 +1,36 @@
+name: Native smoke
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-smoke-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+jobs:
+  native-smoke:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.0
+          cache: npm
+      - run: npm ci
+      - name: Install Linux host linker
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y clang build-essential binutils
+      - name: Fetch pinned ScriptC source
+        run: |
+          revision=$(node -p 'require("./toolchain/scriptc/source.json").baseRevision')
+          git init --quiet "$RUNNER_TEMP/scriptc"
+          git -C "$RUNNER_TEMP/scriptc" fetch --depth=1 --no-tags https://github.com/vercel-labs/scriptc.git "$revision"
+      - name: Build pinned compiler and runtime
+        run: npm run setup:native -- "$RUNNER_TEMP/scriptc"
+      - run: npm run test:compiler
+      - name: Check native CLI and generator suspension
+        run: npm run test:guest:native -- rift generator-yield

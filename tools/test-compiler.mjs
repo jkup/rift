@@ -7,12 +7,12 @@
 // Usage: node tools/test-compiler.mjs [probe-name...]
 
 import { runNativeCommandSync } from "./native-build-runner.mjs";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { completed, probeVerdict } from "./probe-verdict.mjs";
 import { scriptcPath } from "./scriptc-path.mjs";
-import { requireZigVersion } from "./native-release-support.mjs";
+import { linkerEnvironment } from "./native-linker.mjs";
 import { expectedProbeOutput } from "./compiler-expectations.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -28,7 +28,7 @@ const ARGS = {
 
 function run(command, args) {
     const started = performance.now();
-    const r = runNativeCommandSync(command, args, { cwd: ROOT, timeout: 600_000 });
+    const r = runNativeCommandSync(command, args, { cwd: ROOT, env, timeout: 600_000 });
     return {
         status: r.status,
         signal: r.signal,
@@ -54,8 +54,7 @@ if (probes.length === 0) {
     process.exit(1);
 }
 
-const pin = JSON.parse(readFileSync(join(ROOT, "toolchain/scriptc/source.json"), "utf8"));
-requireZigVersion(pin.buildDependencies.zig);
+const { env } = await linkerEnvironment(ROOT, scriptc);
 const expectations = probes.map((name) => ({ name, stdout: expectedProbeOutput(name) }));
 const typecheck = run(process.execPath, [tscJs, "-p", "tsconfig.json"]);
 if (!completed(typecheck)) {
