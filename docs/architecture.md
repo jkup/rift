@@ -23,6 +23,7 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/script-continuation.ts`, `src/generator-expression.ts` | Suspended generator and async execution frames, including the next expression to evaluate. |
 | `src/generator-literal-expression.ts` | Schedule array, object and template evaluation across suspension. The engine binds object methods to their home object. |
 | `src/generator-reference-expression.ts`, `src/generator-chain-expression.ts`, `src/generator-value-expression.ts` | Resume property operations, optional chains and value operators across `yield` and `await`. |
+| `src/assignment.ts` | Share compound reads, logical short-circuiting and writes. Keep the resolved reference across right-hand evaluation. |
 | `src/evaluation-reference.ts` | Read, write, update and delete references in ordinary and suspended expressions. |
 | `src/host/` | Observation drivers, conformance controls and wire serialization for host tooling. |
 | `src/script-environment.ts`, `src/global-environment.ts` | Bindings and scope lookup. |

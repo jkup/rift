@@ -4,7 +4,11 @@ import type { ScriptEntry } from "./script-entry.js";
 import { scriptLiteral } from "./script-literal.js";
 import { importCall } from "./import-call.js";
 import { resumeChainExpression } from "./generator-chain-expression.js";
-import { beginAssignment, resumeReferenceExpression } from "./generator-reference-expression.js";
+import { prepareAssignment, finishAssignment, type PendingAssignment } from "./assignment.js";
+import {
+    resumePropertyOperation,
+    resumeReferenceExpression,
+} from "./generator-reference-expression.js";
 import { resumeValueExpression } from "./generator-value-expression.js";
 import { loadModuleGraph } from "./module-loading.js";
 import { scriptThisBinding } from "./script-this-binding.js";
@@ -124,6 +128,7 @@ import {
     type ExpressionStep,
     type GeneratorExpressionFrame,
     type ChainConsumer,
+    type SuperPropertyOperation,
     expressionStep,
     beginCallArguments,
 } from "./generator-expression.js";
@@ -135,6 +140,7 @@ import { iteratorResult } from "./iterator-result.js";
 import {
     expressionValue,
     privateReference,
+    scriptPropertyReference,
     updateReference,
     getReferenceValue,
     putReferenceValue,
@@ -181,6 +187,9 @@ import type { ScriptSourceUnit } from "./script-metadata.js";
 import type {
     Expr,
     ChainExpr,
+    AssignExpr,
+    CompoundExpr,
+    SuperMemberExpr,
     Argument,
     ObjectProperty,
     Stmt,
@@ -3312,6 +3321,37 @@ export class ExecutionEngine {
         }
         return normal({ kind: "object", object });
     }
+    #assignmentName(assignment: PendingAssignment): string | null {
+        const expr = assignment.expression;
+        if (
+            assignment.kind === "assignment-value" &&
+            expr.target.kind === "identifier" &&
+            ExecutableScript.assignmentMayName(this.#active().record, expr, executionKey)
+        ) {
+            return expr.target.name;
+        }
+        return null;
+    }
+    #assignment(
+        expr: AssignExpr | CompoundExpr,
+        env: Environment | null,
+        receiver: Value,
+    ): Completion {
+        const ref = this.#reference(expr.target, env, receiver);
+        if (ref.type === "abrupt") {
+            return ref.completion;
+        }
+        const prepared = prepareAssignment(expr, ref.reference, expr.loc, this.context);
+        if (prepared.type !== "pending") {
+            return prepared;
+        }
+        const name = env === null ? this.#assignmentName(prepared.assignment) : null;
+        const right = this.#eval(expr.value, env, receiver, false, name);
+        if (right.type !== "normal") {
+            return right;
+        }
+        return finishAssignment(prepared.assignment, right.value, this.context);
+    }
     #expression(
         expr: Expr,
         env: Environment | null,
@@ -3423,23 +3463,9 @@ export class ExecutionEngine {
                 );
                 return assigned.type === "throw" ? assigned : input;
             }
-            case "assign": {
-                const ref = this.#reference(expr.target, env, receiver);
-                if (ref.type === "abrupt") {
-                    return ref.completion;
-                }
-                const inferred =
-                    env === null &&
-                    expr.target.kind === "identifier" &&
-                    ExecutableScript.assignmentMayName(this.#active().record, expr, executionKey)
-                        ? expr.target.name
-                        : null;
-                const value = this.#eval(expr.value, env, receiver, false, inferred);
-                if (value.type !== "normal") {
-                    return value;
-                }
-                return putReferenceValue(this.context, ref.reference, value.value, expr.loc);
-            }
+            case "assign":
+            case "compound":
+                return this.#assignment(expr, env, receiver);
             case "update": {
                 if (env !== null) {
                     throw new Error("Script update AST requires Script execution");
@@ -3449,38 +3475,6 @@ export class ExecutionEngine {
                     return ref.completion;
                 }
                 return updateReference(this.context, ref.reference, expr.op, expr.prefix, expr.loc);
-            }
-            case "compound": {
-                const ref = this.#reference(expr.target, env, receiver);
-                if (ref.type === "abrupt") {
-                    return ref.completion;
-                }
-                const oldValue = getReferenceValue(this.context, ref.reference, expr.loc);
-                if (oldValue.type !== "normal") {
-                    return oldValue;
-                }
-                const logical = expr.op === "&&" || expr.op === "||" || expr.op === "??";
-                if (skipsRightOperand(expr.op, oldValue.value)) {
-                    return oldValue;
-                }
-                const inferred =
-                    logical &&
-                    env === null &&
-                    expr.target.kind === "identifier" &&
-                    ExecutableScript.assignmentMayName(this.#active().record, expr, executionKey)
-                        ? expr.target.name
-                        : null;
-                const right = this.#eval(expr.value, env, receiver, false, inferred);
-                if (right.type !== "normal") {
-                    return right;
-                }
-                const result = logical
-                    ? right
-                    : this.binary(expr.op, oldValue.value, right.value, expr.loc);
-                if (result.type !== "normal") {
-                    return result;
-                }
-                return putReferenceValue(this.context, ref.reference, result.value, expr.loc);
             }
             case "function": {
                 if (env !== null) {
@@ -4003,19 +3997,14 @@ export class ExecutionEngine {
                 if (key.type !== "normal") {
                     return { type: "abrupt", completion: key };
                 }
-                const reference: Reference = {
-                    kind: "property",
-                    base: base.value,
-                    key: key.value,
-                    loc: link.loc,
-                };
                 result = {
                     type: "reference",
-                    reference: {
-                        kind: "script-property",
-                        reference,
-                        strict: this.#active().strict,
-                    },
+                    reference: scriptPropertyReference(
+                        base.value,
+                        key.value,
+                        link.loc,
+                        this.#active().strict,
+                    ),
                 };
             } else {
                 const args = this.#arguments(link.args, null, receiver);
@@ -4214,13 +4203,10 @@ export class ExecutionEngine {
             if (key.type !== "normal") {
                 return { type: "abrupt", completion: key };
             }
-            const reference: Reference = {
-                kind: "property",
-                base: base.value,
-                key: key.value,
-                loc: expr.loc,
+            return {
+                type: "reference",
+                reference: scriptPropertyReference(base.value, key.value, expr.loc, strict),
             };
-            return { type: "reference", reference: { kind: "script-property", reference, strict } };
         }
         throw new Error("parser admitted a non-reference target");
     }
@@ -5874,63 +5860,10 @@ export class ExecutionEngine {
             }
             case "expression": {
                 const expression = stmt.expression;
-                if (sequences !== null) {
-                    if (isSuspendingGeneratorExpression(expression)) {
-                        return this.#suspendingExpression(expression, null);
-                    }
-                    if (
-                        expression.kind === "destructure" &&
-                        isSuspendingGeneratorExpression(expression.value)
-                    ) {
-                        return this.#suspendingExpression(expression.value, {
-                            kind: "pattern",
-                            pattern: expression.pattern,
-                            environment: null,
-                        });
-                    }
-                    if (
-                        (expression.kind === "assign" || expression.kind === "compound") &&
-                        isSuspendingGeneratorExpression(expression.value)
-                    ) {
-                        const reference = this.#reference(
-                            expression.target,
-                            null,
-                            this.#active().thisValue,
-                        );
-                        if (reference.type === "abrupt") {
-                            if (reference.completion.type === "throw") {
-                                const abrupt: ThrowCompletion = reference.completion;
-                                return abrupt;
-                            }
-                            throw new Error("invalid suspended assignment reference");
-                        }
-                        if (expression.kind === "assign") {
-                            return this.#suspendingExpression(expression.value, {
-                                kind: "assignment",
-                                reference: reference.reference,
-                                loc: expression.loc,
-                            });
-                        }
-                        const left = getReferenceValue(
-                            this.context,
-                            reference.reference,
-                            expression.loc,
-                        );
-                        if (left.type === "throw") {
-                            const abrupt: ThrowCompletion = left;
-                            return abrupt;
-                        }
-                        if (left.type !== "normal") {
-                            throw new Error("invalid suspended compound operand");
-                        }
-                        return this.#suspendingExpression(expression.value, {
-                            kind: "compound",
-                            reference: reference.reference,
-                            left: left.value,
-                            operator: expression.op,
-                            loc: expression.loc,
-                        });
-                    }
+                // The parser propagates suspension from both sides of an assignment.
+                // Enter at the root so a logical assignment can skip its RHS entirely.
+                if (sequences !== null && isSuspendingGeneratorExpression(expression)) {
+                    return this.#suspendingExpression(expression, null);
                 }
                 return scriptExpressionCompletion(this.#value(expression));
             }
@@ -7682,6 +7615,26 @@ export class ExecutionEngine {
         }
         return { type: "yield", value: value.value, loc: expression.loc, receiver };
     }
+    // Capture the home object and receiver now. The key can suspend and
+    // change the prototype before we resolve the actual super reference.
+    #beginSuperProperty(
+        expression: SuperMemberExpr,
+        operation: SuperPropertyOperation,
+        frames: GeneratorExpressionFrame[],
+    ): ThrowCompletion | null {
+        const context = this.#superContext(expression.loc);
+        if (context.type === "throw") {
+            return context;
+        }
+        frames.push({
+            kind: "super-key",
+            expression,
+            operation,
+            homeObject: context.homeObject,
+            receiver: context.receiver,
+        });
+        return null;
+    }
     #beginChain(
         expression: ChainExpr,
         consumer: ChainConsumer,
@@ -7721,17 +7674,14 @@ export class ExecutionEngine {
             return expressionStep(value, base.base);
         }
         if (base.kind === "super-member") {
-            const context = this.#superContext(base.loc);
-            if (context.type === "throw") {
-                return context;
+            const failure = this.#beginSuperProperty(
+                base,
+                { kind: "chain", expression, consumer },
+                frames,
+            );
+            if (failure !== null) {
+                return failure;
             }
-            frames.push({
-                kind: "super-key",
-                expression: base,
-                homeObject: context.homeObject,
-                receiver: context.receiver,
-                operation: { kind: "chain", expression, consumer },
-            });
             return expressionStep(value, base.key);
         }
         frames.push({ kind: "chain-base-value", expression, consumer });
@@ -7849,17 +7799,14 @@ export class ExecutionEngine {
                         continue;
                     }
                     if (expression.kind === "super-member") {
-                        const superContext = this.#superContext(expression.loc);
-                        if (superContext.type === "throw") {
-                            return superContext;
-                        }
-                        frames.push({
-                            kind: "super-key",
+                        const failure = this.#beginSuperProperty(
                             expression,
-                            operation: { kind: "read" },
-                            homeObject: superContext.homeObject,
-                            receiver: superContext.receiver,
-                        });
+                            { kind: "read" },
+                            frames,
+                        );
+                        if (failure !== null) {
+                            return failure;
+                        }
                         expression = expression.key;
                         continue;
                     }
@@ -7875,17 +7822,14 @@ export class ExecutionEngine {
                     }
                     if (expression.kind === "update") {
                         if (expression.target.kind === "super-member") {
-                            const superContext = this.#superContext(expression.target.loc);
-                            if (superContext.type === "throw") {
-                                return superContext;
+                            const failure = this.#beginSuperProperty(
+                                expression.target,
+                                { kind: "update", expression },
+                                frames,
+                            );
+                            if (failure !== null) {
+                                return failure;
                             }
-                            frames.push({
-                                kind: "super-key",
-                                expression: expression.target,
-                                operation: { kind: "update", expression },
-                                homeObject: superContext.homeObject,
-                                receiver: superContext.receiver,
-                            });
                             expression = expression.target.key;
                             continue;
                         }
@@ -7909,20 +7853,14 @@ export class ExecutionEngine {
                             expression.target.kind === "super-member" &&
                             isSuspendingGeneratorExpression(expression.target)
                         ) {
-                            const superContext = this.#superContext(expression.target.loc);
-                            if (superContext.type === "throw") {
-                                return superContext;
+                            const failure = this.#beginSuperProperty(
+                                expression.target,
+                                { kind: "assignment", expression },
+                                frames,
+                            );
+                            if (failure !== null) {
+                                return failure;
                             }
-                            frames.push({
-                                kind: "super-key",
-                                expression: expression.target,
-                                operation:
-                                    expression.kind === "assign"
-                                        ? { kind: "assignment", expression }
-                                        : { kind: "compound", expression },
-                                homeObject: superContext.homeObject,
-                                receiver: superContext.receiver,
-                            });
                             expression = expression.target.key;
                             continue;
                         }
@@ -7934,10 +7872,7 @@ export class ExecutionEngine {
                                 frames.push({
                                     kind: "private-base",
                                     expression: expression.target,
-                                    operation:
-                                        expression.kind === "assign"
-                                            ? { kind: "assignment", expression }
-                                            : { kind: "compound", expression },
+                                    operation: { kind: "assignment", expression },
                                 });
                             } else {
                                 frames.push({ kind: "assignment-base", expression });
@@ -7956,37 +7891,26 @@ export class ExecutionEngine {
                             }
                             throw new Error("invalid assignment reference completion");
                         }
-                        const assignment = beginAssignment(
+                        const prepared = prepareAssignment(
                             expression,
                             reference.reference,
                             expression.loc,
-                            value,
-                            frames,
                             this.context,
                         );
-                        if (assignment.type === "throw") {
-                            return assignment;
+                        if (prepared.type === "throw") {
+                            return prepared;
                         }
-                        if (assignment.expression === null) {
-                            value = assignment.value;
+                        if (prepared.type === "normal") {
+                            value = prepared.value;
                             expression = null;
                             continue;
                         }
-                        if (
-                            (expression.kind === "assign" ||
-                                expression.op === "&&" ||
-                                expression.op === "||" ||
-                                expression.op === "??") &&
-                            expression.target.kind === "identifier" &&
-                            ExecutableScript.assignmentMayName(
-                                this.#active().record,
-                                expression,
-                                executionKey,
-                            )
-                        ) {
-                            inferredName = expression.target.name;
+                        if (prepared.type !== "pending") {
+                            throw new Error("invalid assignment completion");
                         }
-                        expression = assignment.expression;
+                        frames.push(prepared.assignment);
+                        inferredName = this.#assignmentName(prepared.assignment);
+                        expression = expression.value;
                         continue;
                     }
                     if (
@@ -8009,17 +7933,14 @@ export class ExecutionEngine {
                             });
                             expression = null;
                         } else if (expression.callee.kind === "super-member") {
-                            const superContext = this.#superContext(expression.callee.loc);
-                            if (superContext.type === "throw") {
-                                return superContext;
+                            const failure = this.#beginSuperProperty(
+                                expression.callee,
+                                { kind: "call", expression },
+                                frames,
+                            );
+                            if (failure !== null) {
+                                return failure;
                             }
-                            frames.push({
-                                kind: "super-key",
-                                expression: expression.callee,
-                                operation: { kind: "call", expression },
-                                homeObject: superContext.homeObject,
-                                receiver: superContext.receiver,
-                            });
                             expression = expression.callee.key;
                         } else if (expression.callee.kind === "member") {
                             if (expression.callee.key.kind === "private-name") {
@@ -8176,17 +8097,14 @@ export class ExecutionEngine {
                         expression.op === "delete" &&
                         expression.operand.kind === "super-member"
                     ) {
-                        const superContext = this.#superContext(expression.operand.loc);
-                        if (superContext.type === "throw") {
-                            return superContext;
+                        const failure = this.#beginSuperProperty(
+                            expression.operand,
+                            { kind: "delete", expression },
+                            frames,
+                        );
+                        if (failure !== null) {
+                            return failure;
                         }
-                        frames.push({
-                            kind: "super-key",
-                            expression: expression.operand,
-                            operation: { kind: "delete", expression },
-                            homeObject: superContext.homeObject,
-                            receiver: superContext.receiver,
-                        });
                         expression = expression.operand.key;
                         continue;
                     }
@@ -8362,75 +8280,19 @@ export class ExecutionEngine {
                         frame.expression.loc,
                     );
                 }
-                if (frame.operation.kind === "chain") {
-                    frames.push({
-                        kind: "chain-step",
-                        expression: frame.operation.expression,
-                        consumer: frame.operation.consumer,
-                        index: 0,
-                        result: { type: "reference", reference },
-                    });
-                    continue;
-                }
-                if (frame.operation.kind === "delete") {
-                    const result = deleteReferenceValue(
-                        this.context,
-                        reference,
-                        frame.operation.expression.loc,
-                    );
-                    if (result.type === "throw") {
-                        return result;
-                    }
-                    throw new Error("super deletion did not throw");
-                }
-                if (frame.operation.kind === "update") {
-                    const result = updateReference(
-                        this.context,
-                        reference,
-                        frame.operation.expression.op,
-                        frame.operation.expression.prefix,
-                        frame.operation.expression.loc,
-                    );
-                    if (result.type === "throw") {
-                        return result;
-                    }
-                    if (result.type !== "normal") {
-                        throw new Error("invalid super update completion");
-                    }
-                    value = result.value;
-                    continue;
-                }
-                if (frame.operation.kind === "assignment" || frame.operation.kind === "compound") {
-                    const assignment = beginAssignment(
-                        frame.operation.expression,
-                        reference,
-                        frame.expression.loc,
-                        value,
-                        frames,
-                        this.context,
-                    );
-                    if (assignment.type === "throw") {
-                        return assignment;
-                    }
-                    value = assignment.value;
-                    expression = assignment.expression;
-                    continue;
-                }
-                const result = getReferenceValue(this.context, reference, frame.expression.loc);
+                const result = resumePropertyOperation(
+                    frame.operation,
+                    reference,
+                    frame.expression.loc,
+                    value,
+                    frames,
+                    this.context,
+                );
                 if (result.type === "throw") {
                     return result;
                 }
-                if (result.type !== "normal") {
-                    throw new Error("invalid super read completion");
-                }
-                if (frame.operation.kind === "call") {
-                    frames.push({
-                        kind: "call-target",
-                        expression: frame.operation.expression,
-                        receiver: referenceCallReceiver({ type: "reference", reference }),
-                    });
-                }
                 value = result.value;
+                expression = result.expression;
                 continue;
             }
             if (frame.kind === "invalid-call-target") {
@@ -8652,13 +8514,12 @@ export class ExecutionEngine {
             throw new Error("member target receiver without member");
         }
         if (receiver.kind === "pattern-target-key") {
-            const reference: Reference = {
-                kind: "property",
-                base: receiver.base,
-                key: value,
-                loc: target.loc,
-            };
-            frame.reference = { kind: "script-property", reference, strict: receiver.strict };
+            frame.reference = scriptPropertyReference(
+                receiver.base,
+                value,
+                target.loc,
+                receiver.strict,
+            );
             return null;
         }
         if (target.key.kind === "private-name") {
@@ -9364,36 +9225,6 @@ export class ExecutionEngine {
             if (initialized.type === "throw") {
                 this.#capture(initialized);
                 return this.#unwindContinuation(continuation, initialized, callerDepth);
-            }
-            return null;
-        }
-        if (receiver.kind === "assignment" || receiver.kind === "compound") {
-            if (receiver.kind === "compound") {
-                const computed = applyBinaryOperator(
-                    receiver.operator,
-                    receiver.left,
-                    value,
-                    this.context,
-                    receiver.loc,
-                );
-                if (computed.type === "throw") {
-                    this.#capture(computed);
-                    return this.#unwindContinuation(continuation, computed, callerDepth);
-                }
-                value = computed.value;
-            }
-            const written = putReferenceValue(
-                this.context,
-                receiver.reference,
-                value,
-                receiver.loc,
-            );
-            if (written.type === "throw") {
-                this.#capture(written);
-                return this.#unwindContinuation(continuation, written, callerDepth);
-            }
-            if (written.type !== "normal") {
-                throw new Error("invalid resumed assignment completion");
             }
             return null;
         }

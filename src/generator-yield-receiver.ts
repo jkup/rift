@@ -1,4 +1,3 @@
-import type { EvaluationReference } from "./evaluation-reference.js";
 import type { GuestObject, Value } from "./runtime.js";
 import type { ScriptBindingReference, ScriptEnvironment } from "./script-environment.js";
 import type { DestructuringPattern, Location, Stmt, SwitchStmt, ForStmt } from "./syntax.js";
@@ -27,14 +26,6 @@ export type GeneratorYieldReceiver =
     | { kind: "throw"; loc: Location }
     | { kind: "branch"; consequent: Stmt; alternate: Stmt | null }
     | { kind: "pattern"; pattern: DestructuringPattern; environment: ScriptEnvironment | null }
-    | { kind: "assignment"; reference: EvaluationReference; loc: Location }
-    | {
-          kind: "compound";
-          reference: EvaluationReference;
-          left: Value;
-          operator: string;
-          loc: Location;
-      }
     | { kind: "binding"; reference: ScriptBindingReference }
     | {
           kind: "initialization";

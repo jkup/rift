@@ -449,7 +449,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 10434
+            "value": 10261
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -473,7 +473,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.expression.callback#2",
             "rule": "functionLines",
-            "value": 316
+            "value": 270
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -491,13 +491,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.scriptStatement.callback",
             "rule": "functionLines",
-            "value": 634
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.scriptStatement.callback",
-            "rule": "depth",
-            "value": 5
+            "value": 579
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -527,7 +521,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.evaluateSuspendingExpression.callback",
             "rule": "functionLines",
-            "value": 758
+            "value": 670
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -545,7 +539,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.receiveSuspension.callback",
             "rule": "functionLines",
-            "value": 272
+            "value": 242
         },
         {
             "filename": "src/script-execution-internal.ts",

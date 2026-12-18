@@ -1,6 +1,7 @@
 import type { ScriptFrameSnapshot } from "./script-execution-internal.js";
 import type { ScriptEnvironment, ScriptDeclarativeEnvironment } from "./script-environment.js";
-import type { EvaluationReference, ExpressionResult } from "./evaluation-reference.js";
+import type { PendingAssignment } from "./assignment.js";
+import type { ExpressionResult } from "./evaluation-reference.js";
 import type {
     PrivateInExpr,
     ClassExpr,
@@ -45,8 +46,7 @@ export type ChainConsumer =
 export type SuperPropertyOperation =
     | { kind: "read" }
     | { kind: "call"; expression: CallExpr }
-    | { kind: "assignment"; expression: AssignExpr }
-    | { kind: "compound"; expression: CompoundExpr }
+    | { kind: "assignment"; expression: AssignExpr | CompoundExpr }
     | { kind: "update"; expression: UpdateExpr }
     | { kind: "delete"; expression: UnaryExpr }
     | { kind: "chain"; expression: ChainExpr; consumer: ChainConsumer };
@@ -98,12 +98,6 @@ export type GeneratorExpressionFrame =
     | { kind: "chain-called"; expression: ChainExpr; consumer: ChainConsumer; index: number }
     | { kind: "destructure-value"; expression: DestructureExpr }
     | {
-          kind: "compound-value";
-          expression: CompoundExpr;
-          reference: EvaluationReference;
-          left: Value;
-      }
-    | {
           kind: "super-key";
           expression: SuperMemberExpr;
           operation: SuperPropertyOperation;
@@ -116,7 +110,7 @@ export type GeneratorExpressionFrame =
     | { kind: "update-key"; expression: UpdateExpr; base: Value }
     | { kind: "assignment-base"; expression: AssignExpr | CompoundExpr }
     | { kind: "assignment-key"; expression: AssignExpr | CompoundExpr; base: Value }
-    | { kind: "assignment-value"; expression: AssignExpr; reference: EvaluationReference }
+    | PendingAssignment
     | {
           kind: "object-property";
           expression: ObjectExpr;

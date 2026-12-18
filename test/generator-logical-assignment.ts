@@ -4,6 +4,8 @@ import { own, define } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { createScriptSession, drainScriptJobs } from "../src/script-execution.js";
 const cases = [
+    "function* f(){var x=1;x||=yield 2;return x}var a=f().next();a.done&&a.value===1",
+    'var log="",o={get x(){log+="r";return null},set x(v){log+="w";this.y=v}};function* f(){o.x??=yield 2;return o.y}var g=f();g.next().value===2&&log==="r"&&g.next(7).value===7&&log==="rw"',
     "function* f(){var x=0;return x&&=yield 1}var g=f(),a=g.next();a.done&&a.value===0",
     'var reads=0,writes=0,o={get x(){reads++;return 0},set x(v){writes++;this.y=v}};function* f(){return o[yield 1]&&=yield 2}var g=f();g.next();var a=g.next("x");reads===1&&a.done&&a.value===0&&writes===0',
     "function* f(){var x=0;return x||=yield 1}var g=f(),a=g.next();a.value===1&&!a.done&&g.next(7).value===7",

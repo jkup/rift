@@ -1,18 +1,19 @@
 import {
     deleteReferenceValue,
     getReferenceValue,
-    putReferenceValue,
+    referenceCallReceiver,
     scriptPropertyReference,
     updateReference,
     type EvaluationReference,
 } from "./evaluation-reference.js";
-import { applyBinaryOperator, skipsRightOperand } from "./binary-operator.js";
+import { prepareAssignment, finishAssignment } from "./assignment.js";
 import {
     expressionStep,
     type ExpressionStep,
+    type SuperPropertyOperation,
     type GeneratorExpressionFrame,
 } from "./generator-expression.js";
-import { normal, type Completion, type OperationContext, type Value } from "./runtime.js";
+import type { Completion, OperationContext, Value } from "./runtime.js";
 import type { AssignExpr, CompoundExpr, Location } from "./syntax.js";
 
 type ReferenceFrame = Extract<
@@ -44,8 +45,6 @@ function completed(result: Completion): ExpressionStep {
     return expressionStep(result.value);
 }
 
-// A compound read can coerce the property key. Keep that exact reference for
-// the eventual write, even if guest code changes the key while suspended.
 export function beginAssignment(
     expression: AssignExpr | CompoundExpr,
     reference: EvaluationReference,
@@ -54,41 +53,55 @@ export function beginAssignment(
     frames: GeneratorExpressionFrame[],
     context: OperationContext,
 ): ExpressionStep {
-    if (expression.kind === "assign") {
-        frames.push({ kind: "assignment-value", expression, reference });
-    } else {
-        const left = getReferenceValue(context, reference, readLoc);
-        if (left.type === "throw") {
-            return left;
-        }
-        if (left.type !== "normal") {
-            throw new Error("invalid compound read completion");
-        }
-        if (skipsRightOperand(expression.op, left.value)) {
-            return expressionStep(left.value);
-        }
-        frames.push({ kind: "compound-value", expression, reference, left: left.value });
+    const prepared = prepareAssignment(expression, reference, readLoc, context);
+    if (prepared.type !== "pending") {
+        return completed(prepared);
     }
+    frames.push(prepared.assignment);
     return expressionStep(value, expression.value);
 }
 
-function finishAssignment(
-    frame: Extract<ReferenceFrame, { kind: "assignment-value" | "compound-value" }>,
+export function resumePropertyOperation(
+    operation: SuperPropertyOperation,
+    reference: EvaluationReference,
+    loc: Location,
     value: Value,
+    frames: GeneratorExpressionFrame[],
     context: OperationContext,
 ): ExpressionStep {
-    if (frame.kind === "compound-value") {
-        const op = frame.expression.op;
-        const computed =
-            op === "&&" || op === "||" || op === "??"
-                ? normal(value)
-                : applyBinaryOperator(op, frame.left, value, context, frame.expression.loc);
-        if (computed.type === "throw") {
-            return computed;
-        }
-        value = computed.value;
+    if (operation.kind === "chain") {
+        frames.push({
+            kind: "chain-step",
+            expression: operation.expression,
+            consumer: operation.consumer,
+            index: 0,
+            result: { type: "reference", reference },
+        });
+        return expressionStep(value);
     }
-    return completed(putReferenceValue(context, frame.reference, value, frame.expression.loc));
+    if (operation.kind === "delete") {
+        const result = deleteReferenceValue(context, reference, operation.expression.loc);
+        if (result.type === "throw") {
+            return result;
+        }
+        throw new Error("super deletion did not throw");
+    }
+    if (operation.kind === "update") {
+        const node = operation.expression;
+        return completed(updateReference(context, reference, node.op, node.prefix, node.loc));
+    }
+    if (operation.kind === "assignment") {
+        return beginAssignment(operation.expression, reference, loc, value, frames, context);
+    }
+    const read = completed(getReferenceValue(context, reference, loc));
+    if (read.type === "normal" && operation.kind === "call") {
+        frames.push({
+            kind: "call-target",
+            expression: operation.expression,
+            receiver: referenceCallReceiver({ type: "reference", reference }),
+        });
+    }
+    return read;
 }
 
 function resumeBase(
@@ -136,7 +149,7 @@ export function resumeReferenceExpression(
     strict: boolean,
 ): ExpressionStep {
     if (frame.kind === "assignment-value" || frame.kind === "compound-value") {
-        return finishAssignment(frame, value, context);
+        return completed(finishAssignment(frame, value, context));
     }
     if (frame.kind === "member-key" || frame.kind === "call-key") {
         const loc = frame.kind === "call-key" ? frame.expression.callee.loc : frame.expression.loc;
