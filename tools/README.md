@@ -8,7 +8,6 @@
 - `test262/`: corpus preparation, execution, result accounting and runner tests.
 - `generate-*.mjs`, `parse-timezone-footer.mjs`: regenerate Unicode and timezone data.
 - `check-readability-*.mjs`: enforce the repository's code policies.
-- `legacy-suite.mjs`: execute the preserved regression corpus under `test/fixtures/legacy`.
 - `test-number-radix.mjs`: compare number formatting with the independent reference oracle.
 
 The remaining modules support these entry points; `*.test.mjs` files test the tools.
