@@ -239,12 +239,12 @@ import {
     fatalPromiseCompletion,
     type PromiseCapability,
 } from "./promise.js";
-import { stringConcat } from "./strings.js";
+import { appendTemplateSubstitution } from "./template-literal.js";
+import { beginLiteral, resumeArray, resumeTemplate } from "./generator-literal-expression.js";
 import "./array-object.js";
 import { toObject } from "./object-conversion.js";
 import { applyUnaryValueOperator } from "./unary-operator.js";
-import { toPrimitive } from "./primitive-conversion.js";
-import { toString, toPropertyKey } from "./conversion.js";
+import { toPropertyKey } from "./conversion.js";
 import {
     updateScriptEmpty,
     guestThrow,
@@ -3105,14 +3105,51 @@ export class ExecutionEngine {
         }
         return null;
     }
-    #templateString(
+    // The expression loop evaluates both keys and values, even if an operand
+    // finishes immediately. Keep the converted key until its value is defined.
+    #resumeObjectLiteral(
+        frame: Extract<GeneratorExpressionFrame, { kind: "object-property" }>,
         value: Value,
-        loc: Location,
-    ): { type: "normal"; value: string } | ThrowCompletion {
-        const primitive = toPrimitive(value, "string", this.context, loc);
-        return primitive.type === "throw"
-            ? primitive
-            : toString(primitive.value, loc, this.context.realm);
+    ): ValueCompletion | { type: "property"; expression: Expr; name: string | null } {
+        const properties = frame.expression.properties;
+        if (frame.stage === "value") {
+            const failure = this.#defineObjectLiteralProperty(
+                frame.object,
+                properties[frame.index],
+                frame.key,
+                value,
+                frame.expression.loc,
+            );
+            if (failure !== null) {
+                return failure;
+            }
+            frame.index++;
+            frame.stage = "next";
+        }
+        if (frame.index === properties.length) {
+            return normal({ kind: "object", object: frame.object });
+        }
+        const property = properties[frame.index];
+        if (property.kind === "spread") {
+            frame.key = null;
+        } else if (typeof property.key === "string") {
+            frame.key = property.key;
+        } else if (frame.stage === "key") {
+            const key = toPropertyKey(value, this.context, property.key.loc);
+            if (key.type === "throw") {
+                return key;
+            }
+            frame.key = key.value;
+        } else {
+            frame.stage = "key";
+            return { type: "property", expression: property.key, name: null };
+        }
+        frame.stage = "value";
+        return {
+            type: "property",
+            expression: property.value,
+            name: this.#objectPropertyName(property, frame.key),
+        };
     }
     #spreadArguments(input: Value, values: Value[], loc: Location): ThrowCompletion | null {
         const acquired = getIterator(input, this.context, loc);
@@ -3161,6 +3198,119 @@ export class ExecutionEngine {
             }
         }
         return { type: "normal", values };
+    }
+    #templateLiteral(
+        expr: Extract<Expr, { kind: "template" }>,
+        env: Environment | null,
+        receiver: Value,
+    ): Completion {
+        let text = expr.strings[0];
+        for (let i = 0; i < expr.expressions.length; i++) {
+            const value = this.#eval(expr.expressions[i], env, receiver);
+            if (value.type !== "normal") {
+                return value;
+            }
+            const converted = appendTemplateSubstitution(expr, i, text, value.value, this.context);
+            if (converted.type === "throw") {
+                return converted;
+            }
+            text = converted.value;
+        }
+        return normal({ kind: "string", value: text });
+    }
+    #arrayLiteral(
+        expr: Extract<Expr, { kind: "array" }>,
+        env: Environment | null,
+        receiver: Value,
+    ): Completion {
+        const object = this.context.realm.createArray();
+        let index = 0;
+        for (let i = 0; i < expr.elements.length; i++) {
+            // Holes cost a slot tick too; nested elements share this budget.
+            const budget = this.tick(expr.loc);
+            if (budget.type !== "normal") {
+                return budget;
+            }
+            const element = expr.elements[i];
+            if (element === null) {
+                index++;
+                continue;
+            }
+            if (element.kind === "spread" && env !== null) {
+                throw new Error("Script array spread AST requires Script execution");
+            }
+            const value = this.#eval(
+                element.kind === "spread" ? element.expression : element,
+                env,
+                receiver,
+            );
+            if (value.type !== "normal") {
+                return value;
+            }
+            const appended = appendArrayElement(
+                object,
+                index,
+                value.value,
+                element.kind === "spread",
+                this.context,
+                element.kind === "spread" ? element.loc : expr.loc,
+            );
+            if (appended.type === "throw") {
+                return appended;
+            }
+            index = appended.index;
+        }
+        return finishArrayLiteral(object, index, this.context, expr.loc);
+    }
+    #objectLiteral(
+        expr: Extract<Expr, { kind: "object" }>,
+        env: Environment | null,
+        receiver: Value,
+    ): Completion {
+        const object = this.context.realm.createObject();
+        for (const property of expr.properties) {
+            let key: PropertyKey | null = null;
+            if (property.kind !== "spread") {
+                if (typeof property.key === "string") {
+                    key = property.key;
+                } else {
+                    const evaluated = this.#eval(property.key, env, receiver);
+                    if (evaluated.type !== "normal") {
+                        return evaluated;
+                    }
+                    const converted = toPropertyKey(
+                        evaluated.value,
+                        this.context,
+                        property.key.loc,
+                    );
+                    if (converted.type === "throw") {
+                        return converted;
+                    }
+                    key = converted.value;
+                }
+            }
+            const value = this.#eval(
+                property.value,
+                env,
+                receiver,
+                false,
+                this.#objectPropertyName(property, key),
+            );
+            if (value.type !== "normal") {
+                return value;
+            }
+            const defined = this.#defineObjectLiteralProperty(
+                object,
+                property,
+                key,
+                value.value,
+                expr.loc,
+            );
+            if (defined !== null) {
+                return defined;
+            }
+        }
+        return normal({ kind: "object", object });
     }
     #expression(
         expr: Expr,
@@ -3239,21 +3389,8 @@ export class ExecutionEngine {
                 }
                 return normal(environment.newTarget);
             }
-            case "template": {
-                let text = expr.strings[0];
-                for (let i = 0; i < expr.expressions.length; i++) {
-                    const value = this.#eval(expr.expressions[i], env, receiver);
-                    if (value.type !== "normal") {
-                        return value;
-                    }
-                    const converted = this.#templateString(value.value, expr.expressions[i].loc);
-                    if (converted.type === "throw") {
-                        return converted;
-                    }
-                    text = stringConcat(stringConcat(text, converted.value), expr.strings[i + 1]);
-                }
-                return normal({ kind: "string", value: text });
-            }
+            case "template":
+                return this.#templateLiteral(expr, env, receiver);
             case "chain": {
                 if (env !== null) {
                     throw new Error("Script optional chain requires Script execution");
@@ -3358,93 +3495,11 @@ export class ExecutionEngine {
                     frame.privateEnvironment,
                 );
             }
-            case "array": {
-                const object = this.context.realm.createArray();
-                let index = 0;
-                for (let i = 0; i < expr.elements.length; i++) {
-                    // Holes cost a slot tick too; nested elements share this budget.
-                    const budget = this.tick(expr.loc);
-                    if (budget.type !== "normal") {
-                        return budget;
-                    }
-                    const element = expr.elements[i];
-                    if (element === null) {
-                        index++;
-                        continue;
-                    }
-                    if (element.kind === "spread" && env !== null) {
-                        throw new Error("Script array spread AST requires Script execution");
-                    }
-                    const value = this.#eval(
-                        element.kind === "spread" ? element.expression : element,
-                        env,
-                        receiver,
-                    );
-                    if (value.type !== "normal") {
-                        return value;
-                    }
-                    const appended = appendArrayElement(
-                        object,
-                        index,
-                        value.value,
-                        element.kind === "spread",
-                        this.context,
-                        element.kind === "spread" ? element.loc : expr.loc,
-                    );
-                    if (appended.type === "throw") {
-                        return appended;
-                    }
-                    index = appended.index;
-                }
-                return finishArrayLiteral(object, index, this.context, expr.loc);
-            }
+            case "array":
+                return this.#arrayLiteral(expr, env, receiver);
 
-            case "object": {
-                const object = this.context.realm.createObject();
-                for (const property of expr.properties) {
-                    let key: PropertyKey | null = null;
-                    if (property.kind !== "spread") {
-                        if (typeof property.key === "string") {
-                            key = property.key;
-                        } else {
-                            const evaluated = this.#eval(property.key, env, receiver);
-                            if (evaluated.type !== "normal") {
-                                return evaluated;
-                            }
-                            const converted = toPropertyKey(
-                                evaluated.value,
-                                this.context,
-                                property.key.loc,
-                            );
-                            if (converted.type === "throw") {
-                                return converted;
-                            }
-                            key = converted.value;
-                        }
-                    }
-                    const value = this.#eval(
-                        property.value,
-                        env,
-                        receiver,
-                        false,
-                        this.#objectPropertyName(property, key),
-                    );
-                    if (value.type !== "normal") {
-                        return value;
-                    }
-                    const defined = this.#defineObjectLiteralProperty(
-                        object,
-                        property,
-                        key,
-                        value.value,
-                        expr.loc,
-                    );
-                    if (defined !== null) {
-                        return defined;
-                    }
-                }
-                return normal({ kind: "object", object });
-            }
+            case "object":
+                return this.#objectLiteral(expr, env, receiver);
             case "super-call": {
                 if (!this.#script) {
                     throw new Error("Script super call unavailable");
@@ -8007,37 +8062,12 @@ export class ExecutionEngine {
                         expression = assignment.expression;
                         continue;
                     }
-                    if (expression.kind === "object") {
-                        frames.push({
-                            kind: "object-property",
-                            expression,
-                            object: this.context.realm.createObject(),
-                            index: 0,
-                            stage: "next",
-                            key: null,
-                        });
-                        expression = null;
-                        continue;
-                    }
-                    if (expression.kind === "template") {
-                        frames.push({
-                            kind: "template-substitution",
-                            expression,
-                            index: 0,
-                            text: expression.strings[0],
-                        });
-                        expression = expression.expressions[0];
-                        continue;
-                    }
-                    if (expression.kind === "array") {
-                        frames.push({
-                            kind: "array-element",
-                            expression,
-                            object: this.context.realm.createArray(),
-                            index: -1,
-                            nextIndex: 0,
-                        });
-                        expression = null;
+                    if (
+                        expression.kind === "object" ||
+                        expression.kind === "template" ||
+                        expression.kind === "array"
+                    ) {
+                        expression = beginLiteral(expression, frames, this.context);
                         continue;
                     }
                     if (
@@ -8594,146 +8624,17 @@ export class ExecutionEngine {
                 return this.#invalidCallTarget(frame.expression.loc);
             }
             if (frame.kind === "object-property") {
-                if (frame.stage === "key") {
-                    const property = frame.expression.properties[frame.index];
-                    if (property.kind === "spread" || typeof property.key === "string") {
-                        throw new Error("invalid suspended property key");
-                    }
-                    const converted = toPropertyKey(value, this.context, property.key.loc);
-                    if (converted.type === "throw") {
-                        return converted;
-                    }
-                    frame.key = converted.value;
-                    frame.stage = "ready";
-                } else if (frame.stage === "value") {
-                    const defined = this.#defineObjectLiteralProperty(
-                        frame.object,
-                        frame.expression.properties[frame.index],
-                        frame.key,
-                        value,
-                        frame.expression.loc,
-                    );
-                    if (defined !== null) {
-                        return defined;
-                    }
-                    frame.index++;
-                    frame.stage = "next";
+                const next = this.#resumeObjectLiteral(frame, value);
+                if (next.type === "throw") {
+                    return next;
                 }
-                while (frame.index < frame.expression.properties.length) {
-                    const property = frame.expression.properties[frame.index];
-                    if (frame.stage === "next") {
-                        frame.key = null;
-                        if (property.kind !== "spread") {
-                            if (typeof property.key === "string") {
-                                frame.key = property.key;
-                            } else {
-                                frame.stage = "key";
-                                frames.push(frame);
-                                expression = property.key;
-                                break;
-                            }
-                        }
-                        frame.stage = "ready";
-                    }
-                    if (isSuspendingGeneratorExpression(property.value)) {
-                        frame.stage = "value";
-                        frames.push(frame);
-                        expression = property.value;
-                        inferredName = this.#objectPropertyName(property, frame.key);
-                        break;
-                    }
-                    const evaluated = this.#value(
-                        property.value,
-                        this.#objectPropertyName(property, frame.key),
-                    );
-                    if (evaluated.type === "throw") {
-                        return evaluated;
-                    }
-                    const defined = this.#defineObjectLiteralProperty(
-                        frame.object,
-                        property,
-                        frame.key,
-                        evaluated.value,
-                        frame.expression.loc,
-                    );
-                    if (defined !== null) {
-                        return defined;
-                    }
-                    frame.index++;
-                    frame.stage = "next";
-                }
-                if (expression !== null) {
-                    continue;
-                }
-                value = { kind: "object", object: frame.object };
-                continue;
-            }
-            if (frame.kind === "template-substitution") {
-                const converted = this.#templateString(
-                    value,
-                    frame.expression.expressions[frame.index].loc,
-                );
-                if (converted.type === "throw") {
-                    return converted;
-                }
-                frame.text = stringConcat(
-                    stringConcat(frame.text, converted.value),
-                    frame.expression.strings[++frame.index],
-                );
-                if (frame.index < frame.expression.expressions.length) {
+                if (next.type === "property") {
                     frames.push(frame);
-                    expression = frame.expression.expressions[frame.index];
-                    continue;
+                    expression = next.expression;
+                    inferredName = next.name;
+                } else {
+                    value = next.value;
                 }
-                value = { kind: "string", value: frame.text };
-                continue;
-            }
-            if (frame.kind === "array-element") {
-                if (frame.index >= 0) {
-                    const element = frame.expression.elements[frame.index];
-                    if (element === null) {
-                        throw new Error("suspended array hole");
-                    }
-                    const appended = appendArrayElement(
-                        frame.object,
-                        frame.nextIndex,
-                        value,
-                        element.kind === "spread",
-                        this.context,
-                        element.kind === "spread" ? element.loc : frame.expression.loc,
-                    );
-                    if (appended.type === "throw") {
-                        return appended;
-                    }
-                    frame.nextIndex = appended.index;
-                }
-                while (++frame.index < frame.expression.elements.length) {
-                    const budget = this.tick(frame.expression.loc);
-                    if (budget.type === "throw") {
-                        return budget;
-                    }
-                    const element = frame.expression.elements[frame.index];
-                    if (element === null) {
-                        frame.nextIndex++;
-                        continue;
-                    }
-                    frames.push(frame);
-                    expression = element.kind === "spread" ? element.expression : element;
-                    break;
-                }
-                if (expression !== null) {
-                    continue;
-                }
-                const finished = finishArrayLiteral(
-                    frame.object,
-                    frame.nextIndex,
-                    this.context,
-                    frame.expression.loc,
-                );
-                if (finished.type === "throw") {
-                    return finished;
-                }
-                value = finished.value;
                 continue;
             }
             if (frame.kind === "await-operand") {
@@ -8789,7 +8690,11 @@ export class ExecutionEngine {
                 continue;
             }
             let resumed: ExpressionStep;
-            if (frame.kind === "chain-evaluate") {
+            if (frame.kind === "array-element") {
+                resumed = resumeArray(frame, value, frames, this.context);
+            } else if (frame.kind === "template-substitution") {
+                resumed = resumeTemplate(frame, value, frames, this.context);
+            } else if (frame.kind === "chain-evaluate") {
                 resumed = this.#beginChain(frame.expression, frame.consumer, frames, value);
             } else if (
                 frame.kind === "call-target" ||

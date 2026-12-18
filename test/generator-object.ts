@@ -4,6 +4,7 @@ import { own, define } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { createScriptSession, drainScriptJobs } from "../src/script-execution.js";
 const cases: string[] = [
+    'var log="",k={toString(){log+="k";return "x"}},v={toString(){log+="v";return "a"}};function* f(){return {[yield 1]:[`<${yield 2}>`,...(yield 3)]}}var g=f();g.next();g.next(k).value===2&&log==="k"&&g.next(v).value===3&&log==="kv"&&g.next([7]).value.x.join(":")==="<a>:7"&&log==="kv"',
     "function* f(){return {x:yield 1}}var g=f();g.next();g.next(7).value.x===7",
     'function* f(){return {[yield 1]:7}}var g=f();g.next();g.next("x").value.x===7',
     'var log="",key={toString(){log+="k";return "x"}};function* f(){return {[yield 1]:yield 2}}var g=f();g.next();g.next(key).value===2&&log==="k"&&g.next(7).value.x===7',
@@ -38,6 +39,7 @@ for (let i = 0; i < cases.length; i++) {
     );
 }
 for (const source of [
+    'var n=0;async function f(){try{return {[await Promise.resolve("x")]:[`${await Promise.reject(7)}`,++n]}}catch(e){return e+n}}f().then(x=>out=x)',
     "async function f(){return {x:await Promise.resolve(7)}}f().then(o=>out=o.x)",
     'async function f(){return {[await Promise.resolve("x")]:7}}f().then(o=>out=o.x)',
     "async function* f(){yield {...(await Promise.resolve({x:7}))}}f().next().then(r=>out=r.value.x)",

@@ -122,7 +122,7 @@ export type GeneratorExpressionFrame =
           expression: ObjectExpr;
           object: GuestObject;
           index: number;
-          stage: "next" | "key" | "ready" | "value";
+          stage: "next" | "key" | "value";
           key: PropertyKey | null;
       }
     | { kind: "template-substitution"; expression: TemplateExpr; index: number; text: string }
