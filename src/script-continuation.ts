@@ -243,3 +243,53 @@ export type ExpressionContinuationResult =
     | ContinuationResult
     | { type: "suspended-delegate" }
     | { type: "suspended-pattern" };
+
+// A nested statement adds a level. A loop body or a cleanup sequence instead
+// runs at the depth already reserved by its control frame.
+export function scheduleSequence(
+    sequences: GeneratorFrame[],
+    frame: ScriptFrameSnapshot,
+    body: Stmt[],
+    depth: number,
+    labels: readonly string[] | null = null,
+): void {
+    const sequence: GeneratorSequence = { kind: "sequence", frame, body, nextStatement: 0, depth };
+    if (labels !== null) {
+        sequence.labels = labels;
+    }
+    sequences.push(sequence);
+}
+
+export function scheduleForLoop(
+    sequences: GeneratorFrame[],
+    frame: ScriptFrameSnapshot,
+    statement: ForStmt | ForLexicalStmt,
+    outer: ScriptEnvironment | null,
+    depth: number,
+    labels: readonly string[] | null,
+): void {
+    sequences.push({
+        kind: "for",
+        frame,
+        statement,
+        outer,
+        first: true,
+        phase: "prepare",
+        depth,
+        labels,
+    });
+}
+
+export function scheduleLoopBody(
+    sequences: GeneratorFrame[],
+    loop: GeneratorForLoop | GeneratorLoop,
+    enter: boolean,
+): void {
+    if (!enter) {
+        sequences.pop();
+        return;
+    }
+    loop.first = false;
+    const body = loop.kind === "for" ? loop.statement.body : loop.body;
+    scheduleSequence(sequences, loop.frame, [body], loop.depth);
+}

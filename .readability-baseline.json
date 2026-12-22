@@ -449,7 +449,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 10261
+            "value": 10069
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -486,12 +486,6 @@
             "name": "ExecutionEngine.forEachBody.callback",
             "rule": "functionLines",
             "value": 140
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.scriptStatement.callback",
-            "rule": "functionLines",
-            "value": 579
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -539,31 +533,19 @@
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.receiveSuspension.callback",
             "rule": "functionLines",
-            "value": 242
+            "value": 223
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.unwindContinuation.callback",
             "rule": "functionLines",
-            "value": 246
+            "value": 239
         },
         {
             "filename": "src/script-execution-internal.ts",
             "name": "ExecutionEngine.unwindContinuation.callback",
             "rule": "depth",
             "value": 5
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.runContinuation.callback",
-            "rule": "functionLines",
-            "value": 627
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.runContinuation.callback",
-            "rule": "depth",
-            "value": 7
         },
         {
             "filename": "src/script-global-declarations.ts",

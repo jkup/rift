@@ -47,6 +47,12 @@ share an execution budget and must preserve the order of those effects.
 Generators keep explicit suspended state. Promise reactions run at Rift's host
 checkpoints, not on the host JavaScript engine's promise queue.
 
+The engine charges each statement once before dispatch. Suspended statements
+use explicit frames in `src/script-continuation.ts`. A resume consumes its
+input once, then advances the active loop, switch, iterator or statement list.
+A pending return or throw stays on the cleanup frame while a finalizer yields.
+The engine restores the caller’s Realm, depth and frame on exit.
+
 The execution module keeps record construction and its private authority keys
 together. Association validation and continuation data are separate modules;
 neither grants execution authority. Further extractions should preserve that

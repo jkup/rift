@@ -6,6 +6,7 @@ import { Realm } from "../src/realm.js";
 import { createScriptSession } from "../src/script-execution.js";
 import { type Value, type ValueCompletion, type OperationContext } from "../src/runtime.js";
 const cases: string[] = [
+    "function* f(){outer:for(let i=0;i<2;i++){try{switch(yield i){case 1:continue outer;default:break outer}}finally{yield i+10}}return 7}var g=f();g.next().value===0&&g.next(1).value===10&&g.next().value===1&&g.next(0).value===11&&g.next().value===7",
     'function* f(){try{yield 1;}finally{yield 2;}yield 3;}Array.from(f()).join(",")==="1,2,3";',
     "function* f(){try{yield 1;return 9;}finally{yield 2;}}var g=f();g.next().value===1&&g.next().value===2&&g.next().value===9&&g.next().done;",
     "function* f(){try{yield 1;}finally{yield 2;}}var g=f();g.next();var a=g.return(7),b=g.next();a.value===2&&!a.done&&b.value===7&&b.done;",

@@ -4,6 +4,7 @@ import { own, define } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { prepareBoundedScript } from "../src/script-record.js";
 const cases: string[] = [
+    "var log=[],it={next(v){log.push(v);return {done:true,value:4}},[Symbol.iterator](){return this}};function* f(){try{yield 1}finally{yield* it;yield 2}}var g=f();g.next();var a=g.return(7),b=g.next();a.value===2&&b.done&&b.value===7&&log.length===1&&log[0]===undefined",
     "function* f(){return yield* [];}var g=f();g.next();g.next().done;",
     "function* f(){try{yield* [];}finally{}}var g=f();g.next();g.return();g.next().done;",
     'function* f(){yield* [1,2];yield 3;}Array.from(f()).join(",")==="1,2,3";',

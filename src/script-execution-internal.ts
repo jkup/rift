@@ -95,7 +95,11 @@ export type {
     ScriptFrameSnapshot,
     ScriptSessionSnapshot,
 } from "./script-execution-types.js";
+import { scheduleSequence, scheduleForLoop, scheduleLoopBody } from "./script-continuation.js";
 import type {
+    GeneratorSequence,
+    GeneratorForLoop,
+    GeneratorLoop,
     GeneratorResourceScope,
     GeneratorAbrupt,
     GeneratorPending,
@@ -5079,13 +5083,7 @@ export class ExecutionEngine {
                 this.#frame = { ...loop.frame, scopeId: loop.scopeId, lexical: environment };
             }
             const frame = this.#active();
-            continuation.sequences.push({
-                kind: "sequence",
-                frame,
-                body: [loop.statement.body],
-                nextStatement: 0,
-                depth: loop.depth,
-            });
+            scheduleSequence(continuation.sequences, frame, [loop.statement.body], loop.depth);
             continuation.sequences.push({
                 kind: "pattern-value",
                 frame,
@@ -5235,13 +5233,7 @@ export class ExecutionEngine {
         const clauses = selection.statement.caseBlock.clauses;
         if (selected >= 0) {
             for (let i = clauses.length - 1; i >= selected; i--) {
-                sequences.push({
-                    kind: "sequence",
-                    frame: boundary.frame,
-                    body: clauses[i].body,
-                    nextStatement: 0,
-                    depth: boundary.depth,
-                });
+                scheduleSequence(sequences, boundary.frame, clauses[i].body, boundary.depth);
             }
         }
     }
@@ -5263,13 +5255,12 @@ export class ExecutionEngine {
         };
         try {
             if (sequences !== null) {
-                sequences.push({
-                    kind: "sequence",
-                    frame: this.#active(),
-                    body: [body],
-                    nextStatement: 0,
-                    depth: sequences[sequences.length - 1].depth + 1,
-                });
+                scheduleSequence(
+                    sequences,
+                    this.#active(),
+                    [body],
+                    sequences[sequences.length - 1].depth + 1,
+                );
                 return { type: "normal", payload: { kind: "empty" } };
             }
             return updateScriptEmpty(this.#statement(body), { kind: "value", value: UNDEFINED });
@@ -5610,13 +5601,12 @@ export class ExecutionEngine {
                 labels,
             });
             if (initializer !== null) {
-                sequences.push({
-                    kind: "sequence",
-                    frame: saved,
-                    body: [initializer],
-                    nextStatement: 0,
-                    depth: sequences[sequences.length - 1].depth,
-                });
+                scheduleSequence(
+                    sequences,
+                    saved,
+                    [initializer],
+                    sequences[sequences.length - 1].depth,
+                );
             }
             return { type: "normal", payload: { kind: "empty" } };
         }
@@ -5675,179 +5665,545 @@ export class ExecutionEngine {
         }
         return { type: "normal", payload: { kind: "empty" } };
     }
+    #withStatement(
+        stmt: Extract<Stmt, { kind: "with" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null && isSuspendingGeneratorExpression(stmt.object)) {
+            return this.#suspendingExpression(stmt.object, {
+                kind: "with-object",
+                body: stmt.body,
+                loc: stmt.loc,
+            });
+        }
+        const object = this.#value(stmt.object);
+        if (object.type === "throw") {
+            const abrupt: ThrowCompletion = object;
+            return abrupt;
+        }
+        return this.#withBody(stmt.body, object.value, stmt.loc, sequences);
+    }
+    #labelledStatement(
+        stmt: Extract<Stmt, { kind: "labelled" }>,
+        labels: readonly string[] | null,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        const current = labels === null ? [stmt.name] : [...labels, stmt.name];
+        if (sequences !== null) {
+            const depth = sequences[sequences.length - 1].depth + 1;
+            sequences.push({
+                kind: "label",
+                frame: this.#active(),
+                name: stmt.name,
+                depth,
+            });
+            scheduleSequence(sequences, this.#active(), [stmt.body], depth, current);
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        const result = this.#statement(stmt.body, current);
+        if (result.type === "break" && result.target === stmt.name) {
+            return { type: "normal", payload: result.payload };
+        }
+        return result;
+    }
+    #switchStatement(
+        stmt: Extract<Stmt, { kind: "switch" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null && isSuspendingGeneratorExpression(stmt.discriminant)) {
+            return this.#suspendingExpression(stmt.discriminant, {
+                kind: "switch-test",
+                statement: stmt,
+            });
+        }
+        const discriminant = this.#value(stmt.discriminant);
+        if (discriminant.type === "throw") {
+            const abrupt: ThrowCompletion = discriminant;
+            return abrupt;
+        }
+        return this.#switchBody(stmt, discriminant.value, sequences);
+    }
+    #tryFinallyStatement(
+        stmt: Extract<Stmt, { kind: "try-finally" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null) {
+            const depth = sequences[sequences.length - 1].depth + 1;
+            sequences.push({
+                kind: "finally",
+                frame: this.#active(),
+                statement: stmt,
+                depth,
+            });
+            scheduleSequence(sequences, this.#active(), [stmt.body], depth);
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        const result = this.#statement(stmt.body);
+        if (
+            result.type === "throw" &&
+            result.origin.kind !== "guest" &&
+            result.origin.kind !== "engine-diagnostic"
+        ) {
+            return result;
+        }
+        const savedAbrupt = this.#abrupt,
+            savedSource = this.#lastAbrupt;
+        this.#abrupt = null;
+        const final = this.#statement(stmt.finalizer);
+        if (final.type !== "normal") {
+            return updateScriptEmpty(final, { kind: "value", value: UNDEFINED });
+        }
+        if (result.type === "throw") {
+            this.#abrupt = savedAbrupt;
+            this.#lastAbrupt = savedSource;
+        }
+        return updateScriptEmpty(result, { kind: "value", value: UNDEFINED });
+    }
+    #tryCatchStatement(
+        stmt: Extract<Stmt, { kind: "try-catch" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null) {
+            const depth = sequences[sequences.length - 1].depth + 1;
+            sequences.push({
+                kind: "catch",
+                frame: this.#active(),
+                statement: stmt,
+                depth,
+            });
+            scheduleSequence(sequences, this.#active(), [stmt.block], depth);
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        const result = this.#statement(stmt.block);
+        if (
+            result.type !== "throw" ||
+            (result.origin.kind !== "guest" && result.origin.kind !== "engine-diagnostic")
+        ) {
+            return updateScriptEmpty(result, { kind: "value", value: UNDEFINED });
+        }
+        // Consumption ends propagation identity, but diagnostic history survives.
+        this.#abrupt = null;
+        const saved = this.#active();
+        try {
+            if (stmt.parameter === null) {
+                return updateScriptEmpty(this.#statement(stmt.handler), {
+                    kind: "value",
+                    value: UNDEFINED,
+                });
+            }
+            const created = ExecutableScript.activateCatch(
+                saved.record,
+                stmt,
+                saved.lexical,
+                result.value,
+                this.context,
+                executionKey,
+            );
+            if (created.type === "throw") {
+                this.#capture(created);
+                return created;
+            }
+            const scopeId = ExecutableScript.scopeOfNode(saved.record, stmt, executionKey);
+            this.#frame = { ...saved, scopeId, lexical: created.environment };
+            if ("pattern" in stmt.parameter) {
+                const initialized = this.#initializePattern(
+                    stmt.parameter.pattern,
+                    null,
+                    result.value,
+                    created.environment,
+                    null,
+                );
+                if (initialized.type === "throw") {
+                    const abrupt: ThrowCompletion = initialized;
+                    this.#capture(abrupt);
+                    return abrupt;
+                }
+            }
+            return updateScriptEmpty(this.#statement(stmt.handler), {
+                kind: "value",
+                value: UNDEFINED,
+            });
+        } finally {
+            this.#frame = saved;
+        }
+    }
+    #declarationList(
+        stmt: Extract<Stmt, { kind: "declaration-list" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null) {
+            scheduleSequence(
+                sequences,
+                this.#active(),
+                stmt.declarations,
+                sequences[sequences.length - 1].depth + 1,
+            );
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        return this.#list(stmt.declarations);
+    }
+    #patternDeclaration(
+        stmt: Extract<Stmt, { kind: "pattern-declaration" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null && isSuspendingPattern(stmt.pattern)) {
+            const environment = stmt.declarationKind === "var" ? null : this.#active().lexical;
+            if (isSuspendingGeneratorExpression(stmt.init)) {
+                return this.#suspendingExpression(stmt.init, {
+                    kind: "declaration-pattern",
+                    pattern: stmt.pattern,
+                    environment,
+                });
+            }
+            const input = this.#value(stmt.init);
+            if (input.type === "throw") {
+                const abrupt: ThrowCompletion = input;
+                return abrupt;
+            }
+            sequences.push({
+                kind: "pattern-value",
+                frame: this.#active(),
+                depth: sequences[sequences.length - 1].depth + 1,
+                environment,
+                pattern: stmt.pattern,
+                initializer: null,
+                value: input.value,
+                reference: null,
+            });
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        if (isSuspendingGeneratorExpression(stmt.init) && sequences !== null) {
+            return this.#suspendingExpression(stmt.init, {
+                kind: "pattern",
+                pattern: stmt.pattern,
+                environment: stmt.declarationKind === "var" ? null : this.#active().lexical,
+            });
+        }
+        const input = this.#value(stmt.init);
+        if (input.type === "throw") {
+            const abrupt: ThrowCompletion = input;
+            return abrupt;
+        }
+        const initialized = this.#initializePattern(
+            stmt.pattern,
+            null,
+            input.value,
+            stmt.declarationKind === "var" ? null : this.#active().lexical,
+            null,
+        );
+        if (initialized.type === "throw") {
+            const abrupt: ThrowCompletion = initialized;
+            return abrupt;
+        }
+        return { type: "normal", payload: { kind: "empty" } };
+    }
+    #varStatement(
+        stmt: Extract<Stmt, { kind: "var" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (
+            sequences !== null &&
+            stmt.declarations.length > 1 &&
+            stmt.declarations.some((declaration) =>
+                isSuspendingGeneratorExpression(declaration.init),
+            )
+        ) {
+            const body: Stmt[] = [];
+            for (const declaration of stmt.declarations) {
+                body.push({ kind: "var", loc: stmt.loc, declarations: [declaration] });
+            }
+            scheduleSequence(
+                sequences,
+                this.#active(),
+                body,
+                sequences[sequences.length - 1].depth + 1,
+            );
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        for (const declaration of stmt.declarations) {
+            if (declaration.init === null) {
+                continue;
+            }
+            const ref = this.#resolveBinding(declaration.name, stmt.loc);
+            if (ref.type === "throw") {
+                return ref;
+            }
+            if (isSuspendingGeneratorExpression(declaration.init) && sequences !== null) {
+                if (stmt.declarations.length !== 1) {
+                    throw new Error("unsupported suspended declaration list");
+                }
+                return this.#suspendingExpression(
+                    declaration.init,
+                    { kind: "binding", reference: ref.reference },
+                    declaration.name,
+                );
+            }
+            const value = this.#value(declaration.init, declaration.name);
+            if (value.type === "throw") {
+                const abrupt: ThrowCompletion = value;
+                return abrupt;
+            }
+            const written = putScriptBinding(ref.reference, value.value, this.context);
+            if (written.type === "throw") {
+                const abrupt: ThrowCompletion = written;
+                return abrupt;
+            }
+        }
+        return { type: "normal", payload: { kind: "empty" } };
+    }
+    #blockStatement(
+        stmt: Extract<Stmt, { kind: "block" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        const saved = this.#active();
+        const scopeId = ExecutableScript.scopeOfNode(saved.record, stmt, executionKey);
+        const created = saved.record.createBlockEnvironment(scopeId, saved.lexical, this.context);
+        if (created.type === "throw") {
+            return created;
+        }
+        this.#frame = { ...saved, scopeId, lexical: created.environment };
+        try {
+            const setup = saved.record.instantiateBlock(
+                scopeId,
+                created.environment,
+                this.context,
+                saved.privateEnvironment,
+            );
+            if (setup.type === "throw") {
+                this.#capture(setup);
+                const abrupt: ThrowCompletion = setup;
+                return abrupt;
+            }
+            if (sequences !== null) {
+                sequences.push({
+                    kind: "sequence",
+                    frame: this.#active(),
+                    body: stmt.body,
+                    resourceScope: true,
+                    nextStatement: 0,
+                    depth: sequences[sequences.length - 1].depth + 1,
+                });
+                return { type: "normal", payload: { kind: "empty" } };
+            }
+            return this.#disposeScope(this.#list(stmt.body), stmt.loc);
+        } finally {
+            this.#frame = saved;
+        }
+    }
+    #ifStatement(
+        stmt: Extract<Stmt, { kind: "if" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null && isSuspendingGeneratorExpression(stmt.test)) {
+            return this.#suspendingExpression(stmt.test, {
+                kind: "branch",
+                consequent: stmt.consequent,
+                alternate: stmt.alternate,
+            });
+        }
+        const test = this.#value(stmt.test);
+        if (test.type === "throw") {
+            const abrupt: ThrowCompletion = test;
+            return abrupt;
+        }
+        const branch = truthy(test.value) ? stmt.consequent : stmt.alternate;
+        if (sequences !== null) {
+            if (branch !== null) {
+                scheduleSequence(
+                    sequences,
+                    this.#active(),
+                    [branch],
+                    sequences[sequences.length - 1].depth + 1,
+                );
+            }
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        const result: ScriptStatementCompletion =
+            branch === null
+                ? { type: "normal", payload: { kind: "empty" } }
+                : this.#statement(branch);
+        return updateScriptEmpty(result, { kind: "value", value: UNDEFINED });
+    }
+    #forStatement(
+        stmt: Extract<Stmt, { kind: "for" }>,
+        labels: readonly string[] | null,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (stmt.initializer !== null) {
+            const initializer = stmt.initializer;
+            if (
+                initializer.kind === "var" ||
+                initializer.kind === "pattern-declaration" ||
+                initializer.kind === "declaration-list"
+            ) {
+                if (sequences !== null) {
+                    const frame = this.#active(),
+                        depth = sequences[sequences.length - 1].depth + 1;
+                    scheduleForLoop(sequences, frame, stmt, null, depth, labels);
+                    scheduleSequence(sequences, frame, [initializer], depth);
+                    return { type: "normal", payload: { kind: "empty" } };
+                }
+                const initialized = this.#statement(initializer);
+                if (initialized.type !== "normal") {
+                    return initialized;
+                }
+            } else {
+                if (sequences !== null && isSuspendingGeneratorExpression(initializer)) {
+                    return this.#suspendingExpression(initializer, {
+                        kind: "for-initializer",
+                        statement: stmt,
+                        labels,
+                    });
+                }
+                const initialized = this.#value(initializer);
+                if (initialized.type === "throw") {
+                    const abrupt: ThrowCompletion = initialized;
+                    return abrupt;
+                }
+            }
+        }
+        if (sequences !== null) {
+            scheduleForLoop(
+                sequences,
+                this.#active(),
+                stmt,
+                null,
+                sequences[sequences.length - 1].depth + 1,
+                labels,
+            );
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        return this.#forBody(stmt, null, labels);
+    }
+    #lexicalForStatement(
+        stmt: Extract<Stmt, { kind: "for-lexical" }>,
+        labels: readonly string[] | null,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        const saved = this.#active();
+        const created = ExecutableScript.activateLoop(
+            saved.record,
+            stmt,
+            saved.lexical,
+            null,
+            this.context,
+            executionKey,
+        );
+        if (created.type === "throw") {
+            const abrupt: ThrowCompletion = created;
+            return abrupt;
+        }
+        this.#frame = { ...saved, lexical: created.environment };
+        try {
+            if (sequences !== null) {
+                const frame = this.#active(),
+                    depth = sequences[sequences.length - 1].depth + 1;
+                sequences.push(this.#resourceBoundary(frame, depth, stmt.loc, { type: "normal" }));
+                scheduleForLoop(sequences, frame, stmt, saved.lexical, depth, labels);
+                scheduleSequence(sequences, frame, [stmt.initializer], depth);
+                return { type: "normal", payload: { kind: "empty" } };
+            }
+            const initialized = this.#statement(stmt.initializer);
+            if (initialized.type !== "normal") {
+                return this.#disposeScope(initialized, stmt.loc);
+            }
+            return this.#disposeScope(this.#forBody(stmt, saved.lexical, labels), stmt.loc);
+        } finally {
+            this.#frame = saved;
+        }
+    }
+    #whileStatement(
+        stmt: Extract<Stmt, { kind: "while" | "do-while" }>,
+        labels: readonly string[] | null,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (sequences !== null) {
+            sequences.push({
+                kind: "loop",
+                frame: this.#active(),
+                test: stmt.test,
+                body: stmt.body,
+                testFirst: stmt.kind === "while",
+                first: true,
+                depth: sequences[sequences.length - 1].depth + 1,
+                labels,
+            });
+            return { type: "normal", payload: { kind: "empty" } };
+        }
+        let value: ScriptStatementPayload = { kind: "value", value: UNDEFINED };
+        let first = true;
+        while (true) {
+            if (stmt.kind === "while" || !first) {
+                const test = this.#value(stmt.test);
+                if (test.type === "throw") {
+                    const abrupt: ThrowCompletion = test;
+                    return abrupt;
+                }
+                if (!truthy(test.value)) {
+                    return { type: "normal", payload: value };
+                }
+            }
+            first = false;
+            const result = this.#statement(stmt.body);
+            if (result.type === "break" && result.target === undefined) {
+                return {
+                    type: "normal",
+                    payload: result.payload.kind === "empty" ? value : result.payload,
+                };
+            }
+            if (
+                result.type !== "normal" &&
+                (result.type !== "continue" || !this.#continueTarget(result.target, labels))
+            ) {
+                return updateScriptEmpty(result, value);
+            }
+            if (result.payload.kind !== "empty") {
+                value = result.payload;
+            }
+        }
+    }
+    #returnOrThrow(
+        stmt: Extract<Stmt, { kind: "throw" | "return" }>,
+        sequences: GeneratorFrame[] | null,
+    ): ScriptStatementCompletion {
+        if (
+            stmt.value !== null &&
+            isSuspendingGeneratorExpression(stmt.value) &&
+            sequences !== null
+        ) {
+            return this.#suspendingExpression(
+                stmt.value,
+                stmt.kind === "return" ? { kind: "return" } : { kind: "throw", loc: stmt.loc },
+            );
+        }
+        const result = stmt.value === null ? normal() : this.#value(stmt.value);
+        if (result.type === "throw") {
+            const abrupt: ThrowCompletion = result;
+            return abrupt;
+        }
+        if (stmt.kind === "return") {
+            return { type: "return", value: result.value };
+        }
+        return guestThrow(result.value, stmt.loc);
+    }
     #scriptStatement(
         stmt: Stmt,
         labels: readonly string[] | null,
         sequences: GeneratorFrame[] | null,
     ): ScriptStatementCompletion {
         switch (stmt.kind) {
-            case "with": {
-                if (sequences !== null && isSuspendingGeneratorExpression(stmt.object)) {
-                    return this.#suspendingExpression(stmt.object, {
-                        kind: "with-object",
-                        body: stmt.body,
-                        loc: stmt.loc,
-                    });
-                }
-                const object = this.#value(stmt.object);
-                if (object.type === "throw") {
-                    const abrupt: ThrowCompletion = object;
-                    return abrupt;
-                }
-                return this.#withBody(stmt.body, object.value, stmt.loc, sequences);
-            }
+            case "with":
+                return this.#withStatement(stmt, sequences);
             case "class-declaration":
                 return this.#classDeclaration(stmt, sequences);
-            case "labelled": {
-                const current = labels === null ? [stmt.name] : [...labels, stmt.name];
-                if (sequences !== null) {
-                    const depth = sequences[sequences.length - 1].depth + 1;
-                    sequences.push({
-                        kind: "label",
-                        frame: this.#active(),
-                        name: stmt.name,
-                        depth,
-                    });
-                    sequences.push({
-                        kind: "sequence",
-                        frame: this.#active(),
-                        body: [stmt.body],
-                        nextStatement: 0,
-                        depth,
-                        labels: current,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                const result = this.#statement(stmt.body, current);
-                if (result.type === "break" && result.target === stmt.name) {
-                    return { type: "normal", payload: result.payload };
-                }
-                return result;
-            }
-            case "switch": {
-                if (sequences !== null && isSuspendingGeneratorExpression(stmt.discriminant)) {
-                    return this.#suspendingExpression(stmt.discriminant, {
-                        kind: "switch-test",
-                        statement: stmt,
-                    });
-                }
-                const discriminant = this.#value(stmt.discriminant);
-                if (discriminant.type === "throw") {
-                    const abrupt: ThrowCompletion = discriminant;
-                    return abrupt;
-                }
-                return this.#switchBody(stmt, discriminant.value, sequences);
-            }
-            case "try-finally": {
-                if (sequences !== null) {
-                    const depth = sequences[sequences.length - 1].depth + 1;
-                    sequences.push({
-                        kind: "finally",
-                        frame: this.#active(),
-                        statement: stmt,
-                        depth,
-                    });
-                    sequences.push({
-                        kind: "sequence",
-                        frame: this.#active(),
-                        body: [stmt.body],
-                        nextStatement: 0,
-                        depth,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                const result = this.#statement(stmt.body);
-                if (
-                    result.type === "throw" &&
-                    result.origin.kind !== "guest" &&
-                    result.origin.kind !== "engine-diagnostic"
-                ) {
-                    return result;
-                }
-                const savedAbrupt = this.#abrupt,
-                    savedSource = this.#lastAbrupt;
-                this.#abrupt = null;
-                const final = this.#statement(stmt.finalizer);
-                if (final.type !== "normal") {
-                    return updateScriptEmpty(final, { kind: "value", value: UNDEFINED });
-                }
-                if (result.type === "throw") {
-                    this.#abrupt = savedAbrupt;
-                    this.#lastAbrupt = savedSource;
-                }
-                return updateScriptEmpty(result, { kind: "value", value: UNDEFINED });
-            }
-            case "try-catch": {
-                if (sequences !== null) {
-                    const depth = sequences[sequences.length - 1].depth + 1;
-                    sequences.push({
-                        kind: "catch",
-                        frame: this.#active(),
-                        statement: stmt,
-                        depth,
-                    });
-                    sequences.push({
-                        kind: "sequence",
-                        frame: this.#active(),
-                        body: [stmt.block],
-                        nextStatement: 0,
-                        depth,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                const result = this.#statement(stmt.block);
-                if (
-                    result.type !== "throw" ||
-                    (result.origin.kind !== "guest" && result.origin.kind !== "engine-diagnostic")
-                ) {
-                    return updateScriptEmpty(result, { kind: "value", value: UNDEFINED });
-                }
-                // Consumption ends propagation identity, but diagnostic history survives.
-                this.#abrupt = null;
-                const saved = this.#active();
-                try {
-                    if (stmt.parameter === null) {
-                        return updateScriptEmpty(this.#statement(stmt.handler), {
-                            kind: "value",
-                            value: UNDEFINED,
-                        });
-                    }
-                    const created = ExecutableScript.activateCatch(
-                        saved.record,
-                        stmt,
-                        saved.lexical,
-                        result.value,
-                        this.context,
-                        executionKey,
-                    );
-                    if (created.type === "throw") {
-                        this.#capture(created);
-                        return created;
-                    }
-                    const scopeId = ExecutableScript.scopeOfNode(saved.record, stmt, executionKey);
-                    this.#frame = { ...saved, scopeId, lexical: created.environment };
-                    if ("pattern" in stmt.parameter) {
-                        const initialized = this.#initializePattern(
-                            stmt.parameter.pattern,
-                            null,
-                            result.value,
-                            created.environment,
-                            null,
-                        );
-                        if (initialized.type === "throw") {
-                            const abrupt: ThrowCompletion = initialized;
-                            this.#capture(abrupt);
-                            return abrupt;
-                        }
-                    }
-                    return updateScriptEmpty(this.#statement(stmt.handler), {
-                        kind: "value",
-                        value: UNDEFINED,
-                    });
-                } finally {
-                    this.#frame = saved;
-                }
-            }
+            case "labelled":
+                return this.#labelledStatement(stmt, labels, sequences);
+            case "switch":
+                return this.#switchStatement(stmt, sequences);
+            case "try-finally":
+                return this.#tryFinallyStatement(stmt, sequences);
+            case "try-catch":
+                return this.#tryCatchStatement(stmt, sequences);
             case "empty":
                 return { type: "normal", payload: { kind: "empty" } };
             case "function": {
@@ -5867,389 +6223,34 @@ export class ExecutionEngine {
                 }
                 return scriptExpressionCompletion(this.#value(expression));
             }
-            case "declaration-list": {
-                if (sequences !== null) {
-                    sequences.push({
-                        kind: "sequence",
-                        frame: this.#active(),
-                        body: stmt.declarations,
-                        nextStatement: 0,
-                        depth: sequences[sequences.length - 1].depth + 1,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                return this.#list(stmt.declarations);
-            }
-            case "pattern-declaration": {
-                if (sequences !== null && isSuspendingPattern(stmt.pattern)) {
-                    const environment =
-                        stmt.declarationKind === "var" ? null : this.#active().lexical;
-                    if (isSuspendingGeneratorExpression(stmt.init)) {
-                        return this.#suspendingExpression(stmt.init, {
-                            kind: "declaration-pattern",
-                            pattern: stmt.pattern,
-                            environment,
-                        });
-                    }
-                    const input = this.#value(stmt.init);
-                    if (input.type === "throw") {
-                        const abrupt: ThrowCompletion = input;
-                        return abrupt;
-                    }
-                    sequences.push({
-                        kind: "pattern-value",
-                        frame: this.#active(),
-                        depth: sequences[sequences.length - 1].depth + 1,
-                        environment,
-                        pattern: stmt.pattern,
-                        initializer: null,
-                        value: input.value,
-                        reference: null,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                if (isSuspendingGeneratorExpression(stmt.init) && sequences !== null) {
-                    return this.#suspendingExpression(stmt.init, {
-                        kind: "pattern",
-                        pattern: stmt.pattern,
-                        environment: stmt.declarationKind === "var" ? null : this.#active().lexical,
-                    });
-                }
-                const input = this.#value(stmt.init);
-                if (input.type === "throw") {
-                    const abrupt: ThrowCompletion = input;
-                    return abrupt;
-                }
-                const initialized = this.#initializePattern(
-                    stmt.pattern,
-                    null,
-                    input.value,
-                    stmt.declarationKind === "var" ? null : this.#active().lexical,
-                    null,
-                );
-                if (initialized.type === "throw") {
-                    const abrupt: ThrowCompletion = initialized;
-                    return abrupt;
-                }
-                return { type: "normal", payload: { kind: "empty" } };
-            }
+            case "declaration-list":
+                return this.#declarationList(stmt, sequences);
+            case "pattern-declaration":
+                return this.#patternDeclaration(stmt, sequences);
             case "let":
             case "const":
                 return this.#lexicalDeclaration(stmt, sequences);
-            case "var": {
-                if (
-                    sequences !== null &&
-                    stmt.declarations.length > 1 &&
-                    stmt.declarations.some((declaration) =>
-                        isSuspendingGeneratorExpression(declaration.init),
-                    )
-                ) {
-                    const body: Stmt[] = [];
-                    for (const declaration of stmt.declarations) {
-                        body.push({ kind: "var", loc: stmt.loc, declarations: [declaration] });
-                    }
-                    sequences.push({
-                        kind: "sequence",
-                        frame: this.#active(),
-                        body,
-                        nextStatement: 0,
-                        depth: sequences[sequences.length - 1].depth + 1,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                for (const declaration of stmt.declarations) {
-                    if (declaration.init === null) {
-                        continue;
-                    }
-                    const ref = this.#resolveBinding(declaration.name, stmt.loc);
-                    if (ref.type === "throw") {
-                        return ref;
-                    }
-                    if (isSuspendingGeneratorExpression(declaration.init) && sequences !== null) {
-                        if (stmt.declarations.length !== 1) {
-                            throw new Error("unsupported suspended declaration list");
-                        }
-                        return this.#suspendingExpression(
-                            declaration.init,
-                            { kind: "binding", reference: ref.reference },
-                            declaration.name,
-                        );
-                    }
-                    const value = this.#value(declaration.init, declaration.name);
-                    if (value.type === "throw") {
-                        const abrupt: ThrowCompletion = value;
-                        return abrupt;
-                    }
-                    const written = putScriptBinding(ref.reference, value.value, this.context);
-                    if (written.type === "throw") {
-                        const abrupt: ThrowCompletion = written;
-                        return abrupt;
-                    }
-                }
-                return { type: "normal", payload: { kind: "empty" } };
-            }
-            case "block": {
-                const saved = this.#active();
-                const scopeId = ExecutableScript.scopeOfNode(saved.record, stmt, executionKey);
-                const created = saved.record.createBlockEnvironment(
-                    scopeId,
-                    saved.lexical,
-                    this.context,
-                );
-                if (created.type === "throw") {
-                    return created;
-                }
-                this.#frame = { ...saved, scopeId, lexical: created.environment };
-                try {
-                    const setup = saved.record.instantiateBlock(
-                        scopeId,
-                        created.environment,
-                        this.context,
-                        saved.privateEnvironment,
-                    );
-                    if (setup.type === "throw") {
-                        this.#capture(setup);
-                        const abrupt: ThrowCompletion = setup;
-                        return abrupt;
-                    }
-                    if (sequences !== null) {
-                        sequences.push({
-                            kind: "sequence",
-                            frame: this.#active(),
-                            body: stmt.body,
-                            resourceScope: true,
-                            nextStatement: 0,
-                            depth: sequences[sequences.length - 1].depth + 1,
-                        });
-                        return { type: "normal", payload: { kind: "empty" } };
-                    }
-                    return this.#disposeScope(this.#list(stmt.body), stmt.loc);
-                } finally {
-                    this.#frame = saved;
-                }
-            }
-            case "if": {
-                if (sequences !== null && isSuspendingGeneratorExpression(stmt.test)) {
-                    return this.#suspendingExpression(stmt.test, {
-                        kind: "branch",
-                        consequent: stmt.consequent,
-                        alternate: stmt.alternate,
-                    });
-                }
-                const test = this.#value(stmt.test);
-                if (test.type === "throw") {
-                    const abrupt: ThrowCompletion = test;
-                    return abrupt;
-                }
-                const branch = truthy(test.value) ? stmt.consequent : stmt.alternate;
-                if (sequences !== null) {
-                    if (branch !== null) {
-                        sequences.push({
-                            kind: "sequence",
-                            frame: this.#active(),
-                            body: [branch],
-                            nextStatement: 0,
-                            depth: sequences[sequences.length - 1].depth + 1,
-                        });
-                    }
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                const result: ScriptStatementCompletion =
-                    branch === null
-                        ? { type: "normal", payload: { kind: "empty" } }
-                        : this.#statement(branch);
-                return updateScriptEmpty(result, { kind: "value", value: UNDEFINED });
-            }
+            case "var":
+                return this.#varStatement(stmt, sequences);
+            case "block":
+                return this.#blockStatement(stmt, sequences);
+            case "if":
+                return this.#ifStatement(stmt, sequences);
             case "for-of":
             case "for-in":
                 return this.#forEachStatement(stmt, labels, sequences);
-            case "for": {
-                if (stmt.initializer !== null) {
-                    const initializer = stmt.initializer;
-                    if (
-                        initializer.kind === "var" ||
-                        initializer.kind === "pattern-declaration" ||
-                        initializer.kind === "declaration-list"
-                    ) {
-                        if (sequences !== null) {
-                            const frame = this.#active(),
-                                depth = sequences[sequences.length - 1].depth + 1;
-                            sequences.push({
-                                kind: "for",
-                                frame,
-                                statement: stmt,
-                                outer: null,
-                                first: true,
-                                phase: "prepare",
-                                depth,
-                                labels,
-                            });
-                            sequences.push({
-                                kind: "sequence",
-                                frame,
-                                body: [initializer],
-                                nextStatement: 0,
-                                depth,
-                            });
-                            return { type: "normal", payload: { kind: "empty" } };
-                        }
-                        const initialized = this.#statement(initializer);
-                        if (initialized.type !== "normal") {
-                            return initialized;
-                        }
-                    } else {
-                        if (sequences !== null && isSuspendingGeneratorExpression(initializer)) {
-                            return this.#suspendingExpression(initializer, {
-                                kind: "for-initializer",
-                                statement: stmt,
-                                labels,
-                            });
-                        }
-                        const initialized = this.#value(initializer);
-                        if (initialized.type === "throw") {
-                            const abrupt: ThrowCompletion = initialized;
-                            return abrupt;
-                        }
-                    }
-                }
-                if (sequences !== null) {
-                    sequences.push({
-                        kind: "for",
-                        frame: this.#active(),
-                        statement: stmt,
-                        outer: null,
-                        first: true,
-                        phase: "prepare",
-                        depth: sequences[sequences.length - 1].depth + 1,
-                        labels,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                return this.#forBody(stmt, null, labels);
-            }
-            case "for-lexical": {
-                const saved = this.#active();
-                const created = ExecutableScript.activateLoop(
-                    saved.record,
-                    stmt,
-                    saved.lexical,
-                    null,
-                    this.context,
-                    executionKey,
-                );
-                if (created.type === "throw") {
-                    const abrupt: ThrowCompletion = created;
-                    return abrupt;
-                }
-                this.#frame = { ...saved, lexical: created.environment };
-                try {
-                    if (sequences !== null) {
-                        const frame = this.#active(),
-                            depth = sequences[sequences.length - 1].depth + 1;
-                        sequences.push(
-                            this.#resourceBoundary(frame, depth, stmt.loc, { type: "normal" }),
-                        );
-                        sequences.push({
-                            kind: "for",
-                            frame,
-                            statement: stmt,
-                            outer: saved.lexical,
-                            first: true,
-                            phase: "prepare",
-                            depth,
-                            labels,
-                        });
-                        sequences.push({
-                            kind: "sequence",
-                            frame,
-                            body: [stmt.initializer],
-                            nextStatement: 0,
-                            depth,
-                        });
-                        return { type: "normal", payload: { kind: "empty" } };
-                    }
-                    const initialized = this.#statement(stmt.initializer);
-                    if (initialized.type !== "normal") {
-                        return this.#disposeScope(initialized, stmt.loc);
-                    }
-                    return this.#disposeScope(this.#forBody(stmt, saved.lexical, labels), stmt.loc);
-                } finally {
-                    this.#frame = saved;
-                }
-            }
+            case "for":
+                return this.#forStatement(stmt, labels, sequences);
+            case "for-lexical":
+                return this.#lexicalForStatement(stmt, labels, sequences);
             case "while":
-            case "do-while": {
-                if (sequences !== null) {
-                    sequences.push({
-                        kind: "loop",
-                        frame: this.#active(),
-                        test: stmt.test,
-                        body: stmt.body,
-                        testFirst: stmt.kind === "while",
-                        first: true,
-                        depth: sequences[sequences.length - 1].depth + 1,
-                        labels,
-                    });
-                    return { type: "normal", payload: { kind: "empty" } };
-                }
-                let value: ScriptStatementPayload = { kind: "value", value: UNDEFINED };
-                let first = true;
-                while (true) {
-                    if (stmt.kind === "while" || !first) {
-                        const test = this.#value(stmt.test);
-                        if (test.type === "throw") {
-                            const abrupt: ThrowCompletion = test;
-                            return abrupt;
-                        }
-                        if (!truthy(test.value)) {
-                            return { type: "normal", payload: value };
-                        }
-                    }
-                    first = false;
-                    const result = this.#statement(stmt.body);
-                    if (result.type === "break" && result.target === undefined) {
-                        return {
-                            type: "normal",
-                            payload: result.payload.kind === "empty" ? value : result.payload,
-                        };
-                    }
-                    if (
-                        result.type !== "normal" &&
-                        (result.type !== "continue" || !this.#continueTarget(result.target, labels))
-                    ) {
-                        return updateScriptEmpty(result, value);
-                    }
-                    if (result.payload.kind !== "empty") {
-                        value = result.payload;
-                    }
-                }
-            }
+            case "do-while":
+                return this.#whileStatement(stmt, labels, sequences);
             case "yield":
                 return this.#generatorYield(stmt, null);
             case "return":
-            case "throw": {
-                if (
-                    stmt.value !== null &&
-                    isSuspendingGeneratorExpression(stmt.value) &&
-                    sequences !== null
-                ) {
-                    return this.#suspendingExpression(
-                        stmt.value,
-                        stmt.kind === "return"
-                            ? { kind: "return" }
-                            : { kind: "throw", loc: stmt.loc },
-                    );
-                }
-                const result = stmt.value === null ? normal() : this.#value(stmt.value);
-                if (result.type === "throw") {
-                    const abrupt: ThrowCompletion = result;
-                    return abrupt;
-                }
-                if (stmt.kind === "return") {
-                    return { type: "return", value: result.value };
-                }
-                return guestThrow(result.value, stmt.loc);
-            }
+            case "throw":
+                return this.#returnOrThrow(stmt, sequences);
             case "break":
             case "continue":
                 return stmt.target === undefined
@@ -9134,16 +9135,14 @@ export class ExecutionEngine {
             return null;
         }
         if (receiver.kind === "for-initializer") {
-            continuation.sequences.push({
-                kind: "for",
-                frame: this.#active(),
-                statement: receiver.statement,
-                outer: null,
-                first: true,
-                phase: "prepare",
-                depth: frame.depth + 1,
-                labels: receiver.labels,
-            });
+            scheduleForLoop(
+                continuation.sequences,
+                this.#active(),
+                receiver.statement,
+                null,
+                frame.depth + 1,
+                receiver.labels,
+            );
             return null;
         }
         if (receiver.kind === "for-update") {
@@ -9156,30 +9155,13 @@ export class ExecutionEngine {
             if (frame.kind !== "loop" && frame.kind !== "for") {
                 throw new Error("loop test without loop frame");
             }
-            if (!truthy(value)) {
-                continuation.sequences.pop();
-            } else {
-                frame.first = false;
-                continuation.sequences.push({
-                    kind: "sequence",
-                    frame: frame.frame,
-                    body: [frame.kind === "for" ? frame.statement.body : frame.body],
-                    nextStatement: 0,
-                    depth: frame.depth,
-                });
-            }
+            scheduleLoopBody(continuation.sequences, frame, truthy(value));
             return null;
         }
         if (receiver.kind === "branch") {
             const branch = truthy(value) ? receiver.consequent : receiver.alternate;
             if (branch !== null) {
-                continuation.sequences.push({
-                    kind: "sequence",
-                    frame: frame.frame,
-                    body: [branch],
-                    nextStatement: 0,
-                    depth: frame.depth + 1,
-                });
+                scheduleSequence(continuation.sequences, frame.frame, [branch], frame.depth + 1);
             }
             return null;
         }
@@ -9248,13 +9230,12 @@ export class ExecutionEngine {
             source: this.#lastAbrupt,
             depth: boundary.depth,
         });
-        continuation.sequences.push({
-            kind: "sequence",
-            frame: boundary.frame,
-            body: [boundary.statement.finalizer],
-            nextStatement: 0,
-            depth: boundary.depth,
-        });
+        scheduleSequence(
+            continuation.sequences,
+            boundary.frame,
+            [boundary.statement.finalizer],
+            boundary.depth,
+        );
         this.#abrupt = null;
     }
     #closeIterator(
@@ -9464,13 +9445,12 @@ export class ExecutionEngine {
             this.#frame = boundary.frame;
             this.depth = callerDepth + boundary.depth;
             if (boundary.statement.parameter === null) {
-                sequences.push({
-                    kind: "sequence",
-                    frame: boundary.frame,
-                    body: [boundary.statement.handler],
-                    nextStatement: 0,
-                    depth: boundary.depth,
-                });
+                scheduleSequence(
+                    sequences,
+                    boundary.frame,
+                    [boundary.statement.handler],
+                    boundary.depth,
+                );
                 return null;
             }
             const created = ExecutableScript.activateCatch(
@@ -9498,13 +9478,7 @@ export class ExecutionEngine {
                 executionKey,
             );
             const frame = { ...boundary.frame, scopeId, lexical: created.environment };
-            sequences.push({
-                kind: "sequence",
-                frame,
-                body: [boundary.statement.handler],
-                nextStatement: 0,
-                depth: boundary.depth,
-            });
+            scheduleSequence(sequences, frame, [boundary.statement.handler], boundary.depth);
             if ("pattern" in boundary.statement.parameter) {
                 sequences.push({
                     kind: "pattern-value",
@@ -9667,6 +9641,444 @@ export class ExecutionEngine {
         }
         return null;
     }
+    // A null result means the next frame can run. A completion returns to
+    // the caller, including when the generator or async function suspends.
+    #failContinuation(
+        continuation: ExecutionContinuation,
+        failure: ThrowCompletion,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        this.#capture(failure);
+        return this.#unwindContinuation(continuation, failure, callerDepth);
+    }
+    #resumeInput(
+        continuation: ExecutionContinuation,
+        active: GeneratorFrame,
+        mode: GeneratorResumeMode,
+        value: Value,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        if (
+            active.kind === "resources" ||
+            active.kind === "async-close" ||
+            (active.kind === "iterator" && active.awaiting)
+        ) {
+            const received = this.#receiveAwaitedContinuation(
+                continuation,
+                active,
+                mode,
+                value,
+                callerDepth,
+            );
+            if (received !== null) {
+                return received;
+            }
+            mode = "next";
+            value = UNDEFINED;
+        }
+        if (continuation.delegate !== null) {
+            return this.#advanceDelegate(continuation, mode, value, callerDepth);
+        }
+        if (mode === "return") {
+            return this.#unwindContinuation(continuation, { type: "return", value }, callerDepth);
+        }
+        if (mode === "throw") {
+            if (continuation.yieldLoc === null) {
+                throw new Error("abrupt generator resume without yield");
+            }
+            return this.#failContinuation(
+                continuation,
+                guestThrow(value, continuation.yieldLoc),
+                callerDepth,
+            );
+        }
+        if (continuation.receiver !== null || continuation.expressionFrames.length !== 0) {
+            return this.#receiveSuspension(continuation, value, callerDepth);
+        }
+        return null;
+    }
+    #advanceDelegate(
+        continuation: ExecutionContinuation,
+        mode: GeneratorResumeMode,
+        value: Value,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        const sequences = continuation.sequences;
+        const delegate = continuation.delegate;
+        if (delegate === null) {
+            throw new Error("missing generator delegate");
+        }
+        const frame = sequences[sequences.length - 1];
+        this.#frame = this.#expressionContext(continuation, frame.frame);
+        this.depth = callerDepth + delegate.depth;
+        if (this.depth > 256) {
+            const failure = resourceFailure(
+                "evaluation-depth",
+                this.depth,
+                256,
+                "evaluation nesting limit exceeded",
+                delegate.loc,
+            );
+            this.#capture(failure);
+            return failure;
+        }
+        const delegated =
+            delegate.asynchronous === null
+                ? resumeGeneratorDelegate(
+                      delegate.iterator,
+                      mode,
+                      value,
+                      this.context,
+                      delegate.loc,
+                  )
+                : resumeAsyncDelegate(
+                      delegate.asynchronous,
+                      mode,
+                      value,
+                      this.context,
+                      delegate.loc,
+                  );
+        if (delegated.type === "await") {
+            return {
+                type: "await",
+                value: delegated.value,
+                loc: delegate.loc,
+                depth: delegate.depth,
+            };
+        }
+        if (delegated.type === "async-delegate-yield") {
+            return { type: "async-delegate-yield", value: delegated.value };
+        }
+
+        if (delegated.type === "throw") {
+            return this.#failContinuation(continuation, delegated, callerDepth);
+        }
+        if (delegated.type === "yield") {
+            const yielded: { type: "yield"; result: Value } = delegated;
+            return yielded;
+        }
+        continuation.delegate = null;
+        if (delegated.type === "return") {
+            return this.#unwindContinuation(
+                continuation,
+                { type: "return", value: delegated.value },
+                callerDepth,
+            );
+        }
+        return this.#receiveSuspension(continuation, delegated.value, callerDepth);
+    }
+
+    #advanceSwitch(
+        continuation: ExecutionContinuation,
+        sequence: GeneratorSwitch,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        const sequences = continuation.sequences;
+        const selection = sequence.selection;
+        if (selection === null) {
+            sequences.pop();
+            return null;
+        }
+        const clauses = selection.statement.caseBlock.clauses;
+        if (selection.nextClause === clauses.length) {
+            this.#enterSwitchClauses(sequence, sequences, selection.fallback);
+            return null;
+        }
+        const index = selection.nextClause++,
+            test = clauses[index].test;
+        if (test === null) {
+            selection.fallback = index;
+            return null;
+        }
+        if (isSuspendingGeneratorExpression(test)) {
+            return this.#startSuspendingExpression(
+                continuation,
+                test,
+                { kind: "switch-selector" },
+                callerDepth,
+            );
+        }
+        const selector = this.#value(test);
+        if (selector.type === "throw") {
+            return this.#failContinuation(continuation, selector, callerDepth);
+        }
+        if (equal(selection.discriminant, selector.value)) {
+            this.#enterSwitchClauses(sequence, sequences, index);
+        }
+        return null;
+    }
+
+    #advanceIterator(
+        continuation: ExecutionContinuation,
+        sequence: GeneratorForOf | GeneratorForIn,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        const sequences = continuation.sequences;
+        // A failed next() ends iteration immediately. Binding failures keep
+        // the iterator on the stack so abrupt unwinding will close it.
+        if (sequence.kind === "iterator" && sequence.statement.awaited) {
+            const tick = this.context.tick(sequence.statement.loc);
+            const next =
+                tick.type === "throw"
+                    ? tick
+                    : this.context.call(
+                          sequence.iterator.nextMethod,
+                          { kind: "object", object: sequence.iterator.iterator },
+                          [],
+                          sequence.statement.loc,
+                      );
+            if (next.type === "throw") {
+                sequences.pop();
+
+                return this.#failContinuation(continuation, next, callerDepth);
+            }
+            sequence.awaiting = true;
+            continuation.yieldLoc = sequence.statement.loc;
+            return {
+                type: "await",
+                value: next.value,
+                loc: sequence.statement.loc,
+                depth: sequence.depth,
+            };
+        }
+        const next =
+            sequence.kind === "iterator"
+                ? iteratorStepValue(sequence.iterator, this.context, sequence.statement.loc)
+                : sequence.enumerator.next(this.context, sequence.statement.loc);
+        if (next.type === "throw") {
+            sequences.pop();
+
+            return this.#failContinuation(continuation, next, callerDepth);
+        }
+        if (next.done) {
+            sequences.pop();
+            return null;
+        }
+        const initialized = this.#scheduleForEachBody(continuation, sequence, next.value);
+        if (initialized.type === "throw") {
+            return this.#failContinuation(continuation, initialized, callerDepth);
+        }
+        return null;
+    }
+
+    #testLoop(
+        continuation: ExecutionContinuation,
+        loop: GeneratorForLoop | GeneratorLoop,
+        expression: Expr | null,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        if (expression === null) {
+            scheduleLoopBody(continuation.sequences, loop, true);
+            return null;
+        }
+        if (isSuspendingGeneratorExpression(expression)) {
+            return this.#startSuspendingExpression(
+                continuation,
+                expression,
+                { kind: "loop-test" },
+                callerDepth,
+            );
+        }
+        const test = this.#value(expression);
+        if (test.type === "throw") {
+            return this.#failContinuation(continuation, test, callerDepth);
+        }
+        scheduleLoopBody(continuation.sequences, loop, truthy(test.value));
+        return null;
+    }
+
+    #advanceFor(
+        continuation: ExecutionContinuation,
+        loop: GeneratorForLoop,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        if (loop.phase === "prepare") {
+            const prepared = this.#prepareForIteration(loop.statement, loop.outer);
+            if (prepared.type === "throw") {
+                return this.#failContinuation(continuation, prepared, callerDepth);
+            }
+            const update = loop.first ? null : loop.statement.update;
+            loop.first = false;
+            loop.frame = this.#active();
+            // Resume at the test without repeating an update that suspended.
+            loop.phase = "test";
+            if (update !== null) {
+                if (isSuspendingGeneratorExpression(update)) {
+                    return this.#startSuspendingExpression(
+                        continuation,
+                        update,
+                        { kind: "for-update" },
+                        callerDepth,
+                    );
+                }
+                const updated = this.#value(update);
+                if (updated.type === "throw") {
+                    return this.#failContinuation(continuation, updated, callerDepth);
+                }
+            }
+        }
+        loop.phase = "prepare";
+        return this.#testLoop(continuation, loop, loop.statement.test, callerDepth);
+    }
+
+    #advanceSequence(
+        continuation: ExecutionContinuation,
+        sequence: GeneratorSequence,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        const sequences = continuation.sequences;
+        if (sequence.nextStatement === sequence.body.length) {
+            sequences.pop();
+            if (sequence.resourceScope) {
+                const boundary = this.#resourceBoundary(
+                    sequence.frame,
+                    sequence.depth,
+                    sequence.body[0]?.loc ?? { line: 1, column: 1 },
+                    { type: "normal" },
+                );
+
+                return this.#advanceResourceScope(continuation, boundary, callerDepth);
+            }
+            return null;
+        }
+        const statement = sequence.body[sequence.nextStatement++];
+        const result = this.#statement(statement, sequence.labels ?? null, sequences);
+        if (result.type === "throw") {
+            return this.#failContinuation(continuation, result, callerDepth);
+        }
+        if (result.type === "return") {
+            if (
+                continuation.asyncGenerator &&
+                statement.kind === "return" &&
+                statement.value !== null
+            ) {
+                return this.#awaitAsyncGeneratorReturn(
+                    continuation,
+                    result.value,
+                    statement.loc,
+                    callerDepth,
+                );
+            }
+
+            return this.#unwindContinuation(continuation, result, callerDepth);
+        }
+        if (result.type === "generator-expression") {
+            return this.#startSuspendingExpression(
+                continuation,
+                result.expression,
+                result.receiver,
+                callerDepth,
+                result.name ?? null,
+            );
+        }
+        if (result.type === "delegate") {
+            continuation.receiver = result.receiver;
+            this.depth++;
+            const acquired = this.#beginDelegate(
+                continuation,
+                result.value,
+                result.loc,
+                sequence.depth + 1,
+            );
+            this.depth--;
+            if (acquired !== null) {
+                return this.#failContinuation(continuation, acquired, callerDepth);
+            }
+            continuation.yieldLoc = result.loc;
+            return null;
+        }
+        if (result.type === "yield") {
+            continuation.receiver = result.receiver;
+            sequence.frame = this.#active();
+            continuation.yieldLoc = result.loc;
+            const output = iteratorResult(result.value, false, this.context, result.loc);
+            if (output.type === "throw") {
+                this.#capture(output);
+                return output;
+            }
+            return { type: "yield", result: output.value };
+        }
+        if (result.type === "break" || result.type === "continue") {
+            return this.#unwindContinuation(
+                continuation,
+                { type: result.type, target: result.target },
+                callerDepth,
+            );
+        }
+        if (result.type !== "normal") {
+            throw new Error("invalid generator body completion");
+        }
+        return null;
+    }
+
+    #advanceFrame(
+        continuation: ExecutionContinuation,
+        sequence: GeneratorFrame,
+        callerDepth: number,
+    ): ContinuationResult | null {
+        const sequences = continuation.sequences;
+        this.#frame = sequence.frame;
+        this.depth = callerDepth + sequence.depth;
+        switch (sequence.kind) {
+            case "resources":
+                sequences.pop();
+                return this.#advanceResourceScope(continuation, sequence, callerDepth);
+            case "pattern-resume":
+                sequences.pop();
+                continuation.expressionFrames = sequence.expressions;
+                continuation.receiver = sequence.receiver;
+                return this.#receiveSuspension(continuation, sequence.value, callerDepth);
+            case "pattern-target":
+            case "pattern-value":
+            case "pattern-array":
+            case "pattern-object":
+                return this.#advancePattern(continuation, sequence, callerDepth);
+            case "switch":
+                return this.#advanceSwitch(continuation, sequence, callerDepth);
+            case "catch":
+            case "label":
+                sequences.pop();
+                return null;
+            case "finally":
+                sequences.pop();
+                this.#scheduleFinally(continuation, sequence, { type: "normal" });
+                return null;
+            case "cleanup":
+                sequences.pop();
+                if (sequence.pending.type === "normal") {
+                    return null;
+                }
+                if (sequence.pending.type === "throw") {
+                    this.#abrupt = sequence.abrupt;
+                    this.#lastAbrupt = sequence.source;
+                }
+                return this.#unwindContinuation(continuation, sequence.pending, callerDepth);
+            case "async-close":
+                throw new Error("async close resumed without result");
+            case "iterator":
+            case "enumerator":
+                return this.#advanceIterator(continuation, sequence, callerDepth);
+            case "for":
+                return this.#advanceFor(continuation, sequence, callerDepth);
+            case "for-source":
+                return this.#startSuspendingExpression(
+                    continuation,
+                    sequence.statement.iterable,
+                    { kind: "for-source" },
+                    callerDepth,
+                );
+            case "loop":
+                return this.#testLoop(
+                    continuation,
+                    sequence,
+                    sequence.testFirst || !sequence.first ? sequence.test : null,
+                    callerDepth,
+                );
+            case "sequence":
+                return this.#advanceSequence(continuation, sequence, callerDepth);
+        }
+    }
+
     #runContinuation(
         continuation: ExecutionContinuation,
         mode: GeneratorResumeMode,
@@ -9682,608 +10094,23 @@ export class ExecutionEngine {
         this.activeContext.realm = active.frame.realm;
         this.#inspectionSource = null;
         try {
-            if (
-                active.kind === "resources" ||
-                active.kind === "async-close" ||
-                (active.kind === "iterator" && active.awaiting)
-            ) {
-                const received = this.#receiveAwaitedContinuation(
-                    continuation,
-                    active,
-                    mode,
-                    value,
-                    callerDepth,
-                );
-                if (received !== null) {
-                    return received;
-                }
-                mode = "next";
-                value = UNDEFINED;
+            const received = this.#resumeInput(continuation, active, mode, value, callerDepth);
+            if (received !== null) {
+                return received;
             }
-            if (
-                mode === "next" &&
-                continuation.delegate === null &&
-                (continuation.receiver !== null || continuation.expressionFrames.length !== 0)
-            ) {
-                const result = this.#receiveSuspension(continuation, value, callerDepth);
-                if (result !== null) {
-                    return result;
-                }
-                value = UNDEFINED;
-            }
-            if (mode === "return" && continuation.delegate === null) {
-                const result = this.#unwindContinuation(
-                    continuation,
-                    { type: "return", value },
-                    callerDepth,
-                );
-                if (result !== null) {
-                    return result;
-                }
-            }
-            if (mode === "throw" && continuation.delegate === null) {
-                if (continuation.yieldLoc === null) {
-                    throw new Error("abrupt generator resume without yield");
-                }
-                const result: ThrowCompletion = {
-                    type: "throw",
-                    origin: { kind: "guest" },
-                    value,
-                    diagnostic: {
-                        phase: "runtime",
-                        name: "Uncaught",
-                        message: "guest throw",
-                        loc: continuation.yieldLoc,
-                    },
-                };
-                this.#capture(result);
-                const uncaught = this.#unwindContinuation(continuation, result, callerDepth);
-                if (uncaught !== null) {
-                    return uncaught;
-                }
-            }
+            // Only the delegate active at entry receives the caller's input.
+            // Each new yield* starts with next(undefined), including during cleanup.
             while (sequences.length !== 0) {
-                if (continuation.delegate !== null) {
-                    const frame = sequences[sequences.length - 1];
-                    this.#frame = this.#expressionContext(continuation, frame.frame);
-                    this.depth = callerDepth + continuation.delegate.depth;
-                    if (this.depth > 256) {
-                        const failure = resourceFailure(
-                            "evaluation-depth",
-                            this.depth,
-                            256,
-                            "evaluation nesting limit exceeded",
-                            continuation.delegate.loc,
-                        );
-                        this.#capture(failure);
-                        return failure;
-                    }
-                    const delegate = continuation.delegate;
-                    const delegated =
-                        delegate.asynchronous === null
-                            ? resumeGeneratorDelegate(
-                                  delegate.iterator,
-                                  mode,
-                                  value,
-                                  this.context,
-                                  delegate.loc,
-                              )
-                            : resumeAsyncDelegate(
-                                  delegate.asynchronous,
-                                  mode,
-                                  value,
-                                  this.context,
-                                  delegate.loc,
-                              );
-                    if (delegated.type === "await") {
-                        return {
-                            type: "await",
-                            value: delegated.value,
-                            loc: delegate.loc,
-                            depth: delegate.depth,
-                        };
-                    }
-                    if (delegated.type === "async-delegate-yield") {
-                        return { type: "async-delegate-yield", value: delegated.value };
-                    }
-                    mode = "next";
-                    value = UNDEFINED;
-                    if (delegated.type === "throw") {
-                        this.#capture(delegated);
-                        const uncaught = this.#unwindContinuation(
-                            continuation,
-                            delegated,
-                            callerDepth,
-                        );
-                        if (uncaught !== null) {
-                            return uncaught;
-                        }
-                        continue;
-                    }
-                    if (delegated.type === "yield") {
-                        const yielded: { type: "yield"; result: Value } = delegated;
-                        return yielded;
-                    }
-                    continuation.delegate = null;
-                    if (delegated.type === "return") {
-                        const result = this.#unwindContinuation(
-                            continuation,
-                            { type: "return", value: delegated.value },
-                            callerDepth,
-                        );
-                        if (result !== null) {
-                            return result;
-                        }
-                        continue;
-                    }
-                    const result = this.#receiveSuspension(
-                        continuation,
-                        delegated.value,
-                        callerDepth,
-                    );
-                    if (result !== null) {
-                        return result;
-                    }
-                    if (sequences.length === 0) {
-                        return normal();
-                    }
-                    if (continuation.delegate !== null) {
-                        continue;
-                    }
-                }
-                const sequence = sequences[sequences.length - 1];
-                this.#frame = sequence.frame;
-                this.depth = callerDepth + sequence.depth;
-                if (sequence.kind === "resources") {
-                    sequences.pop();
-                    const result = this.#advanceResourceScope(continuation, sequence, callerDepth);
-                    if (result !== null) {
-                        return result;
-                    }
-                    continue;
-                }
-                if (sequence.kind === "pattern-resume") {
-                    sequences.pop();
-                    continuation.expressionFrames = sequence.expressions;
-                    continuation.receiver = sequence.receiver;
-                    const result = this.#receiveSuspension(
-                        continuation,
-                        sequence.value,
-                        callerDepth,
-                    );
-                    if (result !== null) {
-                        return result;
-                    }
-                    continue;
-                }
-                if (
-                    sequence.kind === "pattern-target" ||
-                    sequence.kind === "pattern-value" ||
-                    sequence.kind === "pattern-array" ||
-                    sequence.kind === "pattern-object"
-                ) {
-                    const result = this.#advancePattern(continuation, sequence, callerDepth);
-                    if (result !== null) {
-                        return result;
-                    }
-                    continue;
-                }
-                if (sequence.kind === "switch") {
-                    const selection = sequence.selection;
-                    if (selection === null) {
-                        sequences.pop();
-                        continue;
-                    }
-                    const clauses = selection.statement.caseBlock.clauses;
-                    if (selection.nextClause === clauses.length) {
-                        this.#enterSwitchClauses(sequence, sequences, selection.fallback);
-                        continue;
-                    }
-                    const index = selection.nextClause++,
-                        test = clauses[index].test;
-                    if (test === null) {
-                        selection.fallback = index;
-                        continue;
-                    }
-                    if (isSuspendingGeneratorExpression(test)) {
-                        mode = "next";
-                        value = UNDEFINED;
-                        const result = this.#startSuspendingExpression(
-                            continuation,
-                            test,
-                            { kind: "switch-selector" },
-                            callerDepth,
-                        );
-                        if (result !== null) {
-                            return result;
-                        }
-                        continue;
-                    }
-                    const selector = this.#value(test);
-                    if (selector.type === "throw") {
-                        this.#capture(selector);
-                        const failed = this.#unwindContinuation(
-                            continuation,
-                            selector,
-                            callerDepth,
-                        );
-                        if (failed !== null) {
-                            return failed;
-                        }
-                        continue;
-                    }
-                    if (equal(selection.discriminant, selector.value)) {
-                        this.#enterSwitchClauses(sequence, sequences, index);
-                    }
-                    continue;
-                }
-                if (sequence.kind === "catch" || sequence.kind === "label") {
-                    sequences.pop();
-                    continue;
-                }
-                if (sequence.kind === "finally") {
-                    sequences.pop();
-                    this.#scheduleFinally(continuation, sequence, { type: "normal" });
-                    continue;
-                }
-                if (sequence.kind === "cleanup") {
-                    sequences.pop();
-                    if (sequence.pending.type === "normal") {
-                        continue;
-                    }
-                    if (sequence.pending.type === "throw") {
-                        this.#abrupt = sequence.abrupt;
-                        this.#lastAbrupt = sequence.source;
-                    }
-                    const result = this.#unwindContinuation(
-                        continuation,
-                        sequence.pending,
-                        callerDepth,
-                    );
-                    if (result !== null) {
-                        return result;
-                    }
-                    continue;
-                }
-                if (sequence.kind === "async-close") {
-                    throw new Error("async close resumed without result");
-                }
-                if (sequence.kind === "iterator" && sequence.statement.awaited) {
-                    const tick = this.context.tick(sequence.statement.loc);
-                    const next =
-                        tick.type === "throw"
-                            ? tick
-                            : this.context.call(
-                                  sequence.iterator.nextMethod,
-                                  { kind: "object", object: sequence.iterator.iterator },
-                                  [],
-                                  sequence.statement.loc,
-                              );
-                    if (next.type === "throw") {
-                        sequences.pop();
-                        this.#capture(next);
-                        const failed = this.#unwindContinuation(continuation, next, callerDepth);
-                        if (failed !== null) {
-                            return failed;
-                        }
-                        continue;
-                    }
-                    sequence.awaiting = true;
-                    continuation.yieldLoc = sequence.statement.loc;
-                    return {
-                        type: "await",
-                        value: next.value,
-                        loc: sequence.statement.loc,
-                        depth: sequence.depth,
-                    };
-                }
-                if (sequence.kind === "iterator" || sequence.kind === "enumerator") {
-                    const next =
-                        sequence.kind === "iterator"
-                            ? iteratorStepValue(
-                                  sequence.iterator,
-                                  this.context,
-                                  sequence.statement.loc,
-                              )
-                            : sequence.enumerator.next(this.context, sequence.statement.loc);
-                    if (next.type === "throw") {
-                        sequences.pop();
-                        this.#capture(next);
-                        const result = this.#unwindContinuation(continuation, next, callerDepth);
-                        if (result !== null) {
-                            return result;
-                        }
-                        continue;
-                    }
-                    if (next.done) {
-                        sequences.pop();
-                        continue;
-                    }
-                    const initialized = this.#scheduleForEachBody(
-                        continuation,
-                        sequence,
-                        next.value,
-                    );
-                    if (initialized.type === "throw") {
-                        this.#capture(initialized);
-                        const result = this.#unwindContinuation(
-                            continuation,
-                            initialized,
-                            callerDepth,
-                        );
-                        if (result !== null) {
-                            return result;
-                        }
-                        continue;
-                    }
-                    continue;
-                }
-                if (sequence.kind === "for") {
-                    if (sequence.phase === "prepare") {
-                        const prepared = this.#prepareForIteration(
-                            sequence.statement,
-                            sequence.outer,
-                        );
-                        if (prepared.type === "throw") {
-                            this.#capture(prepared);
-                            const uncaught = this.#unwindContinuation(
-                                continuation,
-                                prepared,
-                                callerDepth,
-                            );
-                            if (uncaught !== null) {
-                                return uncaught;
-                            }
-                            continue;
-                        }
-                        const update = sequence.first ? null : sequence.statement.update;
-                        sequence.first = false;
-                        sequence.frame = this.#active();
-                        sequence.phase = "test";
-                        if (update !== null && isSuspendingGeneratorExpression(update)) {
-                            mode = "next";
-                            value = UNDEFINED;
-                            const result = this.#startSuspendingExpression(
-                                continuation,
-                                update,
-                                { kind: "for-update" },
-                                callerDepth,
-                            );
-                            if (result !== null) {
-                                return result;
-                            }
-                            continue;
-                        }
-                        if (update !== null) {
-                            const updated = this.#value(update);
-                            if (updated.type === "throw") {
-                                this.#capture(updated);
-                                const uncaught = this.#unwindContinuation(
-                                    continuation,
-                                    updated,
-                                    callerDepth,
-                                );
-                                if (uncaught !== null) {
-                                    return uncaught;
-                                }
-                                continue;
-                            }
-                        }
-                    }
-                    sequence.phase = "prepare";
-                    const expression = sequence.statement.test;
-                    if (expression !== null && isSuspendingGeneratorExpression(expression)) {
-                        mode = "next";
-                        value = UNDEFINED;
-                        const result = this.#startSuspendingExpression(
-                            continuation,
-                            expression,
-                            { kind: "loop-test" },
-                            callerDepth,
-                        );
-                        if (result !== null) {
-                            return result;
-                        }
-                        continue;
-                    }
-                    const test =
-                        expression === null
-                            ? normal({ kind: "boolean", value: true })
-                            : this.#value(expression);
-                    if (test.type === "throw") {
-                        this.#capture(test);
-                        const uncaught = this.#unwindContinuation(continuation, test, callerDepth);
-                        if (uncaught !== null) {
-                            return uncaught;
-                        }
-                        continue;
-                    }
-                    if (!truthy(test.value)) {
-                        sequences.pop();
-                        continue;
-                    }
-                    sequences.push({
-                        kind: "sequence",
-                        frame: sequence.frame,
-                        body: [sequence.statement.body],
-                        nextStatement: 0,
-                        depth: sequence.depth,
-                    });
-                    continue;
-                }
-                if (sequence.kind === "for-source") {
-                    mode = "next";
-                    value = UNDEFINED;
-                    const result = this.#startSuspendingExpression(
-                        continuation,
-                        sequence.statement.iterable,
-                        { kind: "for-source" },
-                        callerDepth,
-                    );
-                    if (result !== null) {
-                        return result;
-                    }
-                    continue;
-                }
-                if (sequence.kind === "loop") {
-                    if (sequence.testFirst || !sequence.first) {
-                        if (isSuspendingGeneratorExpression(sequence.test)) {
-                            mode = "next";
-                            value = UNDEFINED;
-                            const result = this.#startSuspendingExpression(
-                                continuation,
-                                sequence.test,
-                                { kind: "loop-test" },
-                                callerDepth,
-                            );
-                            if (result !== null) {
-                                return result;
-                            }
-                            continue;
-                        }
-                        const test = this.#value(sequence.test);
-                        if (test.type === "throw") {
-                            this.#capture(test);
-                            const uncaught = this.#unwindContinuation(
-                                continuation,
-                                test,
-                                callerDepth,
-                            );
-                            if (uncaught !== null) {
-                                return uncaught;
-                            }
-                            continue;
-                        }
-                        if (!truthy(test.value)) {
-                            sequences.pop();
-                            continue;
-                        }
-                    }
-                    sequence.first = false;
-                    sequences.push({
-                        kind: "sequence",
-                        frame: sequence.frame,
-                        body: [sequence.body],
-                        nextStatement: 0,
-                        depth: sequence.depth,
-                    });
-                    continue;
-                }
-                if (sequence.nextStatement === sequence.body.length) {
-                    sequences.pop();
-                    if (sequence.resourceScope) {
-                        const boundary = this.#resourceBoundary(
-                            sequence.frame,
-                            sequence.depth,
-                            sequence.body[0]?.loc ?? { line: 1, column: 1 },
-                            { type: "normal" },
-                        );
-                        const result = this.#advanceResourceScope(
-                            continuation,
-                            boundary,
-                            callerDepth,
-                        );
-                        if (result !== null) {
-                            return result;
-                        }
-                    }
-                    continue;
-                }
-                const statement = sequence.body[sequence.nextStatement++];
-                const result = this.#statement(statement, sequence.labels ?? null, sequences);
-                if (result.type === "throw") {
-                    this.#capture(result);
-                    const uncaught = this.#unwindContinuation(continuation, result, callerDepth);
-                    if (uncaught !== null) {
-                        return uncaught;
-                    }
-                    continue;
-                }
-                if (result.type === "return") {
-                    if (
-                        continuation.asyncGenerator &&
-                        statement.kind === "return" &&
-                        statement.value !== null
-                    ) {
-                        return this.#awaitAsyncGeneratorReturn(
-                            continuation,
-                            result.value,
-                            statement.loc,
-                            callerDepth,
-                        );
-                    }
-                    const terminal = this.#unwindContinuation(continuation, result, callerDepth);
-                    if (terminal !== null) {
-                        return terminal;
-                    }
-                    continue;
-                }
-                if (result.type === "generator-expression") {
-                    mode = "next";
-                    value = UNDEFINED;
-                    const received = this.#startSuspendingExpression(
-                        continuation,
-                        result.expression,
-                        result.receiver,
-                        callerDepth,
-                        result.name ?? null,
-                    );
-                    if (received !== null) {
-                        return received;
-                    }
-                    continue;
-                }
-                if (result.type === "delegate") {
-                    continuation.receiver = result.receiver;
-                    this.depth++;
-                    const acquired = this.#beginDelegate(
-                        continuation,
-                        result.value,
-                        result.loc,
-                        sequence.depth + 1,
-                    );
-                    this.depth--;
-                    if (acquired !== null) {
-                        this.#capture(acquired);
-                        const failed = this.#unwindContinuation(
-                            continuation,
-                            acquired,
-                            callerDepth,
-                        );
-                        if (failed !== null) {
-                            return failed;
-                        }
-                        continue;
-                    }
-                    continuation.yieldLoc = result.loc;
-                    mode = "next";
-                    value = UNDEFINED;
-                    continue;
-                }
-                if (result.type === "yield") {
-                    continuation.receiver = result.receiver;
-                    sequence.frame = this.#active();
-                    continuation.yieldLoc = result.loc;
-                    const output = iteratorResult(result.value, false, this.context, result.loc);
-                    if (output.type === "throw") {
-                        this.#capture(output);
-                        return output;
-                    }
-                    return { type: "yield", result: output.value };
-                }
-                if (result.type === "break" || result.type === "continue") {
-                    const terminal = this.#unwindContinuation(
-                        continuation,
-                        { type: result.type, target: result.target },
-                        callerDepth,
-                    );
-                    if (terminal !== null) {
-                        return terminal;
-                    }
-                    continue;
-                }
-                if (result.type !== "normal") {
-                    throw new Error("invalid generator body completion");
+                const result =
+                    continuation.delegate !== null
+                        ? this.#advanceDelegate(continuation, "next", UNDEFINED, callerDepth)
+                        : this.#advanceFrame(
+                              continuation,
+                              sequences[sequences.length - 1],
+                              callerDepth,
+                          );
+                if (result !== null) {
+                    return result;
                 }
             }
             return normal();
