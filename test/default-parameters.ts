@@ -67,6 +67,10 @@ passes(
 passes("var f=(a=(x=>x)(4),b=(function(x){return x+1;})(a))=>b;f()===5;");
 passes("function f(a=(1,2),b={x:3}){return a+b.x;}f()===5;");
 passes("function f(a=()=>b,b=2){return a();}f()===2;");
+passes(
+    "function f({x=3}={},read=()=>x,...rest){var x;let y=x+rest[0];x=9;function result(){return [x,read(),y]}return result}f(undefined,undefined,4)().join(',')==='9,3,7';",
+);
+passes("function f(a=2,read=()=>a){var a;function a(){return 8}return read()+a()}f()===10;");
 passes("function f(a=1,b=()=>a){var a=2;return [a,b()];}f().join(',')==='2,1';");
 passes("function f(a=1,b=()=>a){var a;return [a,b()];}f().join(',')==='1,1';");
 passes("function f(a=1,b=()=>a){function a(){return 9;}return [a(),b()];}f().join(',')==='9,1';");

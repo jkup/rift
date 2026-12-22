@@ -17,6 +17,7 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/module-record.ts`, `src/module-linker.ts`, `src/module-evaluation.ts` | Prepare Module code, resolve live bindings, link cycles and evaluate graphs with top-level await. |
 | `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON and text modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |
+| `src/script-function-bindings.ts` | Set up parameters, arguments, variables and body scopes in declaration order. |
 | `src/script-associations.ts` | Validate parser/declaration identities before retaining executable state. |
 | `src/class-evaluation.ts` | Validate inheritance, bind private names and define class fields. Ordinary and suspended classes share one ordered element walk in the engine. |
 | `src/suspending-syntax.ts` | Decide whether a syntax node can suspend during evaluation. The parser and evaluator share these checks. |
@@ -53,10 +54,18 @@ input once, then advances the active loop, switch, iterator or statement list.
 A pending return or throw stays on the cleanup frame while a finalizer yields.
 The engine restores the caller’s Realm, depth and frame on exit.
 
-The execution module keeps record construction and its private authority keys
-together. Association validation and continuation data are separate modules;
-neither grants execution authority. Further extractions should preserve that
-boundary and the native compiler's mutable-array identity constraints.
+For a function call, `ExecutionEngine` installs the callee's frame and restores
+the caller on exit. `ExecutableScript` validates the function and owns the
+private activation key. It starts the activation, creates hoisted functions
+and publishes the body environment only after setup succeeds.
+
+`prepareFunctionBindings` creates parameter bindings, initializes `arguments`
+and processes parameters from left to right. It uses the engine's callbacks
+for default expressions and destructuring. When a default expression creates
+a closure, that closure keeps the parameter scope even if the body declares
+a variable with the same name. Hoisted functions capture the body scope.
+Keep the activation key inside the record and preserve the compiler's
+mutable-array identity constraints when changing these boundaries.
 
 New hosts and CLI features use `script.ts`; see the [embedding example](usage.md#embedding).
 The `legacy` and `script` profiles select Rift execution paths, not JavaScript

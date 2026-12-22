@@ -162,7 +162,7 @@ import { getPrototypeFromConstructor } from "./constructor-prototype.js";
 import type { ClassExpr, ClassElement, ClassInitializer, ClassStaticBlock } from "./syntax.js";
 import type { ArrayPattern, ObjectPattern, DestructuringPattern } from "./syntax.js";
 import { instanceofOperator } from "./builtins/function.js";
-import { createArgumentsObject } from "./arguments-object.js";
+import { bindingTick, prepareFunctionBindings } from "./script-function-bindings.js";
 import {
     getIterator,
     iteratorStep,
@@ -240,7 +240,6 @@ import {
     putScriptBinding,
 } from "./script-environment.js";
 import type { GlobalEnvironment } from "./global-environment.js";
-import type { ScriptBindingCell } from "./script-environment.js";
 import {
     instantiateBoundedGlobalDeclarations,
     type DeclarationMaterializer,
@@ -796,7 +795,7 @@ class ExecutableScript {
                 continue;
             }
             names.add(name);
-            const tick = record.#setupTick(context, declaration.site.loc);
+            const tick = bindingTick(context, declaration.site.loc);
             if (tick.type === "throw") {
                 return tick;
             }
@@ -816,7 +815,7 @@ class ExecutableScript {
         }
         for (const id of scope.lexicalDeclarations) {
             const declaration = state.plan.declarations[id];
-            const tick = record.#setupTick(context, declaration.site.loc);
+            const tick = bindingTick(context, declaration.site.loc);
             if (tick.type === "throw") {
                 return tick;
             }
@@ -1263,317 +1262,27 @@ class ExecutableScript {
         environment.checkFresh(this.#activationKey, metadata.scopeId);
         const argumentsList = args.slice();
         environment.begin(this.#activationKey, metadata.scopeId);
-        const selected = new Map<string, boolean>();
-        const winners: Declaration[] = [];
-        for (let i = entry.scope.varDeclarations.length - 1; i >= 0; i--) {
-            const declaration = state.plan.declarations[entry.scope.varDeclarations[i]];
-            const tick = this.#setupTick(context, declaration.site.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            if (declaration.kind === "function" && !selected.has(declaration.site.name)) {
-                selected.set(declaration.site.name, true);
-                winners.push(declaration);
-            }
+        const prepared = prepareFunctionBindings(
+            {
+                realm: state.realm,
+                scope: entry.scope,
+                loc: entry.node.loc,
+                parameters: parameters!,
+                rest: entry.source.rest === true,
+                parameterExpressions,
+                hasPatterns,
+                needsArguments,
+            },
+            state.plan,
+            environment,
+            argumentsList,
+            execution,
+            context,
+        );
+        if (prepared.type === "throw") {
+            return prepared;
         }
-        winners.reverse();
-        let parameterEnvironment: ScriptFunctionEnvironment | ScriptDeclarativeEnvironment =
-            environment;
-        if (parameterExpressions && !metadata.strict) {
-            const tick = this.#setupTick(context, entry.node.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            parameterEnvironment = new ScriptDeclarativeEnvironment(environment);
-        }
-        if ((parameterExpressions || hasPatterns) && execution !== null) {
-            execution.enter(parameterEnvironment);
-        }
-        const parameterNames = new Set(entry.scope.formals.map((formal) => formal.name));
-        const hasDuplicates = parameterNames.size !== entry.scope.formals.length;
-        if (
-            hasDuplicates &&
-            (metadata.strict || parameterExpressions || hasPatterns || entry.source.rest === true)
-        ) {
-            throw new Error("invalid duplicate parameter activation");
-        }
-        for (const formal of entry.scope.formals) {
-            const tick = this.#setupTick(context, formal.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            const present = parameterEnvironment.hasBinding(formal.name, formal.loc);
-            if (present.type === "throw") {
-                return present;
-            }
-            if (present.value) {
-                continue;
-            }
-            const created = parameterEnvironment.createMutableBinding(formal.name, formal.loc);
-            if (created.type === "throw") {
-                return created;
-            }
-            if (hasDuplicates) {
-                const initialized = parameterEnvironment.initializeBinding(
-                    formal.name,
-                    UNDEFINED,
-                    context,
-                    formal.loc,
-                );
-                if (initialized.type === "throw") {
-                    return initialized;
-                }
-            }
-        }
-        if (needsArguments) {
-            if (execution === null) {
-                throw new Error("missing arguments execution");
-            }
-            const mapped =
-                !metadata.strict &&
-                !parameterExpressions &&
-                !hasPatterns &&
-                entry.source.rest !== true;
-            const cells: (ScriptBindingCell | null)[] = [];
-            if (mapped) {
-                const last = new Map<string, number>();
-                for (let i = 0; i < entry.scope.formals.length; i++) {
-                    last.set(entry.scope.formals[i].name, i);
-                }
-                for (let i = 0; i < entry.scope.formals.length; i++) {
-                    const name = entry.scope.formals[i].name;
-                    cells.push(
-                        last.get(name) === i ? parameterEnvironment.parameterCell(name) : null,
-                    );
-                }
-            }
-            const object = createArgumentsObject(
-                state.realm,
-                argumentsList,
-                mapped ? execution.callee : null,
-                cells,
-                context,
-                entry.node.loc,
-            );
-            if (object.type === "throw") {
-                return object;
-            }
-            const created = metadata.strict
-                ? parameterEnvironment.createImmutableBinding("arguments", entry.node.loc)
-                : parameterEnvironment.createMutableBinding("arguments", entry.node.loc);
-            if (created.type === "throw") {
-                return created;
-            }
-            const initialized = parameterEnvironment.initializeBinding(
-                "arguments",
-                object.value,
-                context,
-                entry.node.loc,
-            );
-            if (initialized.type === "throw") {
-                return initialized;
-            }
-        }
-        for (let i = 0; i < parameters!.length; i++) {
-            const parameter = parameters![i];
-            const loc =
-                parameter.kind === "identifier" ? parameter.site.loc : parameter.pattern.loc;
-            const tick = this.#setupTick(context, loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            let value = i < argumentsList.length ? argumentsList[i] : UNDEFINED;
-            const initializer = parameter.initializer;
-            if (value.kind === "undefined" && initializer !== null) {
-                if (execution === null) {
-                    throw new Error("missing parameter execution");
-                }
-                const evaluated = execution.evaluate(
-                    initializer,
-                    parameter.kind === "identifier" ? parameter.site.name : null,
-                );
-                if (evaluated.type === "throw") {
-                    return evaluated;
-                }
-                value = evaluated.value;
-            }
-            if (entry.source.rest === true && i === parameters!.length - 1) {
-                const array = state.realm.createArray();
-                for (let j = i; j < argumentsList.length; j++) {
-                    const copyTick = this.#setupTick(context, loc);
-                    if (copyTick.type === "throw") {
-                        return copyTick;
-                    }
-                    const defined = array.defineOwnProperty(
-                        String(j - i),
-                        {
-                            value: argumentsList[j],
-                            writable: true,
-                            enumerable: true,
-                            configurable: true,
-                        },
-                        context,
-                        loc,
-                    );
-                    if (defined.type === "throw") {
-                        return defined;
-                    }
-                    if (!defined.value) {
-                        throw new Error("fresh rest array element invariant");
-                    }
-                }
-                value = { kind: "object", object: array };
-            }
-            if (parameter.kind === "pattern") {
-                if (execution === null) {
-                    throw new Error("missing parameter pattern execution");
-                }
-                const initialized = execution.initializePattern(
-                    parameter.pattern,
-                    value,
-                    parameterEnvironment,
-                );
-                if (initialized.type === "throw") {
-                    return initialized;
-                }
-                continue;
-            }
-            const initialized = hasDuplicates
-                ? parameterEnvironment.setMutableBinding(
-                      parameter.site.name,
-                      value,
-                      context,
-                      loc,
-                      false,
-                  )
-                : parameterEnvironment.initializeBinding(parameter.site.name, value, context, loc);
-            if (initialized.type === "throw") {
-                return initialized;
-            }
-        }
-        let variableEnvironment: ScriptFunctionEnvironment | ScriptDeclarativeEnvironment =
-            parameterEnvironment;
-        if (parameterExpressions) {
-            const tick = this.#setupTick(context, entry.node.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            variableEnvironment = new ScriptDeclarativeEnvironment(parameterEnvironment);
-        }
-        for (const id of entry.scope.varDeclarations) {
-            const site = state.plan.declarations[id].site;
-            const tick = this.#setupTick(context, site.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            const present = variableEnvironment.hasBinding(site.name, site.loc);
-            if (present.type === "throw") {
-                return present;
-            }
-            if (present.value) {
-                continue;
-            }
-            const createTick = this.#setupTick(context, site.loc);
-            if (createTick.type === "throw") {
-                return createTick;
-            }
-            const created = variableEnvironment.createMutableBinding(site.name, site.loc);
-            if (created.type === "throw") {
-                return created;
-            }
-            const initializeTick = this.#setupTick(context, site.loc);
-            if (initializeTick.type === "throw") {
-                return initializeTick;
-            }
-            let initialValue = UNDEFINED;
-            if (parameterExpressions && !selected.has(site.name)) {
-                const parameter = parameterEnvironment.hasBinding(site.name, site.loc);
-                if (parameter.type === "throw") {
-                    return parameter;
-                }
-                if (parameter.value) {
-                    const value = parameterEnvironment.getBindingValue(
-                        site.name,
-                        context,
-                        site.loc,
-                    );
-                    if (value.type === "throw") {
-                        return value;
-                    }
-                    initialValue = value.value;
-                }
-            }
-            const initialized = variableEnvironment.initializeBinding(
-                site.name,
-                initialValue,
-                context,
-                site.loc,
-            );
-            if (initialized.type === "throw") {
-                return initialized;
-            }
-        }
-        if (state.plan.legacyBlockFunctions !== undefined) {
-            for (const id of state.plan.legacyBlockFunctions) {
-                const declaration = state.plan.declarations[id];
-                if (
-                    declaration.variableScope !== metadata.scopeId ||
-                    declaration.site.name === "arguments"
-                ) {
-                    continue;
-                }
-                const site = declaration.site;
-                const tick = this.#setupTick(context, site.loc);
-                if (tick.type === "throw") {
-                    return tick;
-                }
-                const present = variableEnvironment.hasBinding(site.name, site.loc);
-                if (present.type === "throw") {
-                    return present;
-                }
-                if (present.value) {
-                    continue;
-                }
-                const created = variableEnvironment.createMutableBinding(site.name, site.loc);
-                if (created.type === "throw") {
-                    return created;
-                }
-                const initialized = variableEnvironment.initializeBinding(
-                    site.name,
-                    UNDEFINED,
-                    context,
-                    site.loc,
-                );
-                if (initialized.type === "throw") {
-                    return initialized;
-                }
-            }
-        }
-        // Sloppy functions separate body lexicals from parameter/var bindings,
-        // even when empty. Hoisted functions capture this body environment.
-        let lexicalEnvironment: ScriptEnvironment = variableEnvironment;
-        if (!metadata.strict) {
-            const tick = this.#setupTick(context, entry.node.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            lexicalEnvironment = new ScriptDeclarativeEnvironment(variableEnvironment);
-        }
-        for (const id of entry.scope.lexicalDeclarations) {
-            const declaration = state.plan.declarations[id];
-            const site = declaration.site;
-            const tick = this.#setupTick(context, site.loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            const created =
-                declaration.kind === "const"
-                    ? lexicalEnvironment.createImmutableBinding(site.name, site.loc)
-                    : lexicalEnvironment.createMutableBinding(site.name, site.loc);
-            if (created.type === "throw") {
-                return created;
-            }
-        }
+        const { winners, lexicalEnvironment, variableEnvironment } = prepared;
         for (const declaration of winners) {
             if (declaration.functionScope === null) {
                 throw new Error("missing Script function scope");
@@ -1588,7 +1297,7 @@ class ExecutableScript {
             if (value.type === "throw") {
                 return value;
             }
-            const tick = this.#setupTick(context, declaration.site.loc);
+            const tick = bindingTick(context, declaration.site.loc);
             if (tick.type === "throw") {
                 return tick;
             }
@@ -1622,9 +1331,6 @@ class ExecutableScript {
             throw new Error("invalid Script function activation");
         }
         return environment.variableEnvironment(this.#activationKey);
-    }
-    #setupTick(context: OperationContext, loc: Location): ValueCompletion {
-        return context.tick({ line: loc.line, column: loc.column });
     }
     #block(scopeId: number) {
         const state = this.#readState();
@@ -1664,7 +1370,7 @@ class ExecutableScript {
     ): ScriptBlockEnvironmentCompletion {
         this.#validateEnvironment(outer, context);
         const entry = this.#block(scopeId);
-        const tick = this.#setupTick(context, entry.loc);
+        const tick = bindingTick(context, entry.loc);
         if (tick.type === "throw") {
             const abrupt: ThrowCompletion = tick;
             return abrupt;
@@ -1690,7 +1396,7 @@ class ExecutableScript {
         environment.begin(this.#activationKey, scopeId);
         for (const id of entry.scope.lexicalDeclarations) {
             const declaration = state.plan.declarations[id];
-            const tick = this.#setupTick(context, declaration.site.loc);
+            const tick = bindingTick(context, declaration.site.loc);
             if (tick.type === "throw") {
                 return tick;
             }
@@ -1712,7 +1418,7 @@ class ExecutableScript {
                 if (value.type === "throw") {
                     return value;
                 }
-                const initializeTick = this.#setupTick(context, declaration.site.loc);
+                const initializeTick = bindingTick(context, declaration.site.loc);
                 if (initializeTick.type === "throw") {
                     return initializeTick;
                 }
