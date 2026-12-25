@@ -35,6 +35,14 @@ while using runtime-typed storage. Keep the pinned patch until the candidate
 also passes the full probe suite, the CLI coverage gate and the weak collection
 guest tests (`npm run test:guest:native -- weak-collections`) on supported platforms.
 
+On macOS arm64, [stock ScriptC 0.6.0](https://github.com/vercel-labs/scriptc/releases/tag/v0.6.0)
+passed the ten earlier probes. The weak-storage probe also built under
+`--tier static-only` and printed the expected output, but coverage reported
+10 dynamic statements alongside 14 of 14 compiled statically. The pinned
+compiler passed all eleven probes with zero dynamic statements. The
+[typed weak storage patch](../toolchain/scriptc/typed-weak-storage.patch)
+is still required for that release.
+
 Semantic changes still need expected-result tests under both hosts. Some
 compiler bugs produce fully static code with incorrect behavior.
 
