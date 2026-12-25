@@ -60,6 +60,7 @@ export const scriptGlobalKeys = [
     "Float64Array",
     "BigInt64Array",
     "BigUint64Array",
+    "Atomics",
     "Set",
     "Temporal",
     "Date",

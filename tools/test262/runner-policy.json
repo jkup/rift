@@ -1,6 +1,5 @@
 {
     "features": {
-        "Atomics": "Atomics operations are not implemented",
         "WeakRef": "weak-reference host jobs are not implemented",
         "FinalizationRegistry": "finalization host jobs are not implemented",
         "IsHTMLDDA": "the host does not provide IsHTMLDDA"

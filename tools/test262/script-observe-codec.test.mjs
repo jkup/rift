@@ -146,6 +146,11 @@ test("approved closure: parse-only harness secondary steps/calls/unsupported ret
             phase: "runtime",
             capabilityCode: "runtime.weak-symbol-key",
         },
+        {
+            kind: "unsupported-operation",
+            phase: "runtime",
+            capabilityCode: "runtime.atomics-timeout",
+        },
     ]) {
         const r = copy();
         r.child.result = result;
@@ -191,7 +196,7 @@ test("approved closure: exactly the reviewed predicates, rules, capabilities and
         "ruleCode:one(['return-outside-function','duplicate-block-lexical-function','duplicate-strict-parameter','assignment-target','lexical-declaration-statement','numeric-separator','regexp-literal','private-name','async-function-statement','declaration-conflict','restricted-identifier','strict-reserved-identifier','strict-legacy-number','strict-legacy-escape','class-definition','formal-parameters','declaration-statement','expression-syntax','pattern-syntax','token-syntax','grammar-syntax','control-flow'])";
     const runtimeFrom = "'runtime.map-species']",
         runtimeTo =
-            "'runtime.map-species','runtime.splice-species','runtime.json-reviver','runtime.slice-species','runtime.concat-species','runtime.filter-species','runtime.flat-species','runtime.flatmap-species','runtime.module-source','runtime.dynamic-function-source','runtime.eval-source','runtime.regexp-pattern','runtime.temporal-time-zone','runtime.weak-symbol-key']";
+            "'runtime.map-species','runtime.splice-species','runtime.json-reviver','runtime.slice-species','runtime.concat-species','runtime.filter-species','runtime.flat-species','runtime.flatmap-species','runtime.module-source','runtime.dynamic-function-source','runtime.eval-source','runtime.regexp-pattern','runtime.temporal-time-zone','runtime.weak-symbol-key','runtime.atomics-timeout']";
     const vocabulary = readFileSync(
         new URL("runtime-capability-codes.mjs", import.meta.url),
         "utf8",

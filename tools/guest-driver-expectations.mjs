@@ -167,6 +167,7 @@ export const guestDriverExpectations = {
     "array-buffer": { stdout: "ArrayBuffer passed\n" },
     "immutable-array-buffer": { stdout: "Immutable ArrayBuffer passed\n" },
     "data-view": { stdout: "DataView passed\n" },
+    atomics: { stdout: "Atomics passed\n" },
     "typed-array": { stdout: "TypedArray passed\n" },
     "for-await": { stdout: "for await passed\n" },
     "async-arrow": { stdout: "async arrow passed\n" },

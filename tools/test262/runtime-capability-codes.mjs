@@ -16,4 +16,5 @@ export const runtimeCodes = Object.freeze([
     "runtime.regexp-pattern",
     "runtime.temporal-time-zone",
     "runtime.weak-symbol-key",
+    "runtime.atomics-timeout",
 ]);

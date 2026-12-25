@@ -27,10 +27,9 @@ export async function discoverTests(root, prefix = "test") {
 }
 
 export function skipReason(meta, path, policy) {
-    for (const flag of ["CanBlockIsTrue", "CanBlockIsFalse"]) {
-        if (meta.flags.includes(flag)) {
-            return `profile:${flag}`;
-        }
+    // The Script host runs a single agent that cannot block.
+    if (meta.flags.includes("CanBlockIsTrue")) {
+        return "profile:CanBlockIsTrue";
     }
     if (path.startsWith("test/intl402/")) {
         return "profile:Intl";

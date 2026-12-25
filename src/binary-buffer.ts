@@ -1,3 +1,4 @@
+import type { AtomicWaiters } from "./atomic-waiters.js";
 import {
     GuestObject,
     languageFailure,
@@ -19,6 +20,7 @@ export class GuestArrayBuffer extends GuestObject {
     bytes: Uint8Array;
     data: DataView;
     detached = false;
+    waiters: AtomicWaiters | null = null;
 
     constructor(
         proto: GuestObject,

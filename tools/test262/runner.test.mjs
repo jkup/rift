@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile, readFile } from "node:fs/promises";
 import { resolve, join } from "node:path";
-import { discoverTests, inputStore, skipReason } from "./runner-input.mjs";
+import { discoverTests, inputStore, readPolicy, skipReason } from "./runner-input.mjs";
 import {
     defaultLimits,
     runProcess,
@@ -732,6 +732,32 @@ test("Test262 services preserve globals, realm identity, errors and buffer detac
         assert.sameValue(new Uint8Array(frozen)[1], 17);
     `,
     );
+    for (const row of rows) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass", JSON.stringify(result));
+    }
+});
+
+test("the non-blocking profile runs Atomics and keeps agent services separate", async () => {
+    const current = await readPolicy();
+    const features = ["SharedArrayBuffer", "Atomics"];
+    const path = "test/built-ins/Atomics/wait/cannot-block.js";
+    assert.equal(skipReason({ flags: [], features }, path, current), null);
+    assert.equal(skipReason({ flags: ["CanBlockIsFalse"], features }, path, current), null);
+    assert.equal(
+        skipReason({ flags: ["CanBlockIsTrue"], features }, path, current),
+        "profile:CanBlockIsTrue",
+    );
+    assert.equal(needsUnsupportedHost("$262.agent.start('');", false), true);
+    const rows = await prepare(
+        "non-blocking",
+        "features: [SharedArrayBuffer, Atomics]\nflags: [CanBlockIsFalse]",
+        `var view = new Int32Array(new SharedArrayBuffer(4));
+        assert.sameValue(Atomics.add(view, 0, 42), 0);
+        assert.throws(TypeError, function() { Atomics.wait(view, 0, 42, 0); });
+        assert.sameValue(Atomics.load(view, 0), 42);`,
+    );
+    assert.equal(rows.length, 2);
     for (const row of rows) {
         const result = await executeTest(row, execution);
         assert.equal(result.status, "pass", JSON.stringify(result));

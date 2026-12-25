@@ -30,6 +30,7 @@ export type SyntaxCapability =
     | "parse.prototype-literal"
     | "parse.unexpected";
 export type RuntimeCapability =
+    | "runtime.atomics-timeout"
     | "runtime.module-source"
     | "runtime.weak-symbol-key"
     | "runtime.temporal-time-zone"
