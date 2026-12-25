@@ -20,6 +20,30 @@ const statuses = new Set([
     "harness-error",
 ]);
 
+// Earlier default-profile runs predate the locale option. Both newer switches
+// must agree with the binary that ran, even if the filter excludes intl402.
+function validateLocaleProfile(report) {
+    const configured = report.config?.["intl-locale"];
+    const enabled = report.policy.intlLocale;
+    const binding = report.build?.icu4x;
+    if (
+        (configured === undefined || configured === false) &&
+        (enabled === undefined || enabled === false) &&
+        binding === undefined
+    ) {
+        return;
+    }
+    if (
+        configured !== true ||
+        enabled !== true ||
+        typeof binding?.version !== "string" ||
+        !binding.version.trim() ||
+        !digest(binding.ffiSha256)
+    ) {
+        throw new Error("Inconsistent locale profile or missing ICU4X build evidence");
+    }
+}
+
 function validateResult(row) {
     if (
         typeof row.path !== "string" ||
@@ -64,6 +88,7 @@ function indexReport(report) {
     ) {
         throw new Error("Missing or invalid feature policy");
     }
+    validateLocaleProfile(report);
     const variants = new Map();
     const paths = new Map();
     for (const row of results) {

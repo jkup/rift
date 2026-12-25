@@ -127,8 +127,14 @@ test("replay rejects incompatible limits, selection, build or executable before 
     writeProof();
     value.policy.intlLocale = true;
     save();
+    await assert.rejects(check(), /locale profile/);
+    value.config["intl-locale"] = true;
+    value.build.icu4x = { version: "2.4.0", ffiSha256: sha256("locale binding") };
+    save();
     await assert.rejects(check(), /static build evidence/);
     delete value.policy.intlLocale;
+    delete value.config["intl-locale"];
+    delete value.build.icu4x;
     save();
     writeFileSync(driver, "changed");
     await assert.rejects(check(), /static build evidence/);

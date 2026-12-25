@@ -5,7 +5,7 @@ import { readReport } from "./report.mjs";
 export function compareReports(beforeFile, afterFile) {
     const before = readReport(beforeFile);
     const after = readReport(afterFile);
-    for (const key of ["scope", "moduleInputsSha256", "moduleInputFiles", "limits"]) {
+    for (const key of ["scope", "moduleInputsSha256", "moduleInputFiles", "limits", "icu4x"]) {
         if (!equal(before[key], after[key])) {
             throw new Error(
                 `Cannot compare reports with different ${key}: ` +

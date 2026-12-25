@@ -101,7 +101,6 @@ async function verifyDriver(run, index) {
         verdict !== "PASS" ||
         build.verdict !== "PASS" ||
         !isDeepStrictEqual(build.icu4x, index.icu4x) ||
-        !!index.icu4x !== !!index.policy.intlLocale ||
         !(await lstat(file)).isFile() ||
         sha256(await readFile(file)) !== index.driverSha256
     ) {

@@ -171,7 +171,8 @@ Exit 2 indicates invalid inputs, an empty selection or an infrastructure error.
 
 ## Compare two runs
 
-Use the same corpus, filter and execution limits for both runs. For example,
+Use the same corpus, filter, locale profile and execution limits for both runs.
+Locale-enabled reports must match on ICU4X version and binding hash. For example,
 with the two report directories in `BEFORE` and `AFTER`, run
 
 ```sh

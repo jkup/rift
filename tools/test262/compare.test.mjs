@@ -142,6 +142,34 @@ test("incompatible scopes, snapshots and limits fail before reporting any gains"
     assert.match(invalid.stderr, /after.json.*counts/);
 });
 
+test("locale comparisons require matched profiles, data versions and bindings", () => {
+    const standard = report([strict]);
+    const enabled = {
+        ...standard,
+        config: { ...standard.config, "intl-locale": true },
+        policy: { features: {}, intlLocale: true },
+        build: { icu4x: { version: "2.4.0", ffiSha256: sha256("binding") } },
+    };
+    const compare = (after) => compareReports(...files(enabled, after));
+    assert.equal(compare(enabled).passDelta, 0);
+    assert.throws(() => compare(standard), /different icu4x/);
+    for (const change of [{ version: "next" }, { ffiSha256: sha256("different") }]) {
+        const icu4x = { ...enabled.build.icu4x, ...change };
+        assert.throws(() => compare({ ...enabled, build: { icu4x } }), /different icu4x/);
+    }
+    for (const change of [
+        { config: standard.config },
+        { policy: standard.policy },
+        { build: {} },
+        { build: { icu4x: { version: "2.4.0", ffiSha256: "unknown" } } },
+        { build: { icu4x: { version: "", ffiSha256: sha256("binding") } } },
+    ]) {
+        assert.throws(() => compare({ ...enabled, ...change }), /locale profile/);
+    }
+    const current = { ...standard, config: { ...standard.config, "intl-locale": false } };
+    assert.equal(compareReports(...files(standard, current)).passDelta, 0);
+});
+
 test("equal totals do not hide changed identities or duplicated modes", () => {
     const before = report([sloppy, strict]);
     for (const [patch, error] of [
