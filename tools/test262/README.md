@@ -148,6 +148,27 @@ report bytes. A mismatch or invalid input exits with code 2. The source and
 corpus revisions, machine details and native build evidence require separate
 verification. Record them when running the suite.
 
+## Investigate step limits
+
+Use a **trusted local run directory** with its original native driver, build
+evidence, selection and frozen sources. The following command reruns only
+variants under `intl402/` that reached the step limit in that run.
+
+```sh
+node tools/test262/diagnose-steps.mjs "$RUN" --steps 500000 --jobs 2 --filter intl402/ > step-diagnostic.json
+```
+
+Omit `--filter` to select every step limit. The diagnostic requires a higher
+step budget and keeps the other guards, expected results and feature policy.
+Workers default to one and are capped at eight. The tool verifies the build
+and executable hash, copies both complete source trees to temporary storage,
+checks their hashes and the ordered harness inputs, then runs the harness
+controls before replay. A narrow filter still needs space for the full copy.
+
+The separate `step-diagnostic` JSON cannot be used as a conformance report.
+Exit 0 means all selected variants passed. Exit 1 means some remain incomplete.
+Exit 2 indicates invalid inputs, an empty selection or an infrastructure error.
+
 ## Compare two runs
 
 Use the same corpus, filter and execution limits for both runs. For example,

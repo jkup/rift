@@ -11,7 +11,7 @@ function safeModulePath(path) {
     );
 }
 
-async function copyDirectory(corpus, directory, path, entries) {
+async function copyDirectory(corpus, directory, path, entries, signal) {
     await mkdir(join(directory, path));
     const children = await readdir(join(corpus, path), { withFileTypes: true });
     children.sort((left, right) => {
@@ -21,12 +21,13 @@ async function copyDirectory(corpus, directory, path, entries) {
         return left.name < right.name ? -1 : 1;
     });
     for (const child of children) {
+        signal?.throwIfAborted();
         const relative = `${path}/${child.name}`;
         if (!safeModulePath(relative) || child.isSymbolicLink()) {
             throw new Error(`Unsafe module input: ${relative}`);
         }
         if (child.isDirectory()) {
-            await copyDirectory(corpus, directory, relative, entries);
+            await copyDirectory(corpus, directory, relative, entries, signal);
         } else if (child.isFile()) {
             const bytes = await readFile(join(corpus, relative));
             await writeFile(join(directory, relative), bytes, { flag: "wx" });
@@ -42,7 +43,8 @@ async function copyDirectory(corpus, directory, path, entries) {
 // Snapshot the whole source tree: computed imports, self imports and JSON cannot
 // be discovered reliably by scanning static import declarations. Keep exact bytes
 // and relative names, including fixtures and files without a JavaScript extension.
-export async function snapshotModuleInputs(corpus, directory) {
+export async function snapshotModuleInputs(corpus, directory, signal) {
+    signal?.throwIfAborted();
     const root = await realpath(corpus);
     // A fresh destination prevents stale files from becoming loadable dependencies.
     await mkdir(directory);
@@ -53,8 +55,9 @@ export async function snapshotModuleInputs(corpus, directory) {
         if (!source?.isDirectory() || source.isSymbolicLink()) {
             throw new Error(`Invalid module input directory: ${prefix}`);
         }
-        await copyDirectory(root, directory, prefix, entries);
+        await copyDirectory(root, directory, prefix, entries, signal);
     }
+    signal?.throwIfAborted();
     const manifest = JSON.stringify({ version: 1, entries });
     await writeFile(join(directory, "module-inputs.json"), manifest, { flag: "wx" });
     const byPath = new Map(entries.map((entry) => [entry.path, entry]));

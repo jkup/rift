@@ -85,6 +85,7 @@ function indexReport(report) {
             negative,
             status,
             reason: row.reason,
+            guardCode: row.observation?.result?.guardCode,
         });
     }
     if (

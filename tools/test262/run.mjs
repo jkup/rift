@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { availableParallelism } from "node:os";
 import { parseArgs } from "node:util";
 import { mapConcurrent } from "../native-build-runner.mjs";
-import { discoverTests, inputStore, readPolicy } from "./runner-input.mjs";
+import { discoverTests, inputStore, planRecord, readPolicy } from "./runner-input.mjs";
 import { defaultLimits, executeTest, checkHarness } from "./runner-execute.mjs";
 import { verifiedIcu4x } from "../icu4x-artifacts.mjs";
 import { buildDriver } from "./runner-build.mjs";
@@ -130,13 +130,7 @@ export async function main(args = process.argv.slice(2)) {
     const rows = (
         await mapConcurrent(paths, config.jobs, (path) => store.prepare(path, policy))
     ).flat();
-    const plan = rows.map(({ inputs, ...row }) => ({
-        ...row,
-        inputs: inputs?.map((input) => ({
-            path: input.unit.path,
-            sha256: input.unit.transformedSha256,
-        })),
-    }));
+    const plan = rows.map(planRecord);
     const selection = { version: 2, moduleInputsSha256: moduleInputs.sha256, records: plan };
     await writeFile(join(directory, "selection.json"), JSON.stringify(selection));
     console.log(

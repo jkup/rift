@@ -69,12 +69,12 @@ export function inputStore(corpus, directory) {
     const includes = new Map();
     let modules = null;
     let started = false;
-    function freezeModules() {
+    function freezeModules(signal) {
         if (modules === null) {
             if (started) {
                 throw new Error("Module inputs must be frozen before preparing any source");
             }
-            modules = snapshotModuleInputs(corpus, join(directory, "modules"));
+            modules = snapshotModuleInputs(corpus, join(directory, "modules"), signal);
         }
         return modules;
     }
@@ -157,4 +157,16 @@ export function inputStore(corpus, directory) {
 
 export async function readPolicy() {
     return JSON.parse(await readFile(new URL("runner-policy.json", import.meta.url), "utf8"));
+}
+
+// Keep the ordered harness and transformed root hashes in the selection.
+// The diagnostic runner uses this same projection to verify prepared inputs.
+export function planRecord({ inputs, ...row }) {
+    return {
+        ...row,
+        inputs: inputs?.map((input) => ({
+            path: input.unit.path,
+            sha256: input.unit.transformedSha256,
+        })),
+    };
 }

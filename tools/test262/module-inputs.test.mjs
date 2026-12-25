@@ -60,6 +60,15 @@ test("module snapshots retain bytes, computed targets, self imports and non-JS f
     await assert.rejects(snapshotModuleInputs(corpus, directory), { code: "EEXIST" });
 });
 
+test("an interrupted snapshot never publishes a partial module manifest", async () => {
+    const { corpus, directory } = await fixture();
+    const controller = new AbortController();
+    const pending = snapshotModuleInputs(corpus, directory, controller.signal);
+    controller.abort();
+    await assert.rejects(pending, { name: "AbortError" });
+    await assert.rejects(readFile(join(directory, "module-inputs.json")), { code: "ENOENT" });
+});
+
 test("module manifest identity is deterministic and includes otherwise unselected fixtures", async () => {
     const { root, corpus, directory } = await fixture();
     await writeFile(join(corpus, "test/z_FIXTURE.js"), "export default 1");

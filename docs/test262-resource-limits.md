@@ -60,6 +60,11 @@ The diagnostic subsets overlap and must not be summed as independent coverage.
 
 ## Method and follow-up
 
+For current native reports, the [step diagnostic command](../tools/test262/README.md#investigate-step-limits)
+replays just the step-limited variants with a larger budget. It preserves the
+original wall deadline and leaves non-step limits out of the replay. The older
+experiments below also included other guards and two longer deadlines.
+
 The probes reuse each original run's native executable and immutable corpus
 snapshot. Variant identities and root-source hashes are checked against the
 original selection, and the module-input manifest hash matches. The runner's
