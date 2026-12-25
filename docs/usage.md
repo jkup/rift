@@ -192,6 +192,23 @@ observe settlement without running the module again; `null` means still pending.
 Check the returned completion for rejection. `evaluateModuleObserved` from the
 same module retains dependency source locations for hosts that inspect throws.
 
+### ShadowRealm
+
+In a Script Realm, `new ShadowRealm()` creates an isolated set of intrinsics
+and globals. Use a primitive or a callable to pass a result back.
+
+```js
+const child = new ShadowRealm();
+const increment = child.evaluate("(n) => n + 1");
+increment(41); // 42
+```
+
+A returned object that is not callable causes a TypeError. Calling a wrapped
+function applies the same rule to the receiver, arguments and result.
+`child.importValue("./counter.mjs", "increment")` resolves through the host
+of the calling source and uses the child's separate module cache. The child
+shares the execution budget. Test262 harness globals stay in the parent.
+
 ## Validation
 
 The normal contributor checks are in [CONTRIBUTING.md](../CONTRIBUTING.md).

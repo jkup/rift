@@ -87,8 +87,9 @@ attempts retain the completion protocol described above.
 Nested scripts share the execution session and budgets; source/realm registrations
 retain error provenance, including sources loaded by imports. The runner
 attempts SharedArrayBuffer, Atomics and `CanBlockIsFalse` tests on a single
-non-blocking agent. Tests requiring `$262.agent`, `CanBlockIsTrue`, Intl,
+non-blocking agent. Tests requiring `$262.agent`, `CanBlockIsTrue`,
 collection services or other unavailable host features remain explicit skips.
+The default profile skips Intl tests.
 The host-service scan inspects references and
 literal dynamic source, ignoring comments and ordinary strings. Parse-negative test
 bodies never execute and do not require host services. `runner-policy.json` lists
