@@ -44,6 +44,8 @@ for (const source of [
     "',a,,'.split(',').join('|')==='|a||';",
     "'aaa'.split('aa').join('|')==='|a';",
     "'abc'.split('missing')[0]==='abc'&&'abc'.split()[0]==='abc';",
+    "'aundefinedb'.split(undefined).join('|')==='aundefinedb';",
+    "'aundefinedb'.split({toString(){return undefined;}}).join('|')==='a|b';",
     "''.split('').length===0&&''.split(',').length===1&&''.split()[0]==='';",
     "'nullxnull'.split(null).join('|')==='|x|';",
     "'a,b,c'.split(',',2).join('|')==='a|b'&&'a,b'.split(',',0).length===0;",

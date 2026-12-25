@@ -92,30 +92,6 @@
             "value": 130
         },
         {
-            "filename": "src/builtins/string-split.ts",
-            "name": "registerStringSplit",
-            "rule": "functionLines",
-            "value": 114
-        },
-        {
-            "filename": "src/builtins/string-split.ts",
-            "name": "registerStringSplit.callback",
-            "rule": "functionLines",
-            "value": 107
-        },
-        {
-            "filename": "src/builtins/string.ts",
-            "name": "<module>",
-            "rule": "fileLines",
-            "value": 682
-        },
-        {
-            "filename": "src/builtins/string.ts",
-            "name": "registerStringMethods",
-            "rule": "functionLines",
-            "value": 377
-        },
-        {
             "filename": "src/builtins/symbol.ts",
             "name": "registerSymbol",
             "rule": "functionLines",

@@ -6,6 +6,9 @@ import {
     normal,
     UNDEFINED,
     type ThrowCompletion,
+    type GuestObject,
+    type OperationContext,
+    type ValueCompletion,
     type Value,
 } from "../runtime.js";
 import {
@@ -21,6 +24,9 @@ import {
     stringUpperCase,
     stringRepeat,
     stringConcat,
+    stringCompare,
+    stringNormalize,
+    type NormalizationForm,
     type GuestString,
 } from "../strings.js";
 import type { Location } from "../syntax.js";
@@ -34,18 +40,24 @@ import {
 } from "../conversion.js";
 import { symbolDescriptiveString } from "../symbols.js";
 import { registerStringConstruction } from "./string-construction.js";
-import { stringCompare, stringNormalize, type NormalizationForm } from "../strings.js";
-import type { GuestObject, OperationContext, ValueCompletion } from "../runtime.js";
+
+export function coerceString(
+    value: Value,
+    context: OperationContext,
+    loc: Location,
+): StringCompletion {
+    const primitive = toPrimitive(value, "string", context, loc);
+    if (primitive.type === "throw") {
+        return primitive;
+    }
+    return toString(primitive.value, loc, context.realm);
+}
 
 function stringArgument(args: Value[], context: OperationContext, loc: Location): StringCompletion {
     if (args.length === 0) {
         return { type: "normal", value: "" };
     }
-    const primitive = toPrimitive(args[0], "string", context, loc);
-    if (primitive.type === "throw") {
-        return primitive;
-    }
-    return toString(primitive.value, loc, context.realm);
+    return coerceString(args[0], context, loc);
 }
 
 function constructString(
@@ -143,11 +155,11 @@ export function registerStringConversions(realm: Realm): void {
     });
 }
 
-export function stringReceiver(
+export function checkStringReceiver(
     receiver: Value,
     context: OperationContext,
     loc: Location,
-): StringCompletion {
+): ValueCompletion {
     if (receiver.kind === "null" || receiver.kind === "undefined") {
         return languageFailure(
             context.realm,
@@ -156,15 +168,19 @@ export function stringReceiver(
             loc,
         );
     }
-    const tick = context.tick(loc);
-    if (tick.type === "throw") {
-        return tick;
+    return context.tick(loc);
+}
+
+export function stringReceiver(
+    receiver: Value,
+    context: OperationContext,
+    loc: Location,
+): StringCompletion {
+    const checked = checkStringReceiver(receiver, context, loc);
+    if (checked.type === "throw") {
+        return checked;
     }
-    const primitive = toPrimitive(receiver, "string", context, loc);
-    if (primitive.type === "throw") {
-        return primitive;
-    }
-    return toString(primitive.value, loc, context.realm);
+    return coerceString(receiver, context, loc);
 }
 
 function integerArgument(value: Value, context: OperationContext, loc: Location): NumberCompletion {
@@ -177,6 +193,20 @@ function integerArgument(value: Value, context: OperationContext, loc: Location)
 
 function sliceIndex(index: number, length: number): number {
     return Math.min(Math.max(index < 0 ? length + index : index, 0), length);
+}
+
+function chargeStringUnits(
+    units: number,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    for (let i = 0; i < units; i++) {
+        const tick = context.tick(loc);
+        if (tick.type === "throw") {
+            return tick;
+        }
+    }
+    return normal();
 }
 
 function registerStringPadding(realm: Realm, name: string, start: boolean): void {
@@ -207,11 +237,7 @@ function registerStringPadding(realm: Realm, name: string, start: boolean): void
             }
             let filler = " ";
             if (args.length > 1 && args[1].kind !== "undefined") {
-                const primitive = toPrimitive(args[1], "string", context, loc);
-                if (primitive.type === "throw") {
-                    return primitive;
-                }
-                const converted = toString(primitive.value, loc, context.realm);
+                const converted = coerceString(args[1], context, loc);
                 if (converted.type === "throw") {
                     return converted;
                 }
@@ -220,11 +246,9 @@ function registerStringPadding(realm: Realm, name: string, start: boolean): void
             if (stringLength(filler) === 0) {
                 return normal({ kind: "string", value: text.value });
             }
-            for (let i = 0; i < length.value; i++) {
-                const tick = context.tick(loc);
-                if (tick.type === "throw") {
-                    return tick;
-                }
+            const budget = chargeStringUnits(length.value, context, loc);
+            if (budget.type === "throw") {
+                return budget;
             }
             const needed = length.value - stringLength(text.value);
             const padding = stringConcat(
@@ -276,7 +300,7 @@ function registerStringTrim(realm: Realm, name: string, where: "start" | "end" |
     );
 }
 
-function registerStringRange(realm: Realm, name: "substring" | "substr"): void {
+function registerStringRange(realm: Realm, name: "substring" | "substr" | "slice"): void {
     realm.registerBuiltin(
         realm.stringPrototype,
         name,
@@ -298,6 +322,11 @@ function registerStringRange(realm: Realm, name: "substring" | "substr"): void {
             if (endOrLength.type === "throw") {
                 return endOrLength;
             }
+            if (name === "slice") {
+                const from = sliceIndex(start.value, size);
+                const to = sliceIndex(endOrLength.value, size);
+                return normal({ kind: "string", value: stringSlice(text.value, from, to) });
+            }
             let from = Math.min(Math.max(start.value, 0), size);
             let to = Math.min(Math.max(endOrLength.value, 0), size);
             if (name === "substr") {
@@ -308,122 +337,255 @@ function registerStringRange(realm: Realm, name: "substring" | "substr"): void {
                 from = to;
                 to = saved;
             }
-            for (let i = from; i < to; i++) {
-                const tick = context.tick(loc);
-                if (tick.type === "throw") {
-                    return tick;
-                }
+            const budget = chargeStringUnits(to - from, context, loc);
+            if (budget.type === "throw") {
+                return budget;
             }
             return normal({ kind: "string", value: stringSlice(text.value, from, to) });
         },
     );
 }
 
-export function registerStringMethods(realm: Realm): void {
-    if (realm.profile === "script") {
+function codePointAt(text: GuestString, index: number): number {
+    const first = stringCodeUnit(text, index);
+    if (first >= 0xd800 && first <= 0xdbff && index + 1 < stringLength(text)) {
+        const second = stringCodeUnit(text, index + 1);
+        if (second >= 0xdc00 && second <= 0xdfff) {
+            return 0x10000 + (first - 0xd800) * 0x400 + second - 0xdc00;
+        }
+    }
+    return first;
+}
+
+function registerStringCharacter(
+    realm: Realm,
+    name: "at" | "charAt" | "charCodeAt" | "codePointAt",
+): void {
+    realm.registerBuiltin(
+        realm.stringPrototype,
+        name,
+        1,
+        (receiver, args, context, loc): ValueCompletion => {
+            const text = stringReceiver(receiver, context, loc);
+            if (text.type === "throw") {
+                return text;
+            }
+            const position = integerArgument(args.length === 0 ? UNDEFINED : args[0], context, loc);
+            if (position.type === "throw") {
+                return position;
+            }
+            const length = stringLength(text.value);
+            let index = position.value;
+            if (name === "at" && index < 0) {
+                index += length;
+            }
+            if (index < 0 || index >= length) {
+                if (name === "charAt") {
+                    return normal({ kind: "string", value: "" });
+                }
+                if (name === "charCodeAt") {
+                    return normal({ kind: "number", value: NaN });
+                }
+                return normal(UNDEFINED);
+            }
+            if (name === "charCodeAt") {
+                return normal({ kind: "number", value: stringCodeUnit(text.value, index) });
+            }
+            if (name === "codePointAt") {
+                return normal({ kind: "number", value: codePointAt(text.value, index) });
+            }
+            return normal({ kind: "string", value: stringUnit(text.value, index) });
+        },
+    );
+}
+
+function lastIndexPosition(
+    value: Value,
+    context: OperationContext,
+    loc: Location,
+): NumberCompletion {
+    const primitive = toPrimitive(value, "number", context, loc);
+    if (primitive.type === "throw") {
+        return primitive;
+    }
+    const numeric = toNumber(primitive.value, loc, context.realm);
+    if (numeric.type === "throw") {
+        return numeric;
+    }
+    // lastIndexOf starts at the end for NaN, including an omitted position.
+    return toIntegerOrInfinity(
+        { kind: "number", value: Number.isNaN(numeric.value) ? Infinity : numeric.value },
+        loc,
+        context.realm,
+    );
+}
+
+function registerStringIndexOf(realm: Realm, name: "indexOf" | "lastIndexOf"): void {
+    realm.registerBuiltin(
+        realm.stringPrototype,
+        name,
+        1,
+        (receiver, args, context, loc): ValueCompletion => {
+            const text = stringReceiver(receiver, context, loc);
+            if (text.type === "throw") {
+                return text;
+            }
+            const search = coerceString(args.length === 0 ? UNDEFINED : args[0], context, loc);
+            if (search.type === "throw") {
+                return search;
+            }
+            const from = args.length < 2 ? UNDEFINED : args[1];
+            const position =
+                name === "lastIndexOf"
+                    ? lastIndexPosition(from, context, loc)
+                    : integerArgument(from, context, loc);
+            if (position.type === "throw") {
+                return position;
+            }
+            const start = Math.min(Math.max(position.value, 0), stringLength(text.value));
+            const index =
+                name === "lastIndexOf"
+                    ? stringLastIndexOf(text.value, search.value, start)
+                    : stringIndexOf(text.value, search.value, start);
+            return normal({ kind: "number", value: index });
+        },
+    );
+}
+
+function repeatString(
+    receiver: Value,
+    args: Value[],
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const text = stringReceiver(receiver, context, loc);
+    if (text.type === "throw") {
+        return text;
+    }
+    const count = integerArgument(args.length === 0 ? UNDEFINED : args[0], context, loc);
+    if (count.type === "throw") {
+        return count;
+    }
+    if (count.value < 0 || count.value === Infinity) {
+        return languageFailure(context.realm, "RangeError", "invalid repeat count", loc);
+    }
+    if (count.value === 0 || stringLength(text.value) === 0) {
+        return normal({ kind: "string", value: "" });
+    }
+    const units = stringLength(text.value) * count.value;
+    const budget = chargeStringUnits(units, context, loc);
+    if (budget.type === "throw") {
+        return budget;
+    }
+    return normal({ kind: "string", value: stringRepeat(text.value, count.value) });
+}
+
+function normalizeString(
+    receiver: Value,
+    args: Value[],
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const text = stringReceiver(receiver, context, loc);
+    if (text.type === "throw") {
+        return text;
+    }
+    let form: NormalizationForm = "NFC";
+    if (args.length !== 0 && args[0].kind !== "undefined") {
+        const converted = coerceString(args[0], context, loc);
+        if (converted.type === "throw") {
+            return converted;
+        }
+        const name = converted.value;
+        if (name !== "NFC" && name !== "NFD" && name !== "NFKC" && name !== "NFKD") {
+            return languageFailure(context.realm, "RangeError", "invalid normalization form", loc);
+        }
+        form = name;
+    }
+    return normal({ kind: "string", value: stringNormalize(text.value, form) });
+}
+
+function localeCompare(
+    receiver: Value,
+    args: Value[],
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const text = stringReceiver(receiver, context, loc);
+    if (text.type === "throw") {
+        return text;
+    }
+    const other = coerceString(args.length === 0 ? UNDEFINED : args[0], context, loc);
+    if (other.type === "throw") {
+        return other;
+    }
+    return normal({
+        kind: "number",
+        value: stringCompare(
+            stringNormalize(text.value, "NFC"),
+            stringNormalize(other.value, "NFC"),
+        ),
+    });
+}
+
+function concatStrings(
+    receiver: Value,
+    args: Value[],
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const text = stringReceiver(receiver, context, loc);
+    if (text.type === "throw") {
+        return text;
+    }
+    const parts: GuestString[] = [text.value];
+    for (const argument of args) {
+        const tick = context.tick(loc);
+        if (tick.type === "throw") {
+            return tick;
+        }
+        const converted = coerceString(argument, context, loc);
+        if (converted.type === "throw") {
+            return converted;
+        }
+        parts.push(converted.value);
+    }
+    return normal({ kind: "string", value: stringJoin(parts) });
+}
+
+function registerCaseConversions(realm: Realm): void {
+    for (const name of ["toLowerCase", "toLocaleLowerCase", "toUpperCase", "toLocaleUpperCase"]) {
         realm.registerBuiltin(
             realm.stringPrototype,
-            "at",
-            1,
-            (receiver, args, context, loc): ValueCompletion => {
+            name,
+            0,
+            (receiver, _args, context, loc): ValueCompletion => {
                 const text = stringReceiver(receiver, context, loc);
                 if (text.type === "throw") {
                     return text;
                 }
-                const relative = integerArgument(
-                    args.length === 0 ? UNDEFINED : args[0],
-                    context,
-                    loc,
-                );
-                if (relative.type === "throw") {
-                    return relative;
-                }
-                const size = stringLength(text.value);
-                const index = relative.value < 0 ? size + relative.value : relative.value;
-                return normal(
-                    index < 0 || index >= size
-                        ? UNDEFINED
-                        : { kind: "string", value: stringUnit(text.value, index) },
-                );
+                const lower = name === "toLowerCase" || name === "toLocaleLowerCase";
+                return normal({
+                    kind: "string",
+                    value: lower ? stringLowerCase(text.value) : stringUpperCase(text.value),
+                });
             },
         );
+    }
+}
+
+export function registerStringMethods(realm: Realm): void {
+    if (realm.profile === "script") {
+        registerStringCharacter(realm, "at");
         registerStringRange(realm, "substring");
         registerStringRange(realm, "substr");
         registerStringPadding(realm, "padStart", true);
         registerStringPadding(realm, "padEnd", false);
-        realm.registerBuiltin(
-            realm.stringPrototype,
-            "repeat",
-            1,
-            (receiver, args, context, loc): ValueCompletion => {
-                const text = stringReceiver(receiver, context, loc);
-                if (text.type === "throw") {
-                    return text;
-                }
-                const count = integerArgument(
-                    args.length === 0 ? UNDEFINED : args[0],
-                    context,
-                    loc,
-                );
-                if (count.type === "throw") {
-                    return count;
-                }
-                if (count.value < 0 || count.value === Infinity) {
-                    return languageFailure(
-                        context.realm,
-                        "RangeError",
-                        "invalid repeat count",
-                        loc,
-                    );
-                }
-                if (count.value === 0 || stringLength(text.value) === 0) {
-                    return normal({ kind: "string", value: "" });
-                }
-                const units = stringLength(text.value) * count.value;
-                for (let i = 0; i < units; i++) {
-                    const tick = context.tick(loc);
-                    if (tick.type === "throw") {
-                        return tick;
-                    }
-                }
-                return normal({ kind: "string", value: stringRepeat(text.value, count.value) });
-            },
+        // ScriptC needs full-arity callbacks here to avoid dynamic adapters for ValueCompletion.
+        realm.registerBuiltin(realm.stringPrototype, "repeat", 1, (receiver, args, context, loc) =>
+            repeatString(receiver, args, context, loc),
         );
-        realm.registerBuiltin(
-            realm.stringPrototype,
-            "codePointAt",
-            1,
-            (receiver, args, context, loc): ValueCompletion => {
-                const text = stringReceiver(receiver, context, loc);
-                if (text.type === "throw") {
-                    return text;
-                }
-                const position = integerArgument(
-                    args.length === 0 ? UNDEFINED : args[0],
-                    context,
-                    loc,
-                );
-                if (position.type === "throw") {
-                    return position;
-                }
-                const index = position.value;
-                const length = stringLength(text.value);
-                if (index < 0 || index >= length) {
-                    return normal(UNDEFINED);
-                }
-                const first = stringCodeUnit(text.value, index);
-                if (first >= 0xd800 && first <= 0xdbff && index + 1 < length) {
-                    const second = stringCodeUnit(text.value, index + 1);
-                    if (second >= 0xdc00 && second <= 0xdfff) {
-                        return normal({
-                            kind: "number",
-                            value: 0x10000 + (first - 0xd800) * 0x400 + second - 0xdc00,
-                        });
-                    }
-                }
-                return normal({ kind: "number", value: first });
-            },
-        );
+        registerStringCharacter(realm, "codePointAt");
         registerStringTrim(realm, "trim", "both");
         const trimStart = registerStringTrim(realm, "trimStart", "start");
         const trimEnd = registerStringTrim(realm, "trimEnd", "end");
@@ -437,262 +599,26 @@ export function registerStringMethods(realm: Realm): void {
             writable: true,
             configurable: true,
         });
-        for (const name of ["toLowerCase", "toLocaleLowerCase"]) {
-            realm.registerBuiltin(
-                realm.stringPrototype,
-                name,
-                0,
-                (receiver, _args, context, loc): ValueCompletion => {
-                    const text = stringReceiver(receiver, context, loc);
-                    return text.type === "throw"
-                        ? text
-                        : normal({ kind: "string", value: stringLowerCase(text.value) });
-                },
-            );
-        }
-        for (const name of ["toUpperCase", "toLocaleUpperCase"]) {
-            realm.registerBuiltin(
-                realm.stringPrototype,
-                name,
-                0,
-                (receiver, _args, context, loc): ValueCompletion => {
-                    const text = stringReceiver(receiver, context, loc);
-                    return text.type === "throw"
-                        ? text
-                        : normal({ kind: "string", value: stringUpperCase(text.value) });
-                },
-            );
-        }
+        registerCaseConversions(realm);
         realm.registerBuiltin(
             realm.stringPrototype,
             "normalize",
             0,
-            (receiver, args, context, loc): ValueCompletion => {
-                const text = stringReceiver(receiver, context, loc);
-                if (text.type === "throw") {
-                    return text;
-                }
-                let form: NormalizationForm = "NFC";
-                if (args.length !== 0 && args[0].kind !== "undefined") {
-                    const primitive = toPrimitive(args[0], "string", context, loc);
-                    if (primitive.type === "throw") {
-                        return primitive;
-                    }
-                    const converted = toString(primitive.value, loc, context.realm);
-                    if (converted.type === "throw") {
-                        return converted;
-                    }
-                    const name = converted.value;
-                    if (name !== "NFC" && name !== "NFD" && name !== "NFKC" && name !== "NFKD") {
-                        return languageFailure(
-                            context.realm,
-                            "RangeError",
-                            "invalid normalization form",
-                            loc,
-                        );
-                    }
-                    form = name;
-                }
-                return normal({ kind: "string", value: stringNormalize(text.value, form) });
-            },
+            (receiver, args, context, loc) => normalizeString(receiver, args, context, loc),
         );
         realm.registerBuiltin(
             realm.stringPrototype,
             "localeCompare",
             1,
-            (receiver, args, context, loc): ValueCompletion => {
-                const text = stringReceiver(receiver, context, loc);
-                if (text.type === "throw") {
-                    return text;
-                }
-                const primitive = toPrimitive(
-                    args.length === 0 ? UNDEFINED : args[0],
-                    "string",
-                    context,
-                    loc,
-                );
-                if (primitive.type === "throw") {
-                    return primitive;
-                }
-                const other = toString(primitive.value, loc, context.realm);
-                if (other.type === "throw") {
-                    return other;
-                }
-                return normal({
-                    kind: "number",
-                    value: stringCompare(
-                        stringNormalize(text.value, "NFC"),
-                        stringNormalize(other.value, "NFC"),
-                    ),
-                });
-            },
+            (receiver, args, context, loc) => localeCompare(receiver, args, context, loc),
         );
-        realm.registerBuiltin(
-            realm.stringPrototype,
-            "concat",
-            1,
-            (receiver, args, context, loc): ValueCompletion => {
-                const text = stringReceiver(receiver, context, loc);
-                if (text.type === "throw") {
-                    return text;
-                }
-                const parts: GuestString[] = [text.value];
-                for (const argument of args) {
-                    const tick = context.tick(loc);
-                    if (tick.type === "throw") {
-                        return tick;
-                    }
-                    const primitive = toPrimitive(argument, "string", context, loc);
-                    if (primitive.type === "throw") {
-                        return primitive;
-                    }
-                    const converted = toString(primitive.value, loc, context.realm);
-                    if (converted.type === "throw") {
-                        return converted;
-                    }
-                    parts.push(converted.value);
-                }
-                return normal({ kind: "string", value: stringJoin(parts) });
-            },
+        realm.registerBuiltin(realm.stringPrototype, "concat", 1, (receiver, args, context, loc) =>
+            concatStrings(receiver, args, context, loc),
         );
-        realm.registerBuiltin(
-            realm.stringPrototype,
-            "lastIndexOf",
-            1,
-            (receiver, args, context, loc): ValueCompletion => {
-                const text = stringReceiver(receiver, context, loc);
-                if (text.type === "throw") {
-                    return text;
-                }
-                const primitive = toPrimitive(
-                    args.length === 0 ? UNDEFINED : args[0],
-                    "string",
-                    context,
-                    loc,
-                );
-                if (primitive.type === "throw") {
-                    return primitive;
-                }
-                const search = toString(primitive.value, loc, context.realm);
-                if (search.type === "throw") {
-                    return search;
-                }
-                const positionPrimitive = toPrimitive(
-                    args.length < 2 ? UNDEFINED : args[1],
-                    "number",
-                    context,
-                    loc,
-                );
-                if (positionPrimitive.type === "throw") {
-                    return positionPrimitive;
-                }
-                const numeric = toNumber(positionPrimitive.value, loc, context.realm);
-                if (numeric.type === "throw") {
-                    return numeric;
-                }
-                const position = toIntegerOrInfinity(
-                    {
-                        kind: "number",
-                        value: Number.isNaN(numeric.value) ? Infinity : numeric.value,
-                    },
-                    loc,
-                    context.realm,
-                );
-                if (position.type === "throw") {
-                    return position;
-                }
-                const start = Math.min(Math.max(position.value, 0), stringLength(text.value));
-                return normal({
-                    kind: "number",
-                    value: stringLastIndexOf(text.value, search.value, start),
-                });
-            },
-        );
+        registerStringIndexOf(realm, "lastIndexOf");
     }
-    realm.registerBuiltin(realm.stringPrototype, "indexOf", 1, (receiver, args, context, loc) => {
-        const text = stringReceiver(receiver, context, loc);
-        if (text.type === "throw") {
-            return text;
-        }
-        const primitive = toPrimitive(
-            args.length === 0 ? UNDEFINED : args[0],
-            "string",
-            context,
-            loc,
-        );
-        if (primitive.type === "throw") {
-            return primitive;
-        }
-        const search = toString(primitive.value, loc, context.realm);
-        if (search.type === "throw") {
-            return search;
-        }
-        const position = integerArgument(args.length < 2 ? UNDEFINED : args[1], context, loc);
-        if (position.type === "throw") {
-            return position;
-        }
-        const start = Math.min(Math.max(position.value, 0), stringLength(text.value));
-        return normal({ kind: "number", value: stringIndexOf(text.value, search.value, start) });
-    });
-    realm.registerBuiltin(realm.stringPrototype, "charAt", 1, (receiver, args, context, loc) => {
-        const text = stringReceiver(receiver, context, loc);
-        if (text.type === "throw") {
-            return text;
-        }
-        const position = integerArgument(args.length > 0 ? args[0] : UNDEFINED, context, loc);
-        if (position.type === "throw") {
-            return position;
-        }
-        const value =
-            position.value < 0 || position.value >= stringLength(text.value)
-                ? ""
-                : stringUnit(text.value, position.value);
-        return normal({ kind: "string", value });
-    });
-    realm.registerBuiltin(
-        realm.stringPrototype,
-        "charCodeAt",
-        1,
-        (receiver, args, context, loc) => {
-            const text = stringReceiver(receiver, context, loc);
-            if (text.type === "throw") {
-                return text;
-            }
-            const position = integerArgument(args.length > 0 ? args[0] : UNDEFINED, context, loc);
-            if (position.type === "throw") {
-                return position;
-            }
-            const value =
-                position.value < 0 || position.value >= stringLength(text.value)
-                    ? NaN
-                    : stringCodeUnit(text.value, position.value);
-            return normal({ kind: "number", value });
-        },
-    );
-    realm.registerBuiltin(realm.stringPrototype, "slice", 2, (receiver, args, context, loc) => {
-        const text = stringReceiver(receiver, context, loc);
-        if (text.type === "throw") {
-            return text;
-        }
-        const length = stringLength(text.value);
-        const start = integerArgument(args.length > 0 ? args[0] : UNDEFINED, context, loc);
-        if (start.type === "throw") {
-            return start;
-        }
-        const end: NumberCompletion =
-            args.length < 2 || args[1].kind === "undefined"
-                ? { type: "normal", value: length }
-                : integerArgument(args[1], context, loc);
-        if (end.type === "throw") {
-            return end;
-        }
-        return normal({
-            kind: "string",
-            value: stringSlice(
-                text.value,
-                sliceIndex(start.value, length),
-                sliceIndex(end.value, length),
-            ),
-        });
-    });
+    registerStringIndexOf(realm, "indexOf");
+    registerStringCharacter(realm, "charAt");
+    registerStringCharacter(realm, "charCodeAt");
+    registerStringRange(realm, "slice");
 }
