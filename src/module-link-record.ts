@@ -58,29 +58,31 @@ export class ModuleLinkRecord {
         }
     }
 
-    connect(request: number, target: ModuleLinkRecord): void {
+    private dependencySlot(request: number): number {
         if (!Number.isInteger(request) || request < 0 || request >= this.dependencies.length) {
             throw new Error("invalid module request");
         }
+        return this.syntax.dependencySlots[request];
+    }
+
+    connect(request: number, target: ModuleLinkRecord): void {
+        const slot = this.dependencySlot(request);
         if (target.record.realm !== this.record.realm) {
             throw new Error("foreign module dependency");
         }
-        const previous = this.dependencies[request];
+        const previous = this.dependencies[slot];
         if (previous !== null && previous !== target) {
             throw new Error("module request already resolved");
         }
-        this.dependencies[request] = target;
+        this.dependencies[slot] = target;
     }
 
     loadedDependency(request: number): ModuleLinkRecord | null {
-        if (!Number.isInteger(request) || request < 0 || request >= this.dependencies.length) {
-            throw new Error("invalid module request");
-        }
-        return this.dependencies[request];
+        return this.dependencies[this.dependencySlot(request)];
     }
 
     dependency(request: number): ModuleLinkRecord {
-        const target = this.dependencies[request];
+        const target = this.loadedDependency(request);
         if (target === null || target === undefined) {
             throw new Error("module request has not been loaded");
         }

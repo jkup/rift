@@ -39,8 +39,9 @@ export type ExportEntry =
 export class ModuleSyntax {
     hasTopLevelAwait = false;
     readonly requests: ModuleRequest[] = [];
-    // A specifier can occur in both phases. They share a host cache entry,
-    // but only eager requests directly evaluate the dependency.
+    // ModuleRequests keeps both phases in source order. ModuleRequestsKeyEqual
+    // ignores phase, so both use the first matching request's dependency slot.
+    readonly dependencySlots: number[] = [];
     readonly deferredRequests = new Set<number>();
     readonly imports: ImportEntry[] = [];
     readonly exports: ExportEntry[] = [];
@@ -50,19 +51,21 @@ export class ModuleSyntax {
         sorted.sort((left: ImportAttribute, right: ImportAttribute): number =>
             stringCompare(left.key, right.key),
         );
+        let slot = this.requests.length;
         for (let index = 0; index < this.requests.length; index++) {
             const existing = this.requests[index];
-            if (
-                existing.specifier === specifier &&
-                this.deferredRequests.has(index) === deferred &&
-                sameAttributes(existing.attributes, sorted)
-            ) {
+            if (existing.specifier !== specifier || !sameAttributes(existing.attributes, sorted)) {
+                continue;
+            }
+            if (this.deferredRequests.has(index) === deferred) {
                 return index;
             }
+            slot = index;
         }
         if (deferred) {
             this.deferredRequests.add(this.requests.length);
         }
+        this.dependencySlots.push(slot);
         this.requests.push({ specifier, attributes: sorted });
         return this.requests.length - 1;
     }
@@ -71,6 +74,9 @@ export class ModuleSyntax {
 export function copyModuleSyntax(module: ModuleSyntax): ModuleSyntax {
     const copy = new ModuleSyntax();
     copy.hasTopLevelAwait = module.hasTopLevelAwait;
+    for (const slot of module.dependencySlots) {
+        copy.dependencySlots.push(slot);
+    }
     for (const index of module.deferredRequests) {
         copy.deferredRequests.add(index);
     }

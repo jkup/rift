@@ -232,6 +232,61 @@ check(
     evaluateModuleGraph(session, deep.module).completion.type === "normal",
     "deep loading and evaluation",
 );
+
+let resolutions = 0;
+const phases = new ModuleSourceHost(
+    realm,
+    (_referrer: string, request: ModuleRequest): string | null => {
+        resolutions++;
+        return request.specifier + request.attributes[1].value;
+    },
+    (_id: string): string | null => "export const value=42;",
+);
+phases.install();
+realm.modules.supportedAttributes.add("mode");
+realm.modules.supportedAttributes.add("zone");
+const mixed = phases.prepare(
+    {
+        id: "mixed",
+        text:
+            "import defer * as lazy from 'shared' with {zone:'a',mode:'x'};" +
+            "import * as other from 'shared' with {mode:'x',zone:'b'};" +
+            "import * as eager from 'shared' with {mode:'x',zone:'a'};" +
+            "import defer * as again from 'shared' with {zone:'b',mode:'x'};",
+    },
+    context,
+    loc,
+);
+if (mixed.type !== "normal") {
+    throw new Error("prepare mixed phases");
+}
+check(evaluateModuleGraph(session, mixed.module).completion.type === "normal", "mixed phases");
+check(resolutions === 2, "resolve once per specifier and attribute set across phases");
+const first = mixed.module.dependency(0);
+const second = mixed.module.dependency(1);
+check(
+    first !== second &&
+        first === mixed.module.dependency(2) &&
+        second === mixed.module.dependency(3),
+    "phase-specific requests retain shared targets in source order",
+);
+const manual = phases.prepare(
+    { id: "manual", text: "import defer * as ns from 'dep'; import 'dep';" },
+    context,
+    loc,
+);
+if (manual.type !== "normal") {
+    throw new Error("prepare manual connections");
+}
+manual.module.connect(1, first);
+check(manual.module.loadedDependency(0) === first, "either phase can supply the shared target");
+let conflict = false;
+try {
+    manual.module.connect(0, second);
+} catch (error) {
+    conflict = error instanceof Error && error.message === "module request already resolved";
+}
+check(conflict && manual.module.dependency(0) === first, "conflicting phase targets denied");
 const jobs = drainScriptJobs(session);
 check(
     !jobs.fatal && jobs.failures.length === 0 && session.inspect().active === null,
