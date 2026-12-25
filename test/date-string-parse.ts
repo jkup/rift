@@ -18,7 +18,26 @@ check(
     parseDateString(formatDateString(-1, "utc")) === -1000,
     "display rounds down to whole second",
 );
+check(parseDateString("1970-1-1 0:0:0.01") === 10, "short fields and hundredths");
+check(parseDateString("1970-01-01T00:00:00.1Z") === 100, "tenths");
+check(parseDateString("1970-01-01T00:00:00.123456Z") === 123, "truncate past milliseconds");
+check(parseDateString("+001970-1-1 0:0-07") === 25200000, "expanded year and hour offset");
+check(parseDateString("1970-01-1 0:0+0530") === -19800000, "compact offset");
+check(parseDateString("1970-1-01 24:0:0.0Z") === 86400000, "end of day");
 for (const text of [
+    "1970-1-1T00:00",
+    "1970-01-01T0:00",
+    "1970-01-01T00:00-07",
+    "1970-1-1 0",
+    "1970-1-1 0:0:0.",
+    "1970-1-1 0:0:0.2junk",
+    "1970-1-1 0:0+2400",
+    "1970-1-1 0:0-01:60",
+    "1970-1-1 0:0+000001",
+    "1970-1-1 24:0:1",
+    "1970-1 0:0",
+    "1970 0:0",
+    "1970-1-1  0:0",
     "Invalid Date",
     "Thu, 01 Jan -0000 00:00:00 GMT",
     "Thu, 01 Jan 1970 24:01:00 GMT",

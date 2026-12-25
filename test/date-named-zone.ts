@@ -50,6 +50,7 @@ for (const source of [
     "new Date(0).getTime()===0&&new Date(0).getHours()===19&&new Date(0).getUTCDate()===1&&new Date(0).getDate()===31&&new Date(0).getYear()===69",
     'Date.UTC(1970,0,1)===0&&new Date("1970-01-01").getTime()===0&&Date.parse("1970-01-01T00:00:00")===18000000',
     'Date.parse("2024-03-10T02:30:00")===1710055800000&&Date.parse("2024-03-10T02:30:00-04:00")===1710052200000',
+    'Date.parse("2024-3-10 2:30")===1710055800000&&new Date("2024-3-10 2:30-04").getTime()===1710052200000',
     "var d=new Date(0);d[Symbol.toPrimitive]=function(){throw 1};new Date(d).getTime()===0",
     'var d=new Date(NaN);d.toString()==="Invalid Date"&&Number.isNaN(d.getTimezoneOffset())&&Number.isNaN(d.getHours())',
     'var d=new Date("2024-03-10T06:30:00Z"),log="";d.setHours({valueOf(){log+="h";d.setTime(0);return 2}},{valueOf(){log+="m";return 30}});log==="hm"&&d.toISOString()==="2024-03-10T07:30:00.000Z"',

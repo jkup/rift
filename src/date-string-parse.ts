@@ -83,12 +83,12 @@ function displayOffset(text: string): number | null {
 }
 
 export function parseDateString(text: string, zone: TemporalTimeZone | null = null): number {
-    const iso = parseDateISO(text, zone);
-    if (!Number.isNaN(iso)) {
-        return iso;
-    }
     if (text.length > MAX_IANA_IDENTIFIER_LENGTH + 64) {
         return NaN;
+    }
+    const numeric = parseDateISO(text, zone, "date-parse");
+    if (!Number.isNaN(numeric)) {
+        return numeric;
     }
     const suffix = text.indexOf(" GMT");
     if (suffix >= 0 && text.charAt(suffix + 4) !== "") {
