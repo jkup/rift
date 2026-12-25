@@ -8,9 +8,13 @@ import {
 } from "./runtime.js";
 import type { Location } from "./syntax.js";
 
+export type BufferStorageKind = "ordinary" | "shared" | "immutable";
+
 // Storage primitives only. Guest coercion, bounds, detachment and resizing are
 // checked by Rift before any host byte access. All views retain this guest buffer,
 // so replacing its storage never leaves a view pointing to stale host memory.
+// The shared brand models a single guest agent. No host thread can observe a
+// grow in progress, so shared and ordinary buffers can use the same storage.
 export class GuestArrayBuffer extends GuestObject {
     bytes: Uint8Array;
     data: DataView;
@@ -20,11 +24,20 @@ export class GuestArrayBuffer extends GuestObject {
         proto: GuestObject,
         byteLength: number,
         readonly maxByteLength: number | null,
+        readonly storageKind: BufferStorageKind = "ordinary",
     ) {
         super(proto);
         const storage = new ArrayBuffer(byteLength);
         this.bytes = new Uint8Array(storage);
         this.data = new DataView(storage);
+    }
+
+    get shared(): boolean {
+        return this.storageKind === "shared";
+    }
+
+    get immutable(): boolean {
+        return this.storageKind === "immutable";
     }
 
     get byteLength(): number {
@@ -97,6 +110,7 @@ export function allocateBuffer(
     maxByteLength: number | null,
     context: OperationContext,
     loc: Location,
+    storageKind: BufferStorageKind = "ordinary",
 ): BufferCompletion {
     // A portable allocation ceiling, independent of host address space. The
     // execution budget normally stops large requests well before this ceiling.
@@ -115,7 +129,10 @@ export function allocateBuffer(
     if (charged.type === "throw") {
         return charged;
     }
-    return { type: "normal", value: new GuestArrayBuffer(proto, length, maxByteLength) };
+    return {
+        type: "normal",
+        value: new GuestArrayBuffer(proto, length, maxByteLength, storageKind),
+    };
 }
 
 export function copyBufferBytes(

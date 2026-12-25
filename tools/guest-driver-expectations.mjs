@@ -165,6 +165,7 @@ export const guestDriverExpectations = {
     "async-iterator": { stdout: "async iterator passed\n" },
     "disposable-stack": { stdout: "DisposableStack passed\n" },
     "array-buffer": { stdout: "ArrayBuffer passed\n" },
+    "immutable-array-buffer": { stdout: "Immutable ArrayBuffer passed\n" },
     "data-view": { stdout: "DataView passed\n" },
     "typed-array": { stdout: "TypedArray passed\n" },
     "for-await": { stdout: "for await passed\n" },

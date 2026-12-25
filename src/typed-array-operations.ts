@@ -7,13 +7,19 @@ import { toIntegerOrInfinity, type NumberCompletion } from "./conversion.js";
 import { toPrimitive } from "./primitive-conversion.js";
 import type { Location } from "./syntax.js";
 
+type AccessMode = "read" | "write";
+
 export function validateTypedArray(
     value: Value,
     context: OperationContext,
     loc: Location,
+    mode: AccessMode = "read",
 ): TypedArrayCompletion {
     if (value.kind !== "object" || !(value.object instanceof GuestTypedArray)) {
         return languageFailure(context.realm, "TypeError", "receiver is not a typed array", loc);
+    }
+    if (mode === "write" && value.object.buffer.immutable) {
+        return languageFailure(context.realm, "TypeError", "immutable ArrayBuffer", loc);
     }
     if (value.object.viewByteLength() < 0) {
         return languageFailure(context.realm, "TypeError", "typed array is out of bounds", loc);
@@ -26,6 +32,7 @@ export function createTypedArrayFromConstructor(
     args: Value[],
     context: OperationContext,
     loc: Location,
+    mode: AccessMode,
 ): TypedArrayCompletion {
     if (constructor.kind !== "object" || constructor.object.constructorSlot === null) {
         return languageFailure(context.realm, "TypeError", "typed array constructor required", loc);
@@ -37,7 +44,7 @@ export function createTypedArrayFromConstructor(
     if (created.type === "throw") {
         return created;
     }
-    const array = validateTypedArray(created.value, context, loc);
+    const array = validateTypedArray(created.value, context, loc, mode);
     if (array.type === "throw") {
         return array;
     }
@@ -75,6 +82,7 @@ export function createSameTypedArray(
         [{ kind: "number", value: length }],
         context,
         loc,
+        "write",
     );
 }
 
@@ -83,6 +91,7 @@ export function typedArraySpeciesCreate(
     args: Value[],
     context: OperationContext,
     loc: Location,
+    mode: AccessMode,
 ): TypedArrayCompletion {
     let selected: Value = { kind: "object", object: intrinsicConstructor(array, context) };
     const constructor = array.internalGet(
@@ -116,7 +125,7 @@ export function typedArraySpeciesCreate(
             selected = species.value;
         }
     }
-    const created = createTypedArrayFromConstructor(selected, args, context, loc);
+    const created = createTypedArrayFromConstructor(selected, args, context, loc, mode);
     if (created.type === "throw") {
         return created;
     }

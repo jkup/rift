@@ -10,6 +10,7 @@ import { canonicalNumericIndex } from "./property-keys.js";
 import {
     UNDEFINED,
     normal,
+    validatePropertyDescriptor,
     validatePropertyDescriptorUpdate,
     type BooleanCompletion,
     type InternalBooleanCompletion,
@@ -101,7 +102,8 @@ export class GuestTypedArray extends GuestBufferView {
         if (value.kind === "undefined") {
             return undefined;
         }
-        return { kind: "data", value, writable: true, enumerable: true, configurable: true };
+        const mutable = !this.buffer.immutable;
+        return { kind: "data", value, writable: mutable, enumerable: true, configurable: mutable };
     }
 
     defineOwnProperty(
@@ -114,6 +116,12 @@ export class GuestTypedArray extends GuestBufferView {
         const index = canonicalNumericIndex(key);
         if (index === undefined) {
             return super.defineOwnProperty(key, desc, context, loc);
+        }
+        if (this.buffer.immutable) {
+            // A compatible descriptor is a no-op. Compare the unconverted value
+            // with SameValue, including NaN and signed zero.
+            const result = validatePropertyDescriptor(this.getOwnProperty(key), false, desc);
+            return { type: "normal", value: result.valid };
         }
         if (
             !this.validIndex(index) ||
@@ -145,6 +153,9 @@ export class GuestTypedArray extends GuestBufferView {
         if (index === undefined) {
             return super.internalSet(key, value, receiver, context, loc);
         }
+        if (this.buffer.immutable) {
+            return { type: "normal", value: false };
+        }
         if (receiver.kind === "object" && receiver.object === this) {
             const written = this.writeIndex(index, value, context, loc);
             return written.type === "throw" ? written : { type: "normal", value: true };
@@ -167,7 +178,12 @@ export class GuestTypedArray extends GuestBufferView {
     }
 
     preventExtensions(): BooleanCompletion {
-        if (this.buffer.maxByteLength !== null) {
+        // A fixed-length view of a growable shared buffer never loses
+        // indices. Resizable ordinary buffers can shrink under any view.
+        if (
+            this.fixedByteLength === null ||
+            (!this.buffer.shared && this.buffer.maxByteLength !== null)
+        ) {
             return { type: "normal", value: false };
         }
         return super.preventExtensions();

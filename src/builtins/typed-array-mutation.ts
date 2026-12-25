@@ -19,7 +19,7 @@ function fill(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    const checked = validateTypedArray(receiver, context, loc);
+    const checked = validateTypedArray(receiver, context, loc, "write");
     if (checked.type === "throw") {
         return checked;
     }
@@ -73,7 +73,7 @@ function copyWithin(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    const checked = validateTypedArray(receiver, context, loc);
+    const checked = validateTypedArray(receiver, context, loc, "write");
     if (checked.type === "throw") {
         return checked;
     }
@@ -121,7 +121,7 @@ function copyWithin(
 }
 
 function reverse(receiver: Value, context: OperationContext, loc: Location): ValueCompletion {
-    const checked = validateTypedArray(receiver, context, loc);
+    const checked = validateTypedArray(receiver, context, loc, "write");
     if (checked.type === "throw") {
         return checked;
     }

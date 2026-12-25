@@ -21,8 +21,12 @@ import {
 import type { Location } from "../syntax.js";
 import { wellKnownSpecies, wellKnownToStringTag } from "../symbols.js";
 
-// ECMA-262 25.1: https://tc39.es/ecma262/#sec-arraybuffer-objects
+// ECMA-262 25.1 and 25.2 share construction and slice logic, with distinct
+// brands, default prototypes and species constructors for the two kinds.
+type BufferKind = "ArrayBuffer" | "SharedArrayBuffer";
+
 function constructBuffer(
+    kind: BufferKind,
     newTarget: GuestObject,
     args: Value[],
     context: OperationContext,
@@ -51,18 +55,25 @@ function constructBuffer(
     if (maximum !== null && length.value > maximum) {
         return languageFailure(context.realm, "RangeError", "byte length exceeds maximum", loc);
     }
-    const proto = getPrototypeFromConstructor(newTarget, "ArrayBuffer", context, loc);
+    const proto = getPrototypeFromConstructor(newTarget, kind, context, loc);
     if (proto.type === "throw") {
         return proto;
     }
-    const buffer = allocateBuffer(proto.value, length.value, maximum, context, loc);
+    const buffer = allocateBuffer(
+        proto.value,
+        length.value,
+        maximum,
+        context,
+        loc,
+        kind === "SharedArrayBuffer" ? "shared" : "ordinary",
+    );
     return buffer.type === "throw" ? buffer : normal({ kind: "object", object: buffer.value });
 }
 
 function transferBuffer(
     buffer: GuestArrayBuffer,
     length: Value,
-    preserveResizability: boolean,
+    mode: "transfer" | "transferToFixedLength" | "transferToImmutable",
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
@@ -74,15 +85,17 @@ function transferBuffer(
         }
         newLength = converted.value;
     }
-    if (buffer.detached) {
-        return languageFailure(context.realm, "TypeError", "ArrayBuffer is detached", loc);
+    // ToIndex can run guest code, even on an already non-detachable receiver.
+    if (buffer.detached || buffer.immutable) {
+        return languageFailure(context.realm, "TypeError", "ArrayBuffer cannot be detached", loc);
     }
     const created = allocateBuffer(
         context.realm.binary.arrayBufferPrototype,
         newLength,
-        preserveResizability ? buffer.maxByteLength : null,
+        mode === "transfer" ? buffer.maxByteLength : null,
         context,
         loc,
+        mode === "transferToImmutable" ? "immutable" : "ordinary",
     );
     if (created.type === "throw") {
         return created;
@@ -97,7 +110,9 @@ function bufferSpecies(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    const intrinsic = context.realm.binary.arrayBufferConstructor;
+    const intrinsic = buffer.shared
+        ? context.realm.binary.sharedArrayBufferConstructor
+        : context.realm.binary.arrayBufferConstructor;
     if (intrinsic === null) {
         throw new Error("missing ArrayBuffer intrinsic");
     }
@@ -139,9 +154,42 @@ function bufferSpecies(
     return species;
 }
 
+// https://tc39.es/proposal-immutable-arraybuffer/#sec-arraybuffer.prototype.slicetoimmutable
+function immutableSlice(
+    buffer: GuestArrayBuffer,
+    start: number,
+    end: number,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    // Recheck after both conversions, using the end resolved against the
+    // original length. Even an empty range must still fit. No species lookup.
+    if (buffer.detached) {
+        return languageFailure(context.realm, "TypeError", "ArrayBuffer is detached", loc);
+    }
+    if (end > buffer.byteLength) {
+        return languageFailure(context.realm, "RangeError", "slice exceeds resized buffer", loc);
+    }
+    const count = Math.max(end - start, 0);
+    const created = allocateBuffer(
+        context.realm.binary.arrayBufferPrototype,
+        count,
+        null,
+        context,
+        loc,
+        "immutable",
+    );
+    if (created.type === "throw") {
+        return created;
+    }
+    copyBufferBytes(created.value, 0, buffer, start, count);
+    return normal({ kind: "object", object: created.value });
+}
+
 function sliceBuffer(
     buffer: GuestArrayBuffer,
     args: Value[],
+    immutable: boolean,
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
@@ -160,6 +208,9 @@ function sliceBuffer(
             return converted;
         }
         end = converted.value;
+    }
+    if (immutable) {
+        return immutableSlice(buffer, start.value, end, context, loc);
     }
     const count = Math.max(end - start.value, 0);
     const species = bufferSpecies(buffer, context, loc);
@@ -189,7 +240,9 @@ function sliceBuffer(
         );
     }
     if (
+        target.object.shared !== buffer.shared ||
         target.object.detached ||
+        target.object.immutable ||
         target.object === buffer ||
         target.object.byteLength < count ||
         buffer.detached
@@ -206,14 +259,24 @@ function sliceBuffer(
 }
 
 function bufferMethod(
+    kind: BufferKind,
     name: string,
     receiver: Value,
     args: Value[],
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    if (receiver.kind !== "object" || !(receiver.object instanceof GuestArrayBuffer)) {
-        return languageFailure(context.realm, "TypeError", "receiver is not an ArrayBuffer", loc);
+    if (
+        receiver.kind !== "object" ||
+        !(receiver.object instanceof GuestArrayBuffer) ||
+        receiver.object.shared !== (kind === "SharedArrayBuffer")
+    ) {
+        return languageFailure(
+            context.realm,
+            "TypeError",
+            "incompatible " + kind + " receiver",
+            loc,
+        );
     }
     const buffer = receiver.object;
     const value = args.length === 0 ? UNDEFINED : args[0];
@@ -225,19 +288,36 @@ function bufferMethod(
                 kind: "number",
                 value: buffer.detached ? 0 : (buffer.maxByteLength ?? buffer.byteLength),
             });
+        case "growable":
         case "resizable":
             return normal({ kind: "boolean", value: buffer.maxByteLength !== null });
         case "detached":
             return normal({ kind: "boolean", value: buffer.detached });
+        case "immutable":
+            return normal({ kind: "boolean", value: buffer.immutable });
         case "slice":
-            return sliceBuffer(buffer, args, context, loc);
+        case "sliceToImmutable":
+            return sliceBuffer(buffer, args, name === "sliceToImmutable", context, loc);
         case "transfer":
-            return transferBuffer(buffer, value, true, context, loc);
         case "transferToFixedLength":
-            return transferBuffer(buffer, value, false, context, loc);
+        case "transferToImmutable":
+            return transferBuffer(buffer, value, name, context, loc);
+        case "resize":
+        case "grow":
+            return resizeBuffer(buffer, value, context, loc);
+        default:
+            throw new Error("unknown buffer method");
     }
+}
+
+function resizeBuffer(
+    buffer: GuestArrayBuffer,
+    value: Value,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
     if (buffer.maxByteLength === null) {
-        return languageFailure(context.realm, "TypeError", "ArrayBuffer is not resizable", loc);
+        return languageFailure(context.realm, "TypeError", "buffer has fixed length", loc);
     }
     const length = toIndex(value, context, loc);
     if (length.type === "throw") {
@@ -245,6 +325,13 @@ function bufferMethod(
     }
     if (buffer.detached) {
         return languageFailure(context.realm, "TypeError", "ArrayBuffer is detached", loc);
+    }
+    // Length coercion may already have grown the shared buffer.
+    if (buffer.shared && length.value < buffer.byteLength) {
+        return languageFailure(context.realm, "RangeError", "SharedArrayBuffer cannot shrink", loc);
+    }
+    if (length.value === buffer.byteLength) {
+        return normal();
     }
     if (length.value > buffer.maxByteLength) {
         return languageFailure(context.realm, "RangeError", "byte length exceeds maximum", loc);
@@ -257,24 +344,27 @@ function bufferMethod(
     return normal();
 }
 
-export function registerArrayBuffer(realm: Realm): GuestObject {
+export function registerArrayBuffer(realm: Realm, kind: BufferKind): GuestObject {
+    const shared = kind === "SharedArrayBuffer";
+    const proto = shared
+        ? realm.binary.sharedArrayBufferPrototype
+        : realm.binary.arrayBufferPrototype;
     const constructor = realm.createBuiltinConstructor(
-        "ArrayBuffer",
+        kind,
         1,
         (_receiver, _args, context, loc) =>
-            languageFailure(context.realm, "TypeError", "ArrayBuffer requires new", loc),
-        (_callee, newTarget, args, context, loc) => constructBuffer(newTarget, args, context, loc),
+            languageFailure(context.realm, "TypeError", kind + " requires new", loc),
+        (_callee, newTarget, args, context, loc) =>
+            constructBuffer(kind, newTarget, args, context, loc),
     );
-    constructor.bootstrapDefine("prototype", {
-        value: { kind: "object", object: realm.binary.arrayBufferPrototype },
-    });
-    realm.binary.arrayBufferPrototype.bootstrapDefine("constructor", {
+    constructor.bootstrapDefine("prototype", { value: { kind: "object", object: proto } });
+    proto.bootstrapDefine("constructor", {
         value: { kind: "object", object: constructor },
         writable: true,
         configurable: true,
     });
-    realm.binary.arrayBufferPrototype.bootstrapDefine(wellKnownToStringTag, {
-        value: { kind: "string", value: "ArrayBuffer" },
+    proto.bootstrapDefine(wellKnownToStringTag, {
+        value: { kind: "string", value: kind },
         configurable: true,
     });
     const species = realm.createBuiltin(
@@ -286,36 +376,46 @@ export function registerArrayBuffer(realm: Realm): GuestObject {
         get: { kind: "object", object: species },
         configurable: true,
     });
-    realm.registerBuiltin(constructor, "isView", 1, (_receiver, args, _context, _loc) => {
-        const value = args.length === 0 ? UNDEFINED : args[0];
-        return normal({
-            kind: "boolean",
-            value: value.kind === "object" && value.object instanceof GuestBufferView,
+    if (!shared) {
+        realm.registerBuiltin(constructor, "isView", 1, (_receiver, args, _context, _loc) => {
+            const value = args.length === 0 ? UNDEFINED : args[0];
+            return normal({
+                kind: "boolean",
+                value: value.kind === "object" && value.object instanceof GuestBufferView,
+            });
         });
-    });
-    for (const name of ["byteLength", "maxByteLength", "resizable", "detached"]) {
+    }
+    const getters = shared
+        ? ["byteLength", "growable", "maxByteLength"]
+        : ["byteLength", "maxByteLength", "resizable", "detached", "immutable"];
+    for (const name of getters) {
         const getter = realm.createBuiltin("get " + name, 0, (receiver, args, context, loc) =>
-            bufferMethod(name, receiver, args, context, loc),
+            bufferMethod(kind, name, receiver, args, context, loc),
         );
-        realm.binary.arrayBufferPrototype.bootstrapDefine(name, {
+        proto.bootstrapDefine(name, {
             get: { kind: "object", object: getter },
             configurable: true,
         });
     }
-    for (const [name, length] of [
-        ["slice", 2],
-        ["resize", 1],
-        ["transfer", 0],
-        ["transferToFixedLength", 0],
-    ] as const) {
-        realm.registerBuiltin(
-            realm.binary.arrayBufferPrototype,
-            name,
-            length,
-            (receiver, args, context, loc) => bufferMethod(name, receiver, args, context, loc),
+    const methods: [string, number][] = shared
+        ? [
+              ["grow", 1],
+              ["slice", 2],
+          ]
+        : [
+              ["slice", 2],
+              ["sliceToImmutable", 2],
+              ["resize", 1],
+              ["transfer", 0],
+              ["transferToFixedLength", 0],
+              ["transferToImmutable", 0],
+          ];
+    for (const [name, length] of methods) {
+        realm.registerBuiltin(proto, name, length, (receiver, args, context, loc) =>
+            bufferMethod(kind, name, receiver, args, context, loc),
         );
     }
-    realm.defineScriptGlobal("ArrayBuffer", {
+    realm.defineScriptGlobal(kind, {
         value: { kind: "object", object: constructor },
         writable: true,
         configurable: true,

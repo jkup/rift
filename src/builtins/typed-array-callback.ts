@@ -108,7 +108,13 @@ function mapOrFilter(
     }
     const target = filter
         ? null
-        : typedArraySpeciesCreate(array, [{ kind: "number", value: length }], context, loc);
+        : typedArraySpeciesCreate(
+              array,
+              [{ kind: "number", value: length }],
+              context,
+              loc,
+              "write",
+          );
     if (target !== null && target.type === "throw") {
         return target;
     }
@@ -145,6 +151,7 @@ function mapOrFilter(
         [{ kind: "number", value: kept.length }],
         context,
         loc,
+        "write",
     );
     if (result.type === "throw") {
         return result;

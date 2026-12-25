@@ -114,6 +114,9 @@ function accessView(
         return languageFailure(context.realm, "TypeError", "receiver is not a DataView", loc);
     }
     const view = receiver.object;
+    if (write && view.buffer.immutable) {
+        return languageFailure(context.realm, "TypeError", "immutable ArrayBuffer", loc);
+    }
     const index = toIndex(args.length === 0 ? UNDEFINED : args[0], context, loc);
     if (index.type === "throw") {
         return index;

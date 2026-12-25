@@ -1,5 +1,5 @@
 import { check } from "./support/check.js";
-import { fresh } from "./support/script-realm.js";
+import { define, fresh, own } from "./support/script-realm.js";
 import { Realm } from "../src/realm.js";
 import { GuestArrayBuffer } from "../src/binary-buffer.js";
 import { prepareBoundedScript } from "../src/script-record.js";
@@ -106,10 +106,104 @@ const cases: { source: string; expected: string }[] = [
             catch(e){order+=e.name;} order`,
         expected: "AZSCTypeError",
     },
+    {
+        source: `var b = new SharedArrayBuffer(3);
+            [b.byteLength, b.maxByteLength, b.growable, b instanceof ArrayBuffer,
+                SharedArrayBuffer[Symbol.species] === SharedArrayBuffer,
+                Object.prototype.toString.call(b), typeof b.transfer,
+                typeof SharedArrayBuffer.isView].join('|')`,
+        expected: "3|3|false|false|true|[object SharedArrayBuffer]|undefined|undefined",
+    },
+    {
+        source: `var order = '', target = (function(){}).bind(null);
+            Object.defineProperty(target, 'prototype', {get(){order += 'P';return null;}});
+            var size = {valueOf(){order += 'L';return 3;}};
+            var options = {get maxByteLength(){order += 'M';return 2;}};
+            try { Reflect.construct(SharedArrayBuffer, [size, options], target); }
+            catch (e) { order += e.name; }
+            try { SharedArrayBuffer(size); } catch (e) { order += e.name; }
+            order`,
+        expected: "LMRangeErrorTypeError",
+    },
+    {
+        source: `var b = new SharedArrayBuffer(3, {maxByteLength: 8});
+            var all = new Uint16Array(b), first = new Uint8Array(b, 0, 2);
+            var view = new DataView(b, 1), fixed = new DataView(b, 1, 1);
+            view.setUint8(0, 12);
+            var out = [all.length, first[1], b.growable, b.maxByteLength];
+            b.grow(6);
+            all[1] = 258;
+            out.concat([all.length, first.length, view.byteLength, fixed.byteLength,
+                view.getUint16(1, true), view.getUint8(4), view.getUint8(0),
+                ArrayBuffer.isView(view), view.buffer === all.buffer]).join(':')`,
+        expected: "1:12:true:8:3:2:5:1:258:0:12:true:true",
+    },
+    {
+        source: `var b = new SharedArrayBuffer(1, {maxByteLength: 4}), out = '';
+            try { b.grow({valueOf(){b.grow(3);return 2;}}); } catch(e) { out += e.name; }
+            try { b.grow(5); } catch(e) { out += e.name; }
+            out + ':' + b.grow(3) + ':' + b.byteLength`,
+        expected: "RangeErrorRangeError:undefined:3",
+    },
+    {
+        source: `var a = new ArrayBuffer(1, {maxByteLength: 4});
+            var b = new SharedArrayBuffer(1, {maxByteLength: 4}), out = '';
+            var n = {valueOf(){out += 'wrong';return 2;}};
+            for (var f of [() => a.transfer.call(b, n), () => a.resize.call(b, n),
+                    () => a.slice.call(b, n), () => b.slice.call(a, n),
+                    () => b.grow.call(a, n), () => new SharedArrayBuffer(1).grow(n)]) {
+                try { f(); } catch(e) { out += e.name + ','; }
+            }
+            out + b.byteLength`,
+        expected: "TypeError,TypeError,TypeError,TypeError,TypeError,TypeError,1",
+    },
+    {
+        source: `class B extends SharedArrayBuffer {}
+            var b = new B(3, {maxByteLength: 5}), bytes = new Uint8Array(b);
+            bytes.set([1,2,3]);
+            var c = b.slice({valueOf(){b.grow(5);bytes[1] = 7;return -2;}});
+            bytes[1] = 9;
+            [c instanceof B, c.growable, c.byteLength, new Uint8Array(c).join(',')].join(':')`,
+        expected: "true:false:2:7,3",
+    },
+    {
+        source: `var b = new SharedArrayBuffer(2), a = new ArrayBuffer(2), out = '';
+            for (var other of [a, b, new SharedArrayBuffer(1)]) {
+                b.constructor = {[Symbol.species]: function(){return other;}};
+                try { b.slice(); } catch (e) { out += e.name; }
+            }
+            a.constructor = {[Symbol.species]: SharedArrayBuffer};
+            try { a.slice(); } catch (e) { out += e.name; }
+            out`,
+        expected: "TypeErrorTypeErrorTypeErrorTypeError",
+    },
+    {
+        source: `var b = new SharedArrayBuffer(1, {maxByteLength: 3});
+            var fixed = new Uint8Array(b, 0, 1), tracking = new Uint8Array(b);
+            var out = [Reflect.preventExtensions(fixed), Reflect.preventExtensions(tracking)];
+            b.grow(3);
+            out.concat([fixed.length, tracking.length]).join(':')`,
+        expected: "true:false:1:3",
+    },
 ];
 for (const entry of cases) {
     check(evaluate(entry.source) === entry.expected, entry.source + " expected " + entry.expected);
 }
+
+const owner = fresh();
+const caller = fresh();
+evaluate(`var Target = function(){}; Target.prototype = null; ''`, owner);
+define(caller, "ForeignTarget", own(owner, "Target"));
+define(caller, "ForeignBuffer", own(owner, "SharedArrayBuffer"));
+const foreign = evaluate(
+    `var b = Reflect.construct(SharedArrayBuffer, [2], ForeignTarget);
+        b.constructor = undefined;
+        var c = b.slice();
+        [Object.getPrototypeOf(b) === ForeignBuffer.prototype,
+         Object.getPrototypeOf(c) === ForeignBuffer.prototype].join(':')`,
+    caller,
+);
+check(foreign === "true:true", "shared buffer prototype and slice Realm");
 
 const realm = fresh();
 evaluate("var bytes=new ArrayBuffer(4,{maxByteLength:8}); ''", realm);
@@ -160,4 +254,18 @@ check(
     stopped.type === "throw" && stopped.origin.kind === "resource-limit",
     "allocation respects budget",
 );
+evaluate("var shared = new SharedArrayBuffer(1, {maxByteLength: 1000000}); ''", realm);
+const grow = prepareBoundedScript({ id: "grow-budget", text: "shared.grow(1000000);" }, realm);
+if (grow.kind !== "ready") {
+    throw new Error("growth budget preparation");
+}
+const failedGrow = evaluateScript(
+    createScriptSession({ maxSteps: 100, maxCalls: 16 }),
+    grow.record,
+).completion;
+check(
+    failedGrow.type === "throw" && failedGrow.origin.kind === "resource-limit",
+    "growth respects budget",
+);
+check(buffer("shared").byteLength === 1, "failed growth leaves the byte length unchanged");
 console.log("ArrayBuffer passed");

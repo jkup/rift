@@ -81,7 +81,13 @@ function slice(
         return end;
     }
     const count = Math.max(end.value - start.value, 0);
-    const target = typedArraySpeciesCreate(array, [{ kind: "number", value: count }], context, loc);
+    const target = typedArraySpeciesCreate(
+        array,
+        [{ kind: "number", value: count }],
+        context,
+        loc,
+        "write",
+    );
     if (target.type === "throw") {
         return target;
     }
@@ -126,7 +132,7 @@ function subarray(
         }
         constructorArgs.push({ kind: "number", value: Math.max(end.value - start.value, 0) });
     }
-    const target = typedArraySpeciesCreate(array, constructorArgs, context, loc);
+    const target = typedArraySpeciesCreate(array, constructorArgs, context, loc, "read");
     return target.type === "throw" ? target : normal({ kind: "object", object: target.value });
 }
 

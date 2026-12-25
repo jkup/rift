@@ -89,6 +89,7 @@ function typedArrayFrom(
         [{ kind: "number", value: source.length }],
         context,
         loc,
+        "write",
     );
     if (target.type === "throw") {
         return target;
@@ -140,6 +141,7 @@ export function registerTypedArrayFactories(realm: Realm, base: GuestObject): vo
             [{ kind: "number", value: args.length }],
             context,
             loc,
+            "write",
         );
         if (target.type === "throw") {
             return target;

@@ -724,6 +724,12 @@ test("Test262 services preserve globals, realm identity, errors and buffer detac
         assert.sameValue($262.detachArrayBuffer(buffer), undefined);
         assert.throws(TypeError, function() { $262.detachArrayBuffer({}); });
         assert.throws(other.global.TypeError, function() { other.detachArrayBuffer({}); });
+        var shared = new SharedArrayBuffer(2);
+        var frozen = new Uint8Array([11, 17]).buffer.transferToImmutable();
+        assert.throws(TypeError, function() { $262.detachArrayBuffer(shared); });
+        assert.throws(other.global.TypeError, function() { other.detachArrayBuffer(frozen); });
+        assert.sameValue(shared.byteLength, 2);
+        assert.sameValue(new Uint8Array(frozen)[1], 17);
     `,
     );
     for (const row of rows) {

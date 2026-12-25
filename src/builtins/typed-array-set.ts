@@ -146,6 +146,11 @@ export function typedArraySet(
     if (receiver.kind !== "object" || !(receiver.object instanceof GuestTypedArray)) {
         return languageFailure(context.realm, "TypeError", "receiver is not a typed array", loc);
     }
+    // Only immutability is checked before offset coercion. Detached or
+    // out-of-bounds receivers still give a negative offset error precedence.
+    if (receiver.object.buffer.immutable) {
+        return languageFailure(context.realm, "TypeError", "immutable ArrayBuffer", loc);
+    }
     const offset = typedInteger(args.length < 2 ? UNDEFINED : args[1], context, loc);
     if (offset.type === "throw") {
         return offset;

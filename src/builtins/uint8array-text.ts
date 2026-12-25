@@ -184,6 +184,9 @@ function decode(
             return checked;
         }
         target = checked.value;
+        if (target.buffer.immutable) {
+            return languageFailure(context.realm, "TypeError", "immutable ArrayBuffer", loc);
+        }
     }
     const text = args.length === 0 ? UNDEFINED : args[0];
     if (text.kind !== "string") {

@@ -72,7 +72,7 @@ function typedSort(
     ) {
         return languageFailure(context.realm, "TypeError", "sort comparator is not callable", loc);
     }
-    const checked = validateTypedArray(receiver, context, loc);
+    const checked = validateTypedArray(receiver, context, loc, copy ? "read" : "write");
     if (checked.type === "throw") {
         return checked;
     }

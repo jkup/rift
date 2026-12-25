@@ -173,8 +173,18 @@ export class Test262Host {
         });
         realm.registerBuiltin(host, "detachArrayBuffer", 1, (_receiver, args, context, loc) => {
             const value = args[0] ?? UNDEFINED;
-            if (value.kind !== "object" || !(value.object instanceof GuestArrayBuffer)) {
-                return languageFailure(context.realm, "TypeError", "ArrayBuffer required", loc);
+            if (
+                value.kind !== "object" ||
+                !(value.object instanceof GuestArrayBuffer) ||
+                value.object.shared ||
+                value.object.immutable
+            ) {
+                return languageFailure(
+                    context.realm,
+                    "TypeError",
+                    "detachable ArrayBuffer required",
+                    loc,
+                );
             }
             // Rift's ordinary buffers have an undefined [[ArrayBufferDetachKey]].
             if (args.length > 1 && args[1].kind !== "undefined") {

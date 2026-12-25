@@ -8,6 +8,7 @@ import type { ElementKind } from "./binary-elements.js";
 export type ConstructorPrototype =
     | { readonly typedArray: ElementKind }
     | "ArrayBuffer"
+    | "SharedArrayBuffer"
     | "DataView"
     | "Iterator"
     | "DisposableStack"
@@ -85,6 +86,8 @@ function intrinsicPrototype(realm: Realm, intrinsic: ConstructorPrototype): Obje
             return { type: "normal", value: realm.intl.localePrototype };
         case "ArrayBuffer":
             return { type: "normal", value: realm.binary.arrayBufferPrototype };
+        case "SharedArrayBuffer":
+            return { type: "normal", value: realm.binary.sharedArrayBufferPrototype };
         case "DataView":
             return { type: "normal", value: realm.binary.dataViewPrototype };
         case "DisposableStack":

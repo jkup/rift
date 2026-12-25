@@ -46,6 +46,7 @@ export const scriptGlobalKeys = [
     "DisposableStack",
     "AsyncDisposableStack",
     "ArrayBuffer",
+    "SharedArrayBuffer",
     "DataView",
     "Int8Array",
     "Uint8Array",
