@@ -95,6 +95,26 @@ Exit 0 means all attempted variants passed; explicit skips may remain. Exit 1
 means semantic failures, unsupported execution or resource limits. Exit 2 means
 an infrastructure/input failure or interruption.
 
+## Compare two runs
+
+Use the same corpus, filter and execution limits for both runs. For example,
+with the two report directories in `BEFORE` and `AFTER`, run
+
+```sh
+node tools/test262/compare.mjs "$BEFORE/report.json" "$AFTER/report.json" > comparison.json
+```
+
+The JSON lists new passes, lost passes and new skips by file and variant. It
+also shows the transition counts for every outcome, any change in feature
+policy and whether the selection hash changed. A policy change can alter
+planned skips while the test identities and frozen module inputs stay the same.
+
+Exit 1 flags any lost pass or new skip, even when total passes increased.
+Exit 2 indicates invalid or incomparable inputs, such as changed source hashes,
+module snapshots, limits, variant identities or totals. Exit 0 means the
+comparison found no lost pass or new skip. Check the reports themselves for
+remaining failures, resource stops and infrastructure errors.
+
 ## Runner tests
 
 ```sh
