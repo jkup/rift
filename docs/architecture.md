@@ -16,6 +16,7 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/script-execution.ts` | Create a session and evaluate a prepared script. |
 | `src/module-record.ts`, `src/module-linker.ts`, `src/module-evaluation.ts` | Prepare Module code, resolve live bindings, link cycles and evaluate graphs with top-level await. |
 | `src/module-defer.ts`, `src/import-defer.ts`, `src/module-namespace.ts` | Find asynchronous dependencies, await them for dynamic imports and trigger deferred evaluation on namespace access. |
+| `src/builtins/shadow-realm.ts`, `src/shadow-realm-value.ts` | Evaluate isolated guest source and wrap callable values across Realm boundaries. |
 | `src/module-source.ts` | Per-Realm abstract module source intrinsics and host-provided source objects. |
 | `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON, text and byte modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |

@@ -64,6 +64,7 @@ export const scriptGlobalKeys = [
     "Set",
     "Temporal",
     "Date",
+    "ShadowRealm",
 ];
 
 export const objectMethods = [

@@ -14,6 +14,7 @@ import { createTemplateObject } from "./template-object.js";
 import { registerConsole } from "./builtins/console.js";
 import type { TemplateObjectExpr } from "./syntax.js";
 import { registerAsyncIterators } from "./async-iterator.js";
+import { registerShadowRealm } from "./builtins/shadow-realm.js";
 import { registerPromise } from "./builtins/promise.js";
 import { registerRegExp } from "./builtins/regexp/regexp.js";
 import { registerReflectionIntrinsics } from "./builtins/reflection-intrinsics.js";
@@ -134,6 +135,7 @@ export class Realm {
     }
     randomState: RandomState | null = null;
     readonly modules = new ModuleRegistry(this);
+    initializeShadowRealm: ((child: Realm, loc: Location) => void) | null = null;
     clockMilliseconds: (() => number) | null = null;
     readonly dateTimeZone: TemporalTimeZone;
     private legacyGlobal: Environment | null = null;
@@ -154,6 +156,7 @@ export class Realm {
     readonly arrayIteratorPrototype: GuestObject;
     readonly stringIteratorPrototype: GuestObject;
     readonly regexpStringIteratorPrototype: GuestObject;
+    readonly shadowRealmPrototype: GuestObject;
     readonly promisePrototype: GuestObject;
     readonly promiseConstructor: GuestObject | null = null;
     readonly regexpPrototype: GuestObject;
@@ -227,6 +230,7 @@ export class Realm {
         this.arrayIteratorPrototype = new GuestObject(this.iteratorPrototype);
         this.stringIteratorPrototype = new GuestObject(this.iteratorPrototype);
         this.regexpStringIteratorPrototype = new GuestObject(this.iteratorPrototype);
+        this.shadowRealmPrototype = new GuestObject(this.objectPrototype);
         this.promisePrototype = new GuestObject(this.objectPrototype);
         this.regexpPrototype = new GuestObject(this.objectPrototype);
         this.mapPrototype = new GuestObject(this.objectPrototype);
@@ -258,16 +262,7 @@ export class Realm {
         registerArrayConversions(this, objectToString);
         registerArrayMutators(this);
         if (profile === "script") {
-            registerArraySplice(this);
-            registerArrayRangeMutators(this);
-            registerArraySlice(this);
-            registerArrayConcat(this);
-            registerArraySort(this);
-            registerArrayToReversed(this);
-            registerArrayToSorted(this);
-            registerArrayToSpliced(this);
-            registerArrayWith(this);
-            registerArrayFlat(this);
+            this.installScriptArrayMethods();
         }
         registerArraySearch(this);
         registerArrayPredicates(this);
@@ -340,7 +335,27 @@ export class Realm {
             registerSetIterators(this);
             registerTemporal(this);
             registerDate(this);
+            registerShadowRealm(this);
         }
+    }
+    private installScriptArrayMethods(): void {
+        registerArraySplice(this);
+        registerArrayRangeMutators(this);
+        registerArraySlice(this);
+        registerArrayConcat(this);
+        registerArraySort(this);
+        registerArrayToReversed(this);
+        registerArrayToSorted(this);
+        registerArrayToSpliced(this);
+        registerArrayWith(this);
+        registerArrayFlat(this);
+    }
+    createShadowRealm(loc: Location): Realm {
+        const child = new Realm((_line: string) => {}, "script", this.dateTimeZone.identifier);
+        child.clockMilliseconds = this.clockMilliseconds;
+        child.initializeShadowRealm = this.initializeShadowRealm;
+        this.initializeShadowRealm?.(child, loc);
+        return child;
     }
     private installMaps(): void {
         registerMap(this);

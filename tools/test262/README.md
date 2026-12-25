@@ -74,6 +74,11 @@ with an empty queue fails as `pending-module`. Module controls check successful
 linking/top-level await and parse, resolution and runtime failures before tests run.
 
 `print`, `$262.createRealm`, `global`, `evalScript` and `detachArrayBuffer` are supported.
+ShadowRealm evaluation and module imports share the caller's execution limits.
+The child has its own intrinsics and module cache and inherits the embedding
+resolver. Neither `$262` nor `print` is installed in the child. Only primitives
+and wrapped callables cross the boundary.
+
 Synchronous print output is captured under the runner's output-byte limit; async
 attempts retain the completion protocol described above.
 Nested scripts share the execution session and budgets; source/realm registrations

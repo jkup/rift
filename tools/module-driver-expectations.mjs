@@ -3,6 +3,7 @@ export const moduleDriverExpectations = {
     "text-module": { stdout: "Text modules passed\n" },
     "module-script-grammar": { stdout: "Module Script grammar passed\n" },
     "test262-module-host": { stdout: "Test262 module host passed\n" },
+    "shadow-realm": { stdout: "ShadowRealm passed\n" },
     "module-observation": { stdout: "Module observation passed\n" },
     "module-certification": { stdout: "Module certification passed\n" },
     "json-module": { stdout: "JSON modules passed\n" },

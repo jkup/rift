@@ -2,6 +2,8 @@ import { copyScriptSource, scriptSessionSnapshot } from "./script-session-snapsh
 import { inspectThrownConstructor } from "./script-constructor-inspection.js";
 import type { ScriptEntry } from "./script-entry.js";
 import { scriptLiteral } from "./script-literal.js";
+import { dynamicSourceFailure } from "./script-dynamic-source.js";
+import { wrapShadowResult } from "./shadow-realm-value.js";
 import { importCall } from "./import-call.js";
 import { resumeChainExpression } from "./generator-chain-expression.js";
 import { prepareAssignment, finishAssignment, type PendingAssignment } from "./assignment.js";
@@ -224,7 +226,6 @@ import {
     languageFailure,
     failure,
     resourceFailure,
-    unsupportedFailure,
     truthy,
 } from "./runtime.js";
 import {
@@ -1777,11 +1778,9 @@ function dynamicFunctionRecord(
     loc: Location,
     kind: DynamicFunctionKind,
 ): { type: "normal"; record: ExecutableScript; scope: number } | ThrowCompletion {
-    for (let i = 0; i < source.length; i++) {
-        const tick = context.tick(loc);
-        if (tick.type === "throw") {
-            return tick;
-        }
+    const budget = chargeScriptSource(source, context, loc);
+    if (budget.type === "throw") {
+        return budget;
     }
     const prepared = prepareBoundedScript(
         {
@@ -1790,30 +1789,11 @@ function dynamicFunctionRecord(
         },
         context.realm,
     );
-    if (prepared.kind === "profile-rejected") {
-        throw new Error("invalid dynamic function Realm");
-    }
-    if (prepared.kind === "conflict") {
-        return languageFailure(context.realm, "SyntaxError", prepared.diagnostic.message, loc);
-    }
-    if (prepared.kind === "blocked") {
-        const rejection = prepared.rejection;
-        if (rejection.kind === "resource-limit") {
-            return resourceFailure(
-                rejection.guardCode,
-                rejection.count,
-                rejection.limit,
-                prepared.diagnostic.message,
-                loc,
-            );
-        }
-        if (rejection.kind === "syntax-error") {
-            return languageFailure(context.realm, "SyntaxError", prepared.diagnostic.message, loc);
-        }
-        return unsupportedFailure(
+    if (prepared.kind !== "ready") {
+        return dynamicSourceFailure(
+            prepared,
+            context.realm,
             "runtime.dynamic-function-source",
-            "SyntaxError",
-            prepared.diagnostic.message,
             loc,
         );
     }
@@ -2360,6 +2340,9 @@ export class ExecutionEngine {
             call: (callee, receiver, args, loc) => this.call(callee, receiver, args, loc),
             tick: (loc) => this.tick(loc),
             enqueueJob: (job, loc) => this.#enqueueJob(job, loc),
+            evaluateShadowRealm: (realm, text, loc) =>
+                this.#performEval({ kind: "string", value: text }, false, loc, realm),
+            inShadowRealm: (realm, operation) => this.#inShadowRealm(realm, operation),
             executeModule: (record, module) => {
                 if (this.#frame === null) {
                     throw new Error("Module body requires an active context");
@@ -6584,7 +6567,35 @@ export class ExecutionEngine {
             loc,
         };
     }
-    #performEval(input: Value, direct: boolean, loc: Location): ValueCompletion {
+    #inShadowRealm(
+        realm: Realm,
+        operation: (caller: ExecutableScript) => ValueCompletion,
+    ): ValueCompletion {
+        const caller = this.#active();
+        if (realm.profile !== "script" || !validHostScriptContext(this.context)) {
+            throw new Error("ShadowRealm requires an active Script builtin");
+        }
+        this.#frame = { ...caller, realm };
+        this.activeContext.realm = realm;
+        try {
+            return operation(caller.record);
+        } finally {
+            this.activeContext.realm = caller.realm;
+            this.#frame = caller;
+        }
+    }
+    #performEval(
+        input: Value,
+        direct: boolean,
+        loc: Location,
+        shadow: Realm | null = null,
+    ): ValueCompletion {
+        if (
+            shadow !== null &&
+            (shadow.profile !== "script" || !validHostScriptContext(this.context))
+        ) {
+            throw new Error("ShadowRealm requires an active Script builtin");
+        }
         if (input.kind !== "string") {
             return normal(input);
         }
@@ -6593,7 +6604,7 @@ export class ExecutionEngine {
             return budget;
         }
         const saved = this.#active(),
-            realm = this.context.realm;
+            realm = shadow ?? this.context.realm;
         const functionEnvironment = direct ? scriptThisEnvironment(saved.lexical) : null;
         const privateNames: string[] = [];
         for (
@@ -6610,7 +6621,7 @@ export class ExecutionEngine {
             }
         }
         const prepared = ExecutableScript.prepare(
-            { id: "<eval>", text: input.value },
+            { id: shadow === null ? "<eval>" : "<ShadowRealm>", text: input.value },
             realm,
             true,
             direct && saved.strict,
@@ -6618,45 +6629,12 @@ export class ExecutionEngine {
             evalSuperContext(functionEnvironment),
             privateNames,
         );
-        if (prepared.kind === "profile-rejected") {
-            throw new Error("invalid eval Realm");
-        }
-        if (prepared.kind === "conflict") {
-            return languageFailure(realm, "SyntaxError", prepared.diagnostic.message, loc);
-        }
-        if (prepared.kind === "blocked") {
-            const rejection = prepared.rejection;
-            if (rejection.kind === "resource-limit") {
-                return resourceFailure(
-                    rejection.guardCode,
-                    rejection.count,
-                    rejection.limit,
-                    prepared.diagnostic.message,
-                    loc,
-                );
-            }
-            if (rejection.kind === "syntax-error") {
-                return languageFailure(realm, "SyntaxError", prepared.diagnostic.message, loc);
-            }
-            return unsupportedFailure(
-                "runtime.eval-source",
-                "SyntaxError",
-                prepared.diagnostic.message,
-                loc,
-            );
+        if (prepared.kind !== "ready") {
+            return dynamicSourceFailure(prepared, this.context.realm, "runtime.eval-source", loc);
         }
         const record = prepared.record,
             state = ExecutableScript.state(record, executionKey);
-        ExecutableScript.linkDynamicSource(
-            record,
-            {
-                record: saved.record,
-                realm: saved.realm,
-                unitId: ExecutableScript.state(saved.record, executionKey).plan.unit.id,
-                loc,
-            },
-            executionKey,
-        );
+        ExecutableScript.linkDynamicSource(record, this.#currentSource(loc), executionKey);
         if (
             functionEnvironment?.kind === "class-initializer" &&
             (state.nodes.freeArguments?.length ?? 0) !== 0
@@ -6668,6 +6646,16 @@ export class ExecutionEngine {
                 loc,
             );
         }
+        const result = this.#executeEvalBody(record, state, direct);
+        return shadow === null ? result : wrapShadowResult(result, this.context, loc);
+    }
+    #executeEvalBody(
+        record: ExecutableScript,
+        state: ScriptState,
+        direct: boolean,
+    ): ValueCompletion {
+        const saved = this.#active(),
+            realm = state.realm;
         const global: ScriptEnvironment = { kind: "global", record: realm.globalEnvironment };
         const lexical = new ScriptDeclarativeEnvironment(direct ? saved.lexical : global);
         let variable: ScriptDeclarationEnvironment;
@@ -6682,6 +6670,7 @@ export class ExecutionEngine {
             savedInspection = this.#inspectionSource;
         this.#legacyGlobalFunctions = new Set();
         this.#inspectionSource = null;
+        this.activeContext.realm = realm;
         this.#frame = {
             realm,
             record,
@@ -6720,6 +6709,7 @@ export class ExecutionEngine {
             return normal(result.payload.kind === "empty" ? UNDEFINED : result.payload.value);
         } finally {
             this.#frame = saved;
+            this.activeContext.realm = saved.realm;
             this.#legacyGlobalFunctions = savedLegacy;
             this.#inspectionSource = savedInspection;
         }

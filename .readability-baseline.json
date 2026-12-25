@@ -335,7 +335,7 @@
             "filename": "src/realm.ts",
             "name": "Realm.constructor.callback",
             "rule": "functionLines",
-            "value": 154
+            "value": 147
         },
         {
             "filename": "src/regexp/regexp-matcher.ts",
@@ -413,7 +413,7 @@
             "filename": "src/script-execution-internal.ts",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 9772
+            "value": 9762
         },
         {
             "filename": "src/script-execution-internal.ts",
@@ -456,12 +456,6 @@
             "name": "ExecutionEngine.resumeAsync.callback",
             "rule": "depth",
             "value": 5
-        },
-        {
-            "filename": "src/script-execution-internal.ts",
-            "name": "ExecutionEngine.performEval.callback",
-            "rule": "functionLines",
-            "value": 140
         },
         {
             "filename": "src/script-execution-internal.ts",

@@ -1,5 +1,7 @@
 import { installTest262Print } from "./test262-print.js";
 import { Test262Modules, type ByteModuleInput } from "./test262-modules.js";
+import { chargeRealmCreation } from "../realm-budget.js";
+import { dynamicSourceFailure } from "../script-dynamic-source.js";
 import { Realm } from "../realm.js";
 import { GuestArrayBuffer } from "../binary-buffer.js";
 import { prepareBoundedScript, type ExecutableScript } from "../script-record.js";
@@ -12,7 +14,6 @@ import {
     languageFailure,
     normal,
     resourceFailure,
-    unsupportedFailure,
     UNDEFINED,
     type GuestObject,
     type OperationContext,
@@ -163,9 +164,22 @@ export class Test262Host {
         return source;
     }
 
+    private registerChild(child: Realm, loc: Location): void {
+        const id = "realm" + this.realms.length;
+        this.realms.push({ realm: child, id, parent: this.parent(loc) });
+        this.realmIds.set(child, id);
+    }
+
     install(realm: Realm): GuestObject {
         this.initialize?.(realm);
         this.modules?.install(realm);
+        // ShadowRealms share only host resolution and source registration. The
+        // harness globals would expose a path around the callable boundary.
+        realm.initializeShadowRealm = (child: Realm, loc: Location): void => {
+            this.registerChild(child, loc);
+            this.initialize?.(child);
+            this.modules?.install(child);
+        };
         installTest262Print(realm, this.output);
         const host = realm.createObject();
         const intrinsics = realm.modules.sourceIntrinsics();
@@ -209,18 +223,12 @@ export class Test262Host {
             return normal();
         });
         realm.registerBuiltin(host, "createRealm", 0, (_receiver, _args, context, loc) => {
-            // Realm bootstrap allocates hundreds of intrinsic objects. Charge
-            // that work so a flat loop cannot allocate unbounded guest worlds.
-            for (let step = 0; step < 1000; step++) {
-                const budget = context.tick(loc);
-                if (budget.type === "throw") {
-                    return budget;
-                }
+            const budget = chargeRealmCreation(context, loc);
+            if (budget.type === "throw") {
+                return budget;
             }
             const child = new Realm((_line: string) => {}, "script");
-            const id = "realm" + this.realms.length;
-            this.realms.push({ realm: child, id, parent: this.parent(loc) });
-            this.realmIds.set(child, id);
+            this.registerChild(child, loc);
             return normal({ kind: "object", object: this.install(child) });
         });
         realm.registerBuiltin(host, "evalScript", 1, (_receiver, args, context, loc) =>
@@ -263,32 +271,8 @@ export class Test262Host {
         }
         const id = "host-source" + this.sources.length;
         const prepared = prepareBoundedScript({ id, text: input.value }, realm);
-        if (prepared.kind === "profile-rejected") {
-            throw new Error("invalid Test262 Realm");
-        }
-        if (prepared.kind === "conflict") {
-            return languageFailure(realm, "SyntaxError", prepared.diagnostic.message, loc);
-        }
-        if (prepared.kind === "blocked") {
-            const rejection = prepared.rejection;
-            if (rejection.kind === "resource-limit") {
-                return resourceFailure(
-                    rejection.guardCode,
-                    rejection.count,
-                    rejection.limit,
-                    prepared.diagnostic.message,
-                    loc,
-                );
-            }
-            if (rejection.kind === "syntax-error") {
-                return languageFailure(realm, "SyntaxError", prepared.diagnostic.message, loc);
-            }
-            return unsupportedFailure(
-                "runtime.eval-source",
-                "SyntaxError",
-                prepared.diagnostic.message,
-                loc,
-            );
+        if (prepared.kind !== "ready") {
+            return dynamicSourceFailure(prepared, realm, "runtime.eval-source", loc);
         }
         const parent = this.parent(loc);
         this.modules?.inheritScript(prepared.record, parent.record);

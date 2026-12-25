@@ -55,6 +55,11 @@ export type ActiveOperationContext = {
     call: (callee: Value, receiver: Value, args: Value[], loc: Location) => ValueCompletion;
     tick: (loc: Location) => ValueCompletion;
     enqueueJob?: (job: ScriptJob, loc: Location) => ValueCompletion;
+    evaluateShadowRealm?: (realm: Realm, text: string, loc: Location) => ValueCompletion;
+    inShadowRealm?: (
+        realm: Realm,
+        operation: (caller: ExecutableScript) => ValueCompletion,
+    ) => ValueCompletion;
     executeModule?: (record: ExecutableScript, module: ModuleLinkRecord) => ValueCompletion;
     restoreModuleError?: (error: ThrowCompletion, source: ScriptSourceSnapshot | null) => void;
     construct?: (callee: Value, args: Value[], newTarget: Value, loc: Location) => ValueCompletion;

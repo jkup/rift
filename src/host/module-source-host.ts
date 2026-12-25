@@ -29,6 +29,10 @@ export class ModuleSourceHost {
     ) {}
 
     install(): void {
+        // Keep resolution policy and reads, never the caller's parsed records.
+        this.realm.initializeShadowRealm = (child: Realm, _loc: Location): void => {
+            new ModuleSourceHost(child, this.resolve, this.read, this.readBytes).install();
+        };
         this.realm.modules.supportedAttributes.add("type");
         this.realm.modules.loader = (
             referrer: ExecutableScript,

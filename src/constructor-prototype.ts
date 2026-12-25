@@ -29,6 +29,7 @@ export type ConstructorPrototype =
     | "AsyncGenerator"
     | "AsyncGeneratorFunction"
     | "RegExp"
+    | "ShadowRealm"
     | "Promise"
     | "Object"
     | "Function"
@@ -126,6 +127,8 @@ function intrinsicPrototype(realm: Realm, intrinsic: ConstructorPrototype): Obje
             return { type: "normal", value: realm.asyncFunctionPrototype };
         case "RegExp":
             return { type: "normal", value: realm.regexpPrototype };
+        case "ShadowRealm":
+            return { type: "normal", value: realm.shadowRealmPrototype };
         case "Promise":
             return { type: "normal", value: realm.promisePrototype };
         case "Object":
