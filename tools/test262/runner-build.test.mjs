@@ -1,14 +1,46 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join, dirname, delimiter } from "node:path";
 import test from "node:test";
 import { linkerEnvironment } from "../native-linker.mjs";
 import { scriptcPath } from "../scriptc-path.mjs";
+import { recordDriverBuild } from "./runner-build.mjs";
 
 const version = "0.42.0";
 const executable = process.platform === "win32" ? "scriptc.exe" : "scriptc";
 const zigExecutable = process.platform === "win32" ? "zig.exe" : "zig";
+
+test("only a fully static build publishes the exact executable hash", async (t) => {
+    const directory = await mkdtemp(join(tmpdir(), "rift driver "));
+    t.after(() => rm(directory, { recursive: true, force: true }));
+    const command = join(directory, "driver");
+    const build = { status: 0, signal: null, error: null, stdout: "" };
+    const coverage = {
+        ...build,
+        stdout:
+            "statements analyzed 7\ncompile statically 7 (100%)\n" +
+            "fully static — all analyzed statements compile to native code.\n",
+    };
+    const details = { build, coverage, elapsedMs: 42 };
+    const report = async () => JSON.parse(await readFile(join(directory, "build.json"), "utf8"));
+    const dynamic = { ...coverage, stdout: "in dynamic tier 1\n" };
+    await assert.rejects(
+        recordDriverBuild(directory, command, { ...details, coverage: dynamic }),
+        /Native DYNAMIC/,
+    );
+    assert.equal((await report()).verdict, "DYNAMIC");
+
+    const bytes = Buffer.from([0, 255, 128, 13, 10, 0]);
+    await writeFile(command, bytes);
+    assert.deepEqual(await recordDriverBuild(directory, command, details), {
+        command,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        elapsedMs: 42,
+    });
+    assert.deepEqual(await report(), { ...details, verdict: "PASS" });
+});
 
 async function fixture(t) {
     const root = await mkdtemp(join(tmpdir(), "rift linker "));

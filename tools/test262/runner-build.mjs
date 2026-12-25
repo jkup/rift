@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { scriptcPath } from "../scriptc-path.mjs";
 import { runNativeCommand } from "../native-build-runner.mjs";
 import { probeVerdict } from "../probe-verdict.mjs";
@@ -25,17 +25,26 @@ export async function buildDriver(root, directory) {
         env,
         windowsHide: true,
     });
-    const success = { status: 0, signal: null, error: null, stdout: "" };
-    const verdict = probeVerdict({ build, coverage, node: success, native: success });
-    const report = {
+    return recordDriverBuild(directory, command, {
         compiler,
         zig,
         entry,
         build,
         coverage,
-        verdict,
         elapsedMs: performance.now() - started,
-    };
+    });
+}
+
+// Always retain compiler diagnostics, even when there is no usable executable.
+export async function recordDriverBuild(directory, command, details) {
+    const success = { status: 0, signal: null, error: null, stdout: "" };
+    const verdict = probeVerdict({
+        build: details.build,
+        coverage: details.coverage,
+        node: success,
+        native: success,
+    });
+    const report = { ...details, verdict };
     await writeFile(join(directory, "build.json"), JSON.stringify(report, null, 2));
     if (verdict !== "PASS") {
         throw new Error(`Native ${verdict}; see ${join(directory, "build.json")}`);
