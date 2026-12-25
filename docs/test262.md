@@ -383,6 +383,8 @@ the clean corpus and tested source revisions. Derive the headline, every area/AP
 row, outcomes and skip reasons from that same report, and update this page and
 `docs/data/test262-summary.json` together. Preserve every outcome and denominator.
 Keep historical comparisons dated and distinguish source results from release binaries.
+Run `node --test tools/test262/summary.test.mjs` to check the published headlines,
+outcomes, skips and area tables against the JSON.
 
 ## Historical implementation comparisons
 
