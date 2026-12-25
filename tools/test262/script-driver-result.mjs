@@ -479,7 +479,7 @@ function registerHost(host, state, binding, operation, moduleInputs) {
                 ? {
                       byteModules: array(
                           (entry) =>
-                              record(entry, { modulePath: str, sha256: sha }) &&
+                              record(entry, { modulePath: str, sha256: nullable(sha) }) &&
                               moduleInputs.matchesDigest(entry.modulePath, entry.sha256),
                       ),
                   }

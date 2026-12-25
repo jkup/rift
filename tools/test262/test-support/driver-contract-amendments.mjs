@@ -105,7 +105,7 @@ export function moduleDriverContract(source) {
         ],
         [
             "record(host, {",
-            "record(host, {...(moduleInputs!==null && Object.hasOwn(host,'byteModules')?{byteModules:array(entry=>record(entry,{modulePath:str,sha256:sha}) && moduleInputs.matchesDigest(entry.modulePath,entry.sha256))}:{}),",
+            "record(host, {...(moduleInputs!==null && Object.hasOwn(host,'byteModules')?{byteModules:array(entry=>record(entry,{modulePath:str,sha256:nullable(sha)}) && moduleInputs.matchesDigest(entry.modulePath,entry.sha256))}:{}),",
         ],
         [
             "                    parent: siteShape,",

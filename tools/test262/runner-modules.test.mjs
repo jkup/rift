@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { inputStore } from "./runner-input.mjs";
 import { createBinding, defaultLimits, executeTest, checkHarness } from "./runner-execute.mjs";
@@ -147,7 +147,8 @@ const cases = [
     [
         "bytes-missing",
         "flags: [module]\nnegative:\n  phase: resolution\n  type: TypeError",
-        "import './missing_FIXTURE.bin' with {type:'bytes'};",
+        `import './empty_FIXTURE.bin' with {type:'bytes'};
+        import './missing_FIXTURE.bin' with {type:'bytes'};`,
         "pass",
     ],
     [
@@ -323,6 +324,8 @@ test("byte imports bind raw bytes to the original manifest without creating sour
         { modulePath: "../outside.bin" },
         { modulePath: "test/unknown.bin" },
         { modulePath: "test/empty_FIXTURE.bin" },
+        { modulePath: "test/../outside.bin", sha256: null },
+        { sha256: null },
         { sha256: "0".repeat(64) },
         { sha256: "a".repeat(65) },
         { id: "module-source0" },
@@ -346,4 +349,26 @@ test("modified binary dependencies cannot produce an accepted result", async () 
     } finally {
         await writeFile(path, original);
     }
+});
+
+test("removing a captured byte module cannot satisfy a negative resolution test", async () => {
+    const { row, result } = results.get("bytes-missing");
+    const modulePath = "test/empty_FIXTURE.bin";
+    const path = join(moduleInputs.directory, modulePath);
+    const backup = join(directory, "empty_FIXTURE.bin");
+    // Both failures yield a guest TypeError. Only the second import was absent
+    // when the runner captured the inputs.
+    await rename(path, backup);
+    try {
+        assert.equal((await executeTest(row, execution)).status, "harness-error");
+    } finally {
+        await rename(backup, path);
+    }
+    assert.deepEqual(result.observation.host.byteModules, [
+        {
+            modulePath,
+            sha256: moduleInputs.entries.find((entry) => entry.path === modulePath).sha256,
+        },
+        { modulePath: "test/missing_FIXTURE.bin", sha256: null },
+    ]);
 });

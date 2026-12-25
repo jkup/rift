@@ -83,8 +83,11 @@ export async function snapshotModuleInputs(corpus, directory) {
             );
         },
         matchesDigest(path, digest) {
+            if (!safeModulePath(path)) {
+                return false;
+            }
             const entry = byPath.get(path);
-            return entry !== undefined && digest === entry.sha256;
+            return entry === undefined ? digest === null : digest === entry.sha256;
         },
     });
 }

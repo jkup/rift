@@ -124,11 +124,12 @@ export type ScriptResult =
           limit: number;
           diagnostic?: string;
       };
+export type ByteModuleRead = { modulePath: string; sha256: string | null };
 export type ChildV2 = {
     host?: {
         realms: { id: string; parent: ScriptSite }[];
         sources: { id: string; text: string; parent: ScriptSite; modulePath?: string }[];
-        byteModules?: { modulePath: string; sha256: string }[];
+        byteModules?: ByteModuleRead[];
     };
     driverVersion: 2;
     nonce: string;

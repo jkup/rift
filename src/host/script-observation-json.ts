@@ -185,7 +185,7 @@ function hostJSON(value: ChildV2): string {
                 '{"modulePath":' +
                     jsonString(entry.modulePath) +
                     ',"sha256":' +
-                    jsonString(entry.sha256) +
+                    textOrNull(entry.sha256) +
                     "}",
             );
         }

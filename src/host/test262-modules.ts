@@ -1,4 +1,5 @@
 import { ModuleSourceHost } from "./module-source-host.js";
+import type { ByteModuleRead } from "./script-observation-types.js";
 import { resolveTest262Module, test262SourcePath } from "./test262-module-path.js";
 import { SyntheticModuleRecord } from "../synthetic-module.js";
 import type { ExecutableScript } from "../script-record.js";
@@ -13,7 +14,7 @@ export type ByteModuleInput = { bytes: Uint8Array; sha256: string };
 // The parent supplies a fresh immutable snapshot directory. No resolution can
 // leave its test/ or harness/ tree; no source is read from the external corpus.
 export class Test262Modules {
-    readonly byteModules: { modulePath: string; sha256: string }[] = [];
+    readonly byteModules: ByteModuleRead[] = [];
     private readonly paths = new Map<string, string>();
     private readonly sourceIds = new Map<ExecutableScript, string>();
     constructor(
@@ -85,22 +86,19 @@ export class Test262Modules {
                 return text;
             },
             (path: string): Uint8Array | null => {
-                if (this.readBytes === null) {
-                    return null;
-                }
                 let input: ByteModuleInput | null;
                 try {
-                    input = this.readBytes(path);
+                    input = this.readBytes === null ? null : this.readBytes(path);
                 } catch {
-                    return null;
+                    input = null;
                 }
-                if (input === null) {
-                    return null;
-                }
-                // Binary data has no executable source locations. Bind the raw
-                // bytes to the parent manifest without decoding them as UTF-8.
-                this.byteModules.push({ modulePath: path, sha256: input.sha256 });
-                return input.bytes;
+                // Record failed reads too. Only the parent manifest can distinguish
+                // a missing import from a lost or unreadable snapshot file.
+                this.byteModules.push({
+                    modulePath: path,
+                    sha256: input === null ? null : input.sha256,
+                });
+                return input === null ? null : input.bytes;
             },
         );
         const loaded = host.load(referrer, request, context, loc);
