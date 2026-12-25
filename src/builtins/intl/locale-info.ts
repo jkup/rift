@@ -1,7 +1,14 @@
 import { arrayFromList } from "../../array-create.js";
 import { canonicalLocaleId, localeInfoData } from "../../intl/locale-id.js";
+import { localeCollations, localeNumberingSystems } from "../../intl/locale-language-data.js";
 import { localeObject, type GuestLocale } from "../../intl/locale-object.js";
 import { localeParts, validLocaleOption, type LocaleParts } from "../../intl/locale-parts.js";
+import {
+    calendarPreferences,
+    hourCyclePreferences,
+    weekRegions,
+} from "../../intl/locale-preferences.js";
+import { regionTimeZones } from "../../intl/locale-time-zones.js";
 import type { Realm } from "../../realm.js";
 import {
     normal,
@@ -59,7 +66,79 @@ function subdivisionRegion(value: string | undefined): string {
     ) {
         return "";
     }
-    return region;
+    const canonical = canonicalLocaleId("und-" + region);
+    if (canonical === null) {
+        return "";
+    }
+    const parts = localeParts(canonical);
+    return parts.region;
+}
+
+function preferredRegion(locale: GuestLocale, parts: LocaleParts): string {
+    return (
+        parts.region ||
+        subdivisionRegion(locale.keywords.get("sd")) ||
+        likelySubtag(parts, "region") ||
+        "001"
+    );
+}
+
+function calendars(locale: GuestLocale, parts: LocaleParts): string[] {
+    const restricted = locale.keywords.get("ca");
+    if (restricted !== undefined) {
+        return [restricted];
+    }
+    const override = subdivisionRegion(locale.keywords.get("rg"));
+    return (
+        calendarPreferences.get(override) ??
+        calendarPreferences.get(preferredRegion(locale, parts)) ?? ["gregory"]
+    );
+}
+
+function regionalHourCycles(language: string, region: string): string[] | undefined {
+    return hourCyclePreferences.get(language + "-" + region) ?? hourCyclePreferences.get(region);
+}
+
+function hourCycles(locale: GuestLocale, parts: LocaleParts): string[] {
+    const restricted = locale.keywords.get("hc");
+    if (restricted !== undefined) {
+        return [restricted];
+    }
+    const override = subdivisionRegion(locale.keywords.get("rg"));
+    return (
+        regionalHourCycles(parts.language, override) ??
+        regionalHourCycles(parts.language, preferredRegion(locale, parts)) ?? ["h23"]
+    );
+}
+
+// LookupMatchingLocaleByPrefix uses the original tag, without maximizing
+// the language or region. The generated tables contain no variant-specific rows.
+function languagePreferences(locale: GuestLocale, parts: LocaleParts, key: "co" | "nu"): string[] {
+    const restricted = locale.keywords.get(key);
+    if (restricted !== undefined) {
+        return [restricted];
+    }
+    const data = key === "co" ? localeCollations : localeNumberingSystems;
+    const prefix = parts.script === "" ? parts.language : parts.language + "-" + parts.script;
+    if (parts.region !== "") {
+        const regional = data.get(prefix + "-" + parts.region);
+        if (regional !== undefined) {
+            return regional;
+        }
+    }
+    const values = data.get(prefix) ?? data.get(parts.language) ?? data.get("und");
+    if (values === undefined) {
+        throw new Error("missing CLDR language defaults");
+    }
+    return values;
+}
+
+function stringArray(items: string[], context: OperationContext, loc: Location): ValueCompletion {
+    const values: Value[] = [];
+    for (const value of items) {
+        values.push({ kind: "string", value });
+    }
+    return arrayFromList(values, context, loc);
 }
 
 function weekday(days: string, index: number): number {
@@ -76,12 +155,10 @@ function weekInfo(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    const region =
-        subdivisionRegion(locale.keywords.get("rg")) ||
-        parts.region ||
-        subdivisionRegion(locale.keywords.get("sd")) ||
-        likelySubtag(parts, "region") ||
-        "001";
+    const overrideRegion = subdivisionRegion(locale.keywords.get("rg"));
+    const region = weekRegions.has(overrideRegion)
+        ? overrideRegion
+        : preferredRegion(locale, parts);
     const override = locale.keywords.get("fw");
     let tag = "und-" + region;
     if (override !== undefined && override.length === 3) {
@@ -115,7 +192,15 @@ function weekInfo(
 }
 
 export function registerLocaleInfo(realm: Realm): void {
-    for (const name of ["getTextInfo", "getWeekInfo"]) {
+    for (const name of [
+        "getCalendars",
+        "getCollations",
+        "getHourCycles",
+        "getNumberingSystems",
+        "getTextInfo",
+        "getTimeZones",
+        "getWeekInfo",
+    ] as const) {
         realm.registerBuiltin(
             realm.intl.localePrototype,
             name,
@@ -133,9 +218,26 @@ export function registerLocaleInfo(realm: Realm): void {
                     }
                 }
                 const parts = localeParts(locale.locale);
-                return name === "getTextInfo"
-                    ? textInfo(parts, context.realm)
-                    : weekInfo(locale, parts, context, loc);
+                switch (name) {
+                    case "getCalendars":
+                        return stringArray(calendars(locale, parts), context, loc);
+                    case "getCollations":
+                        return stringArray(languagePreferences(locale, parts, "co"), context, loc);
+                    case "getHourCycles":
+                        return stringArray(hourCycles(locale, parts), context, loc);
+                    case "getNumberingSystems":
+                        return stringArray(languagePreferences(locale, parts, "nu"), context, loc);
+                    case "getTextInfo":
+                        return textInfo(parts, context.realm);
+                    case "getTimeZones":
+                        // TimeZonesOfLocale uses only an explicit region subtag.
+                        if (parts.region === "") {
+                            return normal();
+                        }
+                        return stringArray(regionTimeZones.get(parts.region) ?? [], context, loc);
+                    case "getWeekInfo":
+                        return weekInfo(locale, parts, context, loc);
+                }
             },
         );
     }

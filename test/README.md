@@ -4,7 +4,7 @@ The root TypeScript files are interpreter test drivers. `cases.json` supplies CL
 inputs and expected results for `tools/run-guests.mjs`.
 
 - `fixtures/`: guest programs, runtime inputs, reference data and pinned tooling regressions.
-- `compiler/`: ten small checks of TypeScript behavior used by Rift under ScriptC.
+- `compiler/`: small checks of TypeScript behavior used by Rift under ScriptC.
 
 Run `npm test` for runner tests and Node guest regressions, or `npm run test:compiler`
 for both-host compiler checks. Native setup and further commands are in the

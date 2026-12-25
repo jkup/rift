@@ -4,9 +4,9 @@
 - `setup-native-toolchain.mjs`: prepare and build the hash-pinned native compiler and runtime.
 - `package-native.mjs`: build, check, archive and smoke-test a relocatable native CLI release.
 - `run-guests.mjs`: run guest regression cases and check expected results.
-- `test-compiler.mjs`: compare the ten compiler checks under Node and native execution.
+- `test-compiler.mjs`: compare the compiler probes under Node and native execution.
 - `test262/`: corpus preparation, execution, result accounting and runner tests.
-- `generate-*.mjs`, `parse-timezone-footer.mjs`: regenerate Unicode and timezone data.
+- `generate-*.mjs`, `parse-timezone-footer.mjs`: regenerate Unicode, locale and timezone data.
 - `check-readability-*.mjs`: enforce the repository's code policies.
 - `test-number-radix.mjs`: compare number formatting with the independent reference oracle.
 

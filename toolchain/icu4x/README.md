@@ -9,8 +9,9 @@ Normal Realm construction leaves Intl uninstalled. The optional Test262 profile
 (`npm run test262 -- --intl-locale --filter intl402/`) and integration suite
 install it explicitly to test locale-list canonicalization and the Locale
 constructor, accessors, maximize/minimize and toString. The text and week
-information methods use ICU4X directionality and week data. Other locale
-information methods and formatters remain under implementation. The bridge probe also checks Hebrew
+information methods use ICU4X directionality and week data. The other five
+information methods use pinned CLDR and IANA tables. Formatters and Collator
+are still unavailable. The bridge probe also checks Hebrew
 calendar conversion, invalid inputs and nested callbacks. Guest argument conversion,
 observable option reads, exceptions and object identity remain in Rift.
 
@@ -92,3 +93,23 @@ handles differently. The likely-subtag adapter completes ICU4X 2.4's missing
 bare-`und` fallback using the default from the pinned CLDR `likelySubtags.xml`.
 ICU4X still supplies structural validation, language aliases and the remaining
 likely-subtag lookups. Each adaptation has literal Node/native regression checks.
+
+## Regenerating locale information
+
+Calendar, hour cycle and week preferences use CLDR 49. Time zone lookup uses
+the [pinned IANA release](../../docs/data/iana-timezone-identifiers-provenance.json).
+Place the [CLDR supplemental file](https://raw.githubusercontent.com/unicode-org/cldr/96e54b273d2da4ec6fbad350ba19ff23fa24a588/common/supplemental/supplementalData.xml)
+and [IANA zone.tab](https://raw.githubusercontent.com/eggert/tz/2026f/zone.tab)
+in `build/locale-data/`. For numbering systems and collation types, use the
+`common/` directory from the same [CLDR revision](../../tools/locale-alias-inputs.json).
+The generators check the input hashes before writing. Use `--check` for a
+read-only comparison with the committed tables.
+
+```sh
+node tools/generate-locale-info.mjs build/locale-data --check
+node tools/generate-locale-language-info.mjs /path/to/cldr/common --check
+```
+
+The tables contain preference lists and exceptions to language prefix lookup.
+Each call builds a fresh guest array. Time zones require an explicit region
+and never infer one from a likely subtag.

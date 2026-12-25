@@ -79,6 +79,44 @@ for (const text of [
     check(text);
 }
 
+for (const text of [
+    'new Intl.Locale("fa-JP-u-sd-inka-rg-thzzzz").getCalendars().join()==="buddhist,gregory"',
+    'new Intl.Locale("fa-JP-u-sd-inka").getCalendars().join()==="gregory,japanese"&&new Intl.Locale("fa-u-sd-inka").getCalendars().join()==="gregory,indian"',
+    'new Intl.Locale("fa").getCalendars().join()==="persian,gregory,islamic,islamic-civil,islamic-tbla"&&new Intl.Locale("abcdefgh").getCalendars().join()==="gregory"',
+    'var l=new Intl.Locale("th-u-ca-islamicc");l.getCalendars().join()==="islamic-civil"&&new Intl.Locale(l,{calendar:"japanese"}).getCalendars().join()==="japanese"',
+    'var a=new Intl.Locale("en-u-ca-true").getCalendars();a.length===1&&a[0]===""',
+    'new Intl.Locale("fr-CA").getHourCycles().join()==="h23,h12"&&new Intl.Locale("en-CA").getHourCycles().join()==="h12,h23"',
+    'new Intl.Locale("en-US-u-rg-gbzzzz").getHourCycles().join()==="h23,h12"&&new Intl.Locale("en-u-sd-gbeng").getHourCycles().join()==="h23,h12"',
+    'new Intl.Locale("ja").getHourCycles().join()==="h23,h11,h12"&&new Intl.Locale("en-US-u-hc-h24",{hourCycle:"h11"}).getHourCycles().join()==="h11"',
+    'new Intl.Locale("en-US-u-rg-ukzzzz").getWeekInfo().firstDay===1&&new Intl.Locale("en-US-u-rg-zzzzzz").getWeekInfo().firstDay===7',
+    'new Intl.Locale("th-TH-u-rg-uszzzz").getCalendars().join()==="buddhist,gregory"&&new Intl.Locale("en-US-u-rg-zzzzzz").getHourCycles().join()==="h12,h23"',
+    'new Intl.Locale("en-u-rg-uszzzz").getTimeZones()===undefined&&new Intl.Locale("en-001").getTimeZones().length===0',
+    'new Intl.Locale("en-GB-u-rg-uszzzz").getTimeZones().join()==="Europe/London"&&new Intl.Locale("und-KI").getTimeZones().join()==="Pacific/Kanton,Pacific/Kiritimati,Pacific/Tarawa"',
+    'var l=new Intl.Locale("ja-JP");[l.getCalendars,l.getHourCycles,l.getTimeZones].every(f=>{var a=f.call(l),b=f.call(l);a[0]="changed";return Array.isArray(a)&&a!==b&&b[0]!=="changed"&&f.call(l)[0]===b[0]})',
+    '["getCalendars","getHourCycles","getTimeZones"].every(k=>{var d=Object.getOwnPropertyDescriptor(Intl.Locale.prototype,k);return d.value.name===k&&d.value.length===0&&d.writable&&!d.enumerable&&d.configurable})',
+    'var l=new Intl.Locale("en"),count=0;for(var f of [l.getCalendars,l.getHourCycles,l.getTimeZones]){try{f.call(new Proxy(l,{}))}catch(e){if(e instanceof TypeError)count++}}count===3',
+]) {
+    check(text);
+}
+
+for (const text of [
+    'new Intl.Locale("ar").getNumberingSystems().join()==="latn"&&new Intl.Locale("ar-EG-fonipa").getNumberingSystems().join()==="arab"',
+    'new Intl.Locale("bn-BD").getNumberingSystems().join()==="beng"&&new Intl.Locale("bn-IN").getNumberingSystems().join()==="latn"',
+    'new Intl.Locale("ks").getNumberingSystems().join()==="arabext"&&new Intl.Locale("ks-Deva-IN").getNumberingSystems().join()==="latn"',
+    'new Intl.Locale("ff-Adlm-GN").getNumberingSystems().join()==="adlm"&&new Intl.Locale("und-BD").getNumberingSystems().join()==="latn"',
+    'new Intl.Locale("de-AT").getCollations().join()==="emoji,eor,phonebk"&&new Intl.Locale("si-LK").getCollations().join()==="dict,emoji,eor"',
+    'new Intl.Locale("yue-Hant-HK").getCollations().join()==="emoji,eor,pinyin,stroke,unihan,zhuyin"&&new Intl.Locale("es").getCollations().join()==="emoji,eor,trad"',
+    'new Intl.Locale("ko").getCollations().join()==="emoji,eor,searchjl,unihan"&&new Intl.Locale("abcdefgh").getCollations().join()==="emoji,eor"',
+    'var l=new Intl.Locale("de-u-co-stroke-nu-arab",{collation:"abcde",numberingSystem:"unknown"});l.getCollations().join()==="abcde"&&l.getNumberingSystems().join()==="unknown"',
+    'var l=new Intl.Locale("de-u-co-true-nu-true");[l.getCollations(),l.getNumberingSystems()].every(a=>a.length===1&&a[0]==="")',
+    'class L extends Intl.Locale{get baseName(){throw 1}get collation(){throw 2}get numberingSystem(){throw 3}}var l=new L("bn");l.getCollations().join()==="emoji,eor,trad"&&l.getNumberingSystems().join()==="beng"',
+    'var l=new Intl.Locale("de");[l.getCollations,l.getNumberingSystems].every(f=>{var a=f.call(l),b=f.call(l);a[0]="changed";return Array.isArray(a)&&a!==b&&b[0]!=="changed"&&f.call(l)[0]===b[0]})',
+    '["getCollations","getNumberingSystems"].every(k=>{var d=Object.getOwnPropertyDescriptor(Intl.Locale.prototype,k);return d.value.name===k&&d.value.length===0&&d.writable&&!d.enumerable&&d.configurable})',
+    'var l=new Intl.Locale("en"),count=0;for(var f of [l.getCollations,l.getNumberingSystems]){try{f.call(new Proxy(l,{}))}catch(e){if(e instanceof TypeError)count++}}count===2',
+]) {
+    check(text);
+}
+
 const owner = makeRealm(),
     caller = makeRealm();
 const constructor = run("Intl.Locale", owner);
@@ -101,6 +139,10 @@ caller.defineScriptGlobal("foreignArrayPrototype", {
 });
 check(
     'var local=new Intl.Locale("en"),week=ForeignLocale.prototype.getWeekInfo.call(local),text=ForeignLocale.prototype.getTextInfo.call(local);Object.getPrototypeOf(text)===foreignObjectPrototype&&Object.getPrototypeOf(week)===foreignObjectPrototype&&Object.getPrototypeOf(week.weekend)===foreignArrayPrototype',
+    caller,
+);
+check(
+    'var us=new Intl.Locale("en-US");["getCalendars","getCollations","getHourCycles","getNumberingSystems","getTimeZones"].every(k=>Object.getPrototypeOf(ForeignLocale.prototype[k].call(us))===foreignArrayPrototype)',
     caller,
 );
 const failure = run("foreignCanonical([1])", caller);
