@@ -56,7 +56,10 @@ Async harness controls run before any selected async variants.
 Module variants use the Module parse goal, resolve relative specifiers inside the
 frozen corpus, and link before evaluation. Resolution negatives must fail during
 instantiation; runtime negatives must fail during evaluation. Static and dynamic
-imports share the owning Realm's module cache, including JSON and text imports.
+imports share the owning Realm's module cache, including JSON, text and byte
+imports. Deferred namespaces share those records with eager imports. The
+runner checks raw byte reads against the frozen module manifest. A failed read
+of a captured file is a harness error, including in negative resolution tests.
 The driver drains jobs for module-enabled Script and Module tests. Top-level
 await must settle even when the test has no `async` flag; an unresolved graph
 with an empty queue fails as `pending-module`. Module controls check successful
@@ -66,8 +69,11 @@ linking/top-level await and parse, resolution and runtime failures before tests 
 Synchronous print output is captured under the runner's output-byte limit; async
 attempts retain the completion protocol described above.
 Nested scripts share the execution session and budgets; source/realm registrations
-retain error provenance, including sources loaded by imports. Agents, Intl, collection services and unsupported
-host features remain explicit skips. The host-service scan inspects references and
+retain error provenance, including sources loaded by imports. The runner
+attempts SharedArrayBuffer, Atomics and `CanBlockIsFalse` tests on a single
+non-blocking agent. Tests requiring `$262.agent`, `CanBlockIsTrue`, Intl,
+collection services or other unavailable host features remain explicit skips.
+The host-service scan inspects references and
 literal dynamic source, ignoring comments and ordinary strings. Parse-negative test
 bodies never execute and do not require host services. `runner-policy.json` lists
 known unsupported features;

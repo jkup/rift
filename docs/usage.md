@@ -160,10 +160,24 @@ if (result.completion.type === "throw" || jobs.fatal || jobs.failures.length !==
 ```
 
 This example's resolver handles a flat in-memory directory. A filesystem host
-must canonicalize paths and define its own loading boundaries. Reuse a Realm to
-share module identity; separate Realms have separate caches. The source host
-requires `type: "json"` for `.json` files and accepts `type: "text"` for any file.
-Text imports expose the supplied string without parsing or executing it.
+must canonicalize paths and define its own loading boundaries. Each Realm caches
+modules by resolved ID and format. Use `type: "json"` to parse a `.json` file.
+Use `type: "text"` for the supplied string without parsing or executing it.
+
+For `import bytes from "./data.bin" with { type: "bytes" }`, supply an optional
+fourth argument to `ModuleSourceHost`. Its signature is
+`(id: string) => Uint8Array | null`. Return the raw bytes, or `null` if the
+resource is unavailable. The host copies the bytes into a guest `Uint8Array`
+backed by an immutable ArrayBuffer. The read costs one step per byte in addition
+to allocation, with a maximum input of 100,000 bytes. A missing byte reader
+causes a guest TypeError even if the text reader could open the same file.
+
+Use `import defer * as counter from "./counter.mjs"` or
+`await import.defer("./counter.mjs")` to defer synchronous evaluation.
+Dependencies that use top-level await still run before the namespace is ready.
+Reading `counter.value` or enumerating its keys triggers evaluation. Reading
+`counter.then` or `counter[Symbol.toStringTag]` leaves the module deferred.
+The deferred and ordinary namespaces are distinct and share the same bindings.
 
 Graphs with top-level await can remain pending when evaluation returns. Drain
 jobs, then use `inspectModuleEvaluation` from `src/script-throw-inspection.ts` to

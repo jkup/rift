@@ -14,8 +14,8 @@ All 6,788 `intl402` variants were skipped. Of those, 4,080 live under `intl402/T
 
 Trace ISO assumptions in `src/temporal/temporal-calendar.ts` and `src/temporal/temporal-calendar-parse.ts`. Use the pinned ICU4X backend in both execution lanes. Locale construction/canonicalization and ISO-to-calendar field bridges are implemented and tested, but full formatting, reverse calendar resolution and arithmetic remain. A first slice is calendar identifier handling and `Temporal.PlainDate` field conversion for one non-ISO calendar. For Intl builtins, start with locale canonicalization and negotiation shared by constructors. Enable the slice in the runner and compare `intl402/Temporal/PlainDate` and `intl402/Locale` separately.
 
-## SharedArrayBuffer, Atomics, and agents · difficulty 5/5
+## Multiple agents and timers · difficulty 5/5
 
-The feature policy skipped 1,198 variants for shared memory or Atomics (606 and 592 respectively); agent-profile skips are counted separately. Build on the guest binary backing store. Start with shared storage and single-agent `Atomics.load`, `store`, and `add` on integer typed arrays. Check alignment, bounds, coercion order, and results for both Number and BigInt views.
+Rift supports shared storage and single-agent Atomics for Number and BigInt views. The runner now attempts shared-memory and `CanBlockIsFalse` variants. The 1,198 feature skips in the December 6 report predate this change.
 
-Use the host boundary for agent startup, shared-buffer broadcast, and reporting. Add two-agent visibility and wait/notify tests with deadlines. Track `CanBlockIsTrue` and `CanBlockIsFalse` separately. Use `--no-feature-skips` for focused probes under `built-ins/Atomics`; the runner also checks profile flags in `tools/test262/runner-input.mjs`.
+Use the host boundary for agent startup, shared-buffer broadcast, reporting and timers. Add two-agent visibility and wait/notify tests with deadlines. Exercise the race between notification and a finite `waitAsync` timeout. Track `CanBlockIsTrue` and `$262.agent` skips separately in `tools/test262/runner-input.mjs`.

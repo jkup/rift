@@ -15,7 +15,8 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/script-record.ts` | Parse and check a script before execution. |
 | `src/script-execution.ts` | Create a session and evaluate a prepared script. |
 | `src/module-record.ts`, `src/module-linker.ts`, `src/module-evaluation.ts` | Prepare Module code, resolve live bindings, link cycles and evaluate graphs with top-level await. |
-| `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON and text modules. |
+| `src/module-defer.ts`, `src/import-defer.ts`, `src/module-namespace.ts` | Find asynchronous dependencies, await them for dynamic imports and trigger deferred evaluation on namespace access. |
+| `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON, text and byte modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |
 | `src/script-function-bindings.ts` | Set up parameters, arguments, variables and body scopes in declaration order. |
 | `src/script-associations.ts` | Validate parser/declaration identities before retaining executable state. |
@@ -29,7 +30,9 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/host/` | Observation drivers, conformance controls and wire serialization for host tooling. |
 | `src/script-environment.ts`, `src/global-environment.ts` | Bindings and scope lookup. |
 | `src/realm.ts`, `src/runtime.ts`, `src/builtins/` | Guest values, objects and built-in operations. |
+| `src/array-like.ts`, `src/builtins/array-range.ts` | Read sparse elements and compute ranges for array methods in guest-observable order. |
 | `src/binary-buffer.ts`, `src/binary-elements.ts`, `src/typed-array-object.ts` | Guest buffer storage, view bounds, numeric byte conversions and integer-indexed properties. |
+| `src/builtins/atomics.ts`, `src/atomic-waiters.ts` | Integer atomic operations and FIFO wait queues keyed by shared buffer and byte offset. |
 | `src/temporal/`, `src/builtins/temporal/` | ISO calendar arithmetic, Temporal objects and guest-facing methods. |
 | `src/regexp/`, `src/builtins/regexp/` | Pattern types, parsing, matching and guest-facing RegExp methods. |
 | `src/time-zone/` | Zone lookup, local-time resolution, recurrence rules and generated IANA tables. |
@@ -82,9 +85,8 @@ For a small builtin, read
 Rift implements the areas below, with incomplete ECMAScript conformance. See the
 [Test262 results by API and language area](test262.md) for measured passes and gaps.
 “Implemented” describes available functionality, not a claim that every test passes.
-This table describes the current source's Script profile; older release packages
-retain the capabilities of their recorded revisions. The latest full native
-measurement is **83,484 / 103,352 (80.78%, 2026-12-04)**, including skips.
+This table describes the current source. Older release packages retain the
+capabilities of their recorded revisions.
 
 | Area | Availability | Scope and limits |
 | --- | --- | --- |
@@ -99,11 +101,11 @@ measurement is **83,484 / 103,352 (80.78%, 2026-12-04)**, including skips.
 | Date and Temporal | Implemented within scope | Date defaults to UTC with selectable pinned IANA zones; Temporal supports ISO-calendar operations. |
 | RegExp | Implemented within scope | Unicode and Unicode-set modes, character and string properties, set operations, backreferences, lookaround, scoped modifiers, RegExp.escape and legacy compile/static accessors. Large quantifiers use counted loops; parsing and backtracking remain budgeted. |
 | WeakMap and WeakSet | Partial | Patched native compiler typed weak storage; no weak symbol keys. |
-| Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed and resizable buffers, transfer/detachment, views over the same buffer, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. SharedArrayBuffer, Atomics and immutable buffers remain unavailable. |
-| Modules | Implemented within scope | Static imports/exports, live bindings, cycles, namespaces, import.meta, dynamic import and top-level await. Hosts supply resolution and source reads; JSON and text imports use separate format caches. Deferred/source-phase imports, byte imports and ShadowRealm remain unavailable. The CLI selects Script code; the embedding API and Test262 host support Module code. |
+| Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed, resizable and immutable buffers, transfer and detachment, shared views, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. |
+| Shared memory and Atomics | Single agent | Fixed and growable SharedArrayBuffers, integer atomic operations and notification across Realms. The agent cannot block. `waitAsync` handles immediate results and indefinite waits. Pending finite waits require a host timer and report an unsupported operation. |
+| Modules | Implemented within scope | Static, dynamic and deferred imports, live bindings, cycles, namespaces, import.meta and top-level await. [Embedding hosts](usage.md#modules) supply resolution and reads for JavaScript, JSON, text and bytes. Source-phase imports and ShadowRealm remain unavailable. The CLI selects Script code. The embedding API and Test262 host support Module code. |
 | Intl | Unsupported | Explicitly skipped by the corpus runner. |
 | WeakRef and FinalizationRegistry | Unsupported | Explicit feature skips in the corpus runner. |
-| Shared memory and Atomics | Unsupported | Explicit feature skips; no agent/shared-memory services. |
 | Browser and Node host APIs | Unavailable to guests | No DOM, browser event loop, filesystem, network or Node API. |
 
 Source size, recursion, execution steps and some operations have explicit limits.
