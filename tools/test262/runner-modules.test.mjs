@@ -22,6 +22,7 @@ for (const name of ["assert.js", "sta.js", "doneprintHandle.js"]) {
 const fixtures = {
     "counter_FIXTURE.js": "export let count=1;export function next(){return ++count;}",
     "throw_FIXTURE.js": "await 0;\nthrow new RangeError('dependency');",
+    "deferred-throw_FIXTURE.js": "\n\n\n\nthrow new RangeError('deferred dependency');",
     "syntax_FIXTURE.js": "export const missing;",
     "data_FIXTURE.json": '{"answer":42,"__proto__":7}',
     "binary_FIXTURE.bin": Buffer.from([0xff, 0x80, 0, 0xef, 0xbb, 0xbf, 0xc3, 0xa9, 13, 10]),
@@ -126,6 +127,26 @@ const cases = [
         "pass",
     ],
     [
+        "bytes-deferred-cross-realm",
+        "flags: [module]",
+        `import defer * as lazy from './binary_FIXTURE.bin' with {type:'bytes'};
+        const other = $262.createRealm().global;
+        const view = other.Reflect.get(lazy, 'default');
+        assert.sameValue(Object.getPrototypeOf(view), Uint8Array.prototype);
+        assert.sameValue(view.toHex(), 'ff8000efbbbfc3a90d0a');
+        assert.sameValue(view.buffer.immutable, true);
+        const eager = await import('./binary_FIXTURE.bin', {with:{type:'bytes'}});
+        assert.notSameValue(lazy, eager);
+        assert.sameValue(view, eager.default);`,
+        "pass",
+    ],
+    [
+        "deferred-cached-error",
+        "flags: [module]\nnegative:\n  phase: runtime\n  type: RangeError",
+        "import defer * as ns from './deferred-throw_FIXTURE.js'; try { ns.x; } catch {} ns.x;",
+        "pass",
+    ],
+    [
         "bytes-formats",
         "flags: [module]",
         `import json from './data_FIXTURE.json' with {type:'json'};
@@ -225,6 +246,13 @@ for (const [name, _metadata, _source, status] of cases) {
             if (name === "runtime") {
                 assert.equal(result.observation.source.unitId.startsWith("module-source"), true);
                 assert.equal(result.observation.result.constructor.name, "RangeError");
+            }
+            if (name === "deferred-cached-error") {
+                assert.equal(result.observation.source.unitId.startsWith("module-source"), true);
+                assert.equal(result.observation.source.location.line, 5);
+            }
+            if (name === "bytes-deferred-cross-realm") {
+                assert.equal(result.observation.host.byteModules.length, 1);
             }
             if (name === "resolution" || name === "dependency-syntax") {
                 assert.equal(result.observation.operation.phase, "instantiation");
