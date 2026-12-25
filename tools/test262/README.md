@@ -125,6 +125,22 @@ Exit 0 means all attempted variants passed; explicit skips may remain. Exit 1
 means semantic failures, unsupported execution or resource limits. Exit 2 means
 an infrastructure/input failure or interruption.
 
+## Summarize a run
+
+With the run directory in `RUN`, generate the outcome counts, skip reasons,
+section and API tables, filter, input hashes and execution settings.
+
+```sh
+node tools/test262/aggregate.mjs "$RUN/report.json" > counts.json
+node tools/test262/aggregate.mjs "$RUN/report.json" --check counts.json
+```
+
+The second command also accepts a published summary for that exact run.
+It checks every field derived from the report, including the hash of the raw
+report bytes. A mismatch or invalid input exits with code 2. The source and
+corpus revisions, machine details and native build evidence require separate
+verification. Record them when running the suite.
+
 ## Compare two runs
 
 Use the same corpus, filter and execution limits for both runs. For example,

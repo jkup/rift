@@ -379,8 +379,9 @@ the first recorded reason for each skip.
 ## Refreshing the snapshot
 
 Run the full command from the [runner guide](../tools/test262/README.md), recording
-the clean corpus and tested source revisions. Derive the headline, every area/API
-row, outcomes and skip reasons from that same report, and update this page and
+the clean corpus and tested source revisions. Use the
+[report aggregator](../tools/test262/README.md#summarize-a-run) to derive
+every area, outcome and skip count. Update the headline, this page and
 `docs/data/test262-summary.json` together. Preserve every outcome and denominator.
 Keep historical comparisons dated and distinguish source results from release binaries.
 Run `node --test tools/test262/summary.test.mjs` to check the published headlines,
