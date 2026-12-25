@@ -234,6 +234,14 @@ export class Test262Host {
         realm.registerBuiltin(host, "evalScript", 1, (_receiver, args, context, loc) =>
             this.evaluate(realm, args[0] ?? UNDEFINED, context, loc),
         );
+        // Test262 INTERPRETING.md requires a callable object returning null
+        // both with no arguments and with an empty first string argument.
+        host.bootstrapDefine("IsHTMLDDA", {
+            value: { kind: "object", object: realm.createHTMLDDA() },
+            writable: true,
+            enumerable: true,
+            configurable: true,
+        });
         realm.registerBuiltin(host, "gc", 0, (_receiver, _args, context, loc) =>
             languageFailure(
                 context.realm,

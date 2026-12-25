@@ -1,3 +1,4 @@
+export { equal, sameValue, sameValueZero } from "./value-equality.js";
 export { display } from "./value-display.js";
 import type { OperationContext } from "./operation-context.js";
 export type { OperationContext, ScriptJob } from "./operation-context.js";
@@ -527,6 +528,14 @@ export class GuestObject {
         }
     }
 }
+// Only an object with the Annex B [[IsHTMLDDA]] slot has these semantics.
+// A Proxy of the object and objects inheriting from it do not have the slot.
+export class GuestHTMLDDA extends GuestObject {
+    constructor(realm: Realm, invoke: Builtin) {
+        super(realm.objectPrototype, false, { kind: "builtin", initialName: "", realm, invoke });
+    }
+}
+
 // ErrorData is an internal brand, independent of guest properties and [[Prototype]].
 export class GuestError extends GuestObject {
     constructor(
@@ -669,46 +678,8 @@ export function truthy(value: Value): boolean {
         case "string":
             return value.value.length !== 0;
         case "symbol":
-        case "object":
             return true;
-    }
-}
-export function equal(left: Value, right: Value): boolean {
-    switch (left.kind) {
-        case "undefined":
-            return right.kind === "undefined";
-        case "null":
-            return right.kind === "null";
-        case "boolean":
-            return right.kind === "boolean" && left.value === right.value;
-        case "number":
-            return right.kind === "number" && left.value === right.value;
-        case "string":
-            return right.kind === "string" && left.value === right.value;
-        case "bigint":
-            return right.kind === "bigint" && left.value === right.value;
-        case "symbol":
-            return right.kind === "symbol" && left.value === right.value;
         case "object":
-            return right.kind === "object" && left.object === right.object;
+            return !(value.object instanceof GuestHTMLDDA);
     }
-}
-export function sameValueZero(left: Value, right: Value): boolean {
-    if (left.kind === "number" && right.kind === "number" && Number.isNaN(left.value)) {
-        return Number.isNaN(right.value);
-    }
-    return equal(left, right);
-}
-
-// SameValue differs from strict equality only for NaN and signed zero.
-export function sameValue(left: Value, right: Value): boolean {
-    if (left.kind === "number" && right.kind === "number") {
-        if (Number.isNaN(left.value)) {
-            return Number.isNaN(right.value);
-        }
-        if (left.value === 0 && right.value === 0) {
-            return 1 / left.value === 1 / right.value;
-        }
-    }
-    return equal(left, right);
 }

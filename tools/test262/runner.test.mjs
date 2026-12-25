@@ -59,6 +59,8 @@ test("host planning distinguishes supported services from actual unsupported ref
         "$262.createRealm().global;",
         "$262.AbstractModuleSource.prototype;",
         "$262['detachArrayBuffer'](buffer);",
+        "$262['IsHTMLDDA']",
+        "$262.IsHTMLDDA();",
         "$262.evalScript('var x = 1');",
     ]) {
         assert.equal(needsUnsupportedHost(text, false), false, text);
@@ -67,7 +69,7 @@ test("host planning distinguishes supported services from actual unsupported ref
         "$262.agent.start('');",
         "$262.gc();",
         "$262[key]();",
-        "$262['IsHTMLDDA']",
+        "$262['unknownHostService']",
         "$DONE();",
         "eval('$262.agent.start()');",
         "$262.evalScript('$262.gc()');",
@@ -734,6 +736,56 @@ test("Test262 services preserve globals, realm identity, errors and buffer detac
         assert.sameValue(new Uint8Array(frozen)[1], 17);
     `,
     );
+    for (const row of rows) {
+        const result = await executeTest(row, execution);
+        assert.equal(result.status, "pass", JSON.stringify(result));
+    }
+});
+
+test("Test262 IsHTMLDDA preserves object identity, callability and Annex B coercion", async () => {
+    const current = await readPolicy();
+    const features = ["IsHTMLDDA"];
+    assert.equal(skipReason({ flags: [], features }, "test/annexB/is-html-dda.js", current), null);
+    const rows = await prepare(
+        "host-is-html-dda",
+        "features: [IsHTMLDDA]",
+        `
+        var dda = $262.IsHTMLDDA;
+        var other = $262.createRealm().IsHTMLDDA;
+        assert.sameValue(dda(), null);
+        assert.sameValue(dda(""), null);
+        assert.sameValue(Reflect.apply(dda, {}, []), null);
+        assert.throws(TypeError, function() { new dda(); });
+        assert.sameValue(typeof dda, "undefined");
+        assert.sameValue(Boolean(dda), false);
+        assert.sameValue(dda || 3, 3);
+        assert.sameValue(dda && 3, dda);
+        assert.sameValue(dda ?? 3, dda);
+        assert.sameValue(dda?.(), null);
+        assert.sameValue(Object(dda), dda);
+        assert.sameValue(dda === undefined, false);
+        assert.sameValue(Object.is(dda, null), false);
+        assert.sameValue(dda == other, false);
+        assert.sameValue(dda == dda, true);
+        assert.sameValue(typeof other, "undefined");
+        assert.sameValue(Boolean(other), false);
+        assert.sameValue(new Set([dda, other, null, undefined]).size, 4);
+        var proxy = new Proxy(dda, {});
+        assert.sameValue(typeof proxy, "function");
+        assert.sameValue(Boolean(proxy), true);
+        assert.sameValue(proxy == null, false);
+        assert.sameValue(proxy(), null);
+        assert.sameValue(Boolean(Object.create(dda)), true);
+        var conversions = 0;
+        dda[Symbol.toPrimitive] = function() { conversions++; return 42; };
+        assert.sameValue(null == dda && dda == undefined, true);
+        assert.sameValue(dda == null && undefined == dda, true);
+        assert.sameValue(conversions, 0);
+        assert.sameValue(dda == 42, true);
+        assert.sameValue(conversions, 1);
+        `,
+    );
+    assert.equal(rows.length, 2);
     for (const row of rows) {
         const result = await executeTest(row, execution);
         assert.equal(result.status, "pass", JSON.stringify(result));

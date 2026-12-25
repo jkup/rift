@@ -47,6 +47,7 @@ import {
     Environment,
     GuestObject,
     GuestError,
+    GuestHTMLDDA,
     UNDEFINED,
     normal,
     type ErrorName,
@@ -310,8 +311,6 @@ export class Realm {
         registerNumber(this);
         if (profile === "script") {
             registerBigInt(this);
-        }
-        if (profile === "script") {
             this.installErrors();
             registerString(this);
             registerBoolean(this);
@@ -446,6 +445,12 @@ export class Realm {
             return invoke(receiver, args, context, loc);
         };
         return guarded;
+    }
+    // An embedding may expose a callable [[IsHTMLDDA]] object without giving
+    // ordinary Script code a global constructor or a way to forge the slot.
+    createHTMLDDA(): GuestObject {
+        const call: Builtin = (_receiver, _args, _context, _loc) => normal({ kind: "null" });
+        return new GuestHTMLDDA(this, this.guardBuiltin(call));
     }
     createObject(): GuestObject {
         return new GuestObject(this.objectPrototype);

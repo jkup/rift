@@ -1,6 +1,7 @@
 import { stringToBigInt } from "./bigint-conversion.js";
 import {
     equal,
+    GuestHTMLDDA,
     type Value,
     type OperationContext,
     type InternalBooleanCompletion,
@@ -8,6 +9,16 @@ import {
 import { stringToNumber } from "./conversion.js";
 import { toPrimitive } from "./primitive-conversion.js";
 import type { Location } from "./syntax.js";
+
+// Annex B extends loose comparison with null and undefined without calling
+// ToPrimitive. Two objects, even two such host objects, still use identity.
+function looselyEqualsNull(value: Value): boolean {
+    return (
+        value.kind === "null" ||
+        value.kind === "undefined" ||
+        (value.kind === "object" && value.object instanceof GuestHTMLDDA)
+    );
+}
 
 export function isLooselyEqual(
     x: Value,
@@ -24,11 +35,11 @@ export function isLooselyEqual(
         if (left.kind === right.kind) {
             return { type: "normal", value: equal(left, right) };
         }
-        if (
-            (left.kind === "null" && right.kind === "undefined") ||
-            (left.kind === "undefined" && right.kind === "null")
-        ) {
-            return { type: "normal", value: true };
+        if (left.kind === "null" || left.kind === "undefined") {
+            return { type: "normal", value: looselyEqualsNull(right) };
+        }
+        if (right.kind === "null" || right.kind === "undefined") {
+            return { type: "normal", value: looselyEqualsNull(left) };
         }
         if (left.kind === "number" && right.kind === "string") {
             right = { kind: "number", value: stringToNumber(right.value) };

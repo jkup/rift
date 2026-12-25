@@ -6,6 +6,7 @@ const supported = new Set([
     "evalScript",
     "detachArrayBuffer",
     "AbstractModuleSource",
+    "IsHTMLDDA",
 ]);
 
 // Inspect references, not raw substrings in comments, messages or regex literals.
