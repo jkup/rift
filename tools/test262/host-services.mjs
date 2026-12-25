@@ -1,6 +1,12 @@
 import { parseSync, visitorKeys } from "oxc-parser";
 
-const supported = new Set(["global", "createRealm", "evalScript", "detachArrayBuffer"]);
+const supported = new Set([
+    "global",
+    "createRealm",
+    "evalScript",
+    "detachArrayBuffer",
+    "AbstractModuleSource",
+]);
 
 // Inspect references, not raw substrings in comments, messages or regex literals.
 // Literal source passed to the standard dynamic-source entry points is inspected

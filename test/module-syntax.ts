@@ -136,6 +136,22 @@ for (const source of [
         "module early error " + source,
     );
 }
+const phased = ready(`
+    import source x from 'dep';
+    import defer * as ns from 'dep';
+    import 'dep';
+    import source y from 'dep';
+    import source z from 'dep' with {type:'text'};
+`);
+check(
+    phased.syntax.requests.length === 4 &&
+        phased.syntax.requests[0].phase === "source" &&
+        phased.syntax.requests[1].phase === "defer" &&
+        phased.syntax.requests[2].phase === "evaluation" &&
+        phased.syntax.imports[2].request === 0 &&
+        phased.syntax.dependencySlots.join() === "0,0,0,3",
+    "request phases share identity only when their attributes match",
+);
 const metadata = ready(
     "import d, {a as b} from 'dep' with {z:'2',a:'1'}; export {b as x}; export * from 'dep' with {a:'1',z:'2'}; export * as ns from 'other';",
 );

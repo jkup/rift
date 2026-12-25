@@ -94,9 +94,18 @@ for (const [text, certified] of [
     ["function* f(){function yield(){}}", "syntax-error"],
     ["function* f(){var g=(yield)=>1;}", "unsupported-syntax"],
     ["function* f(){var g=async(yield)=>1;}", "unsupported-syntax"],
-    ["function* f(){var g=(x=yield 1)=>x;}import.source('yield-veto');", "unsupported-syntax"],
-    ['"use strict";var yield=1;import source x from "x";', "unsupported-syntax"],
-    ['"use strict";var yield=1;import.source("uncovered-expression");', "unsupported-syntax"],
+    [
+        "function* f(){var g=(x=yield 1)=>x;}import.source(class { accessor x = 'yield-veto' });",
+        "unsupported-syntax",
+    ],
+    [
+        '"use strict";var yield=1;import source x from "x"; class Veto { accessor x }',
+        "unsupported-syntax",
+    ],
+    [
+        '"use strict";var yield=1;import.source(class { accessor x = "uncovered-expression" });',
+        "unsupported-syntax",
+    ],
 ]) {
     const prepared = prepareBoundedScript(
         { id: "yield-unsupported", text },

@@ -32,8 +32,12 @@ export function moduleLinkComponents(
             pending.push(frame.module);
         }
         if (frame.next < frame.module.syntax.requests.length) {
-            const dependency = frame.module.dependency(frame.next);
+            const request = frame.next;
             frame.next++;
+            if (frame.module.syntax.requests[request].phase === "source") {
+                continue;
+            }
+            const dependency = frame.module.dependency(request);
             if (dependency.linked) {
                 continue;
             }

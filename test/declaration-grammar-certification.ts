@@ -106,10 +106,10 @@ for (const invalid of [
     "async function f(){for await(var [x]=[] of[]){}}",
 ]) {
     for (const other of [
-        "import.source('x');",
-        "import.source('veto');",
-        "import.source('uncovered-expression');",
-        "let q;let q;import.source('combined-scope-veto');",
+        "import.source(class { accessor x = 'x' });",
+        "import.source(class { accessor x = 'veto' });",
+        "import.source(class { accessor x = 'uncovered-expression' });",
+        "let q;let q;import.source(class { accessor x = 'combined-scope-veto' });",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [invalid + other, other + invalid]) {
@@ -125,11 +125,11 @@ for (const invalid of [
     }
 }
 for (const text of [
-    "for(var x=import.source('x'),y of[]){}",
-    "for(let {x=import.source('x')}={} in{}){}",
-    "let {x=import.source('x')};",
-    "for(const [x]=[] of import.source('x')){}",
-    "for(let x=1 in{}){import.source('x')}",
+    "for(var x=import.source(class { accessor x = 'x' }),y of[]){}",
+    "for(let {x=import.source(class { accessor x = 'x' })}={} in{}){}",
+    "let {x=import.source(class { accessor x = 'x' })};",
+    "for(const [x]=[] of import.source(class { accessor x = 'x' })){}",
+    "for(let x=1 in{}){import.source(class { accessor x = 'x' })}",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "nested-declaration-veto", text },

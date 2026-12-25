@@ -1,6 +1,6 @@
 import type { Parser } from "./parser.js";
 import type { ModuleSyntax, ImportAttribute } from "./module-syntax.js";
-import type { DeclarationSite, Stmt } from "./syntax.js";
+import type { DeclarationSite, ImportPhase, Stmt } from "./syntax.js";
 import { expectGrammarWord } from "./parser-grammar-boundaries.js";
 import {
     consumeModuleWord,
@@ -11,42 +11,51 @@ import {
 
 type PendingImport = { readonly importName: string | null; readonly local: DeclarationSite };
 
-export function parseModuleImport(parser: Parser, module: ModuleSyntax): Stmt {
-    const keyword = parser.take();
-    const phase = parser.current();
+function parseImportPhase(parser: Parser): ImportPhase {
+    const keyword = parser.current();
     const next = parser.token(parser.index + 1);
-    if (
-        phase.kind === "word" &&
-        phase.escaped !== true &&
-        phase.text === "source" &&
-        validModuleBinding(next) &&
-        next.text !== "from"
-    ) {
-        parser.fail(
-            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-            "import phase is unsupported",
-            phase.loc,
-        );
-        return { kind: "empty", loc: keyword.loc };
+    if (keyword.kind !== "word") {
+        return "evaluation";
     }
-    const bindings: PendingImport[] = [];
-    const deferred =
-        phase.kind === "word" &&
-        phase.text === "defer" &&
-        phase.escaped !== true &&
-        next.kind === "punct" &&
-        (next.text === "*" || next.text === "{");
-    if (deferred) {
-        parser.take();
+    const clause = next.kind === "punct" && (next.text === "*" || next.text === "{");
+    if (keyword.text === "defer" && clause) {
+        expectGrammarWord(parser, "defer");
         if (!parser.at("*")) {
-            // Rejection audits still need to visit every name and attribute.
             parser.grammarFailure("deferred import requires a namespace", next.loc);
         }
+        return "defer";
     }
+    // "source" is also a valid default binding. In "import source from
+    // from 'x'", the first "from" names the source binding.
+    const binding =
+        next.kind === "word" &&
+        (next.text !== "from" || parser.token(parser.index + 2).kind === "word");
+    if (keyword.text === "source" && (binding || clause)) {
+        expectGrammarWord(parser, "source");
+        if (clause) {
+            // Rejection audits must still visit every name and attribute.
+            parser.grammarFailure("source import requires one binding", next.loc);
+        }
+        return "source";
+    }
+    return "evaluation";
+}
+
+export function parseModuleImport(parser: Parser, module: ModuleSyntax): Stmt {
+    const keyword = parser.take();
+    const phase = parseImportPhase(parser);
+    const bindings: PendingImport[] = [];
     if (parser.current().kind !== "string") {
         if (!parser.at("*") && !parser.at("{")) {
-            bindings.push({ importName: "default", local: moduleBindingName(parser) });
+            const importName = phase === "source" ? null : "default";
+            bindings.push({ importName, local: moduleBindingName(parser) });
             if (parser.eat(",")) {
+                if (phase === "source") {
+                    parser.grammarFailure(
+                        "source import requires one binding",
+                        parser.current().loc,
+                    );
+                }
                 importClause(parser, bindings);
             }
         } else {
@@ -54,7 +63,7 @@ export function parseModuleImport(parser: Parser, module: ModuleSyntax): Stmt {
         }
         expectGrammarWord(parser, "from");
     }
-    const request = parseModuleRequest(parser, module, deferred);
+    const request = parseModuleRequest(parser, module, phase);
     for (const binding of bindings) {
         module.imports.push({ request, importName: binding.importName, local: binding.local });
     }
@@ -88,7 +97,11 @@ function importClause(parser: Parser, bindings: PendingImport[]): void {
     parser.expect("}");
 }
 
-export function parseModuleRequest(parser: Parser, module: ModuleSyntax, deferred = false): number {
+export function parseModuleRequest(
+    parser: Parser,
+    module: ModuleSyntax,
+    phase: ImportPhase = "evaluation",
+): number {
     const specifier = parser.take();
     if (specifier.kind !== "string") {
         parser.grammarFailure("module specifier must be a string literal", specifier.loc);
@@ -118,5 +131,5 @@ export function parseModuleRequest(parser: Parser, module: ModuleSyntax, deferre
         }
         parser.expect("}");
     }
-    return module.request(specifier.text, attributes, deferred);
+    return module.request(specifier.text, attributes, phase);
 }

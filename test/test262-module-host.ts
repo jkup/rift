@@ -178,4 +178,72 @@ check(
     "dependency bytes authenticated",
 );
 
+// INTERPRETING.md supplies one virtual module source per Realm. No source
+// reads or module evaluation should occur for a source-only import.
+const beforeSource = host.sources.length;
+run(`
+    var sourceObject, repeatedSource, sourceOrder=[];
+    import.source('<module source>').then(x=>{sourceObject=x;sourceOrder.push('resolved')});
+    Promise.resolve().then(()=>sourceOrder.push('tick'));
+    import.source('<module source>').then(x=>repeatedSource=x);
+`);
+run(`
+    if (sourceOrder.join()!=='resolved,tick' || sourceObject!==repeatedSource)
+        throw new Error('source settlement or identity');
+    const AbstractSource=$262.AbstractModuleSource;
+    if (typeof AbstractModuleSource!=='undefined' || !(sourceObject instanceof AbstractSource))
+        throw new Error('abstract module source intrinsic');
+    if (Object.getPrototypeOf(Object.getPrototypeOf(sourceObject))!==AbstractSource.prototype)
+        throw new Error('source prototype');
+    if (Object.prototype.toString.call(sourceObject)!=='[object ModuleSource]')
+        throw new Error('source tag');
+    if (AbstractSource===child.AbstractModuleSource)
+        throw new Error('intrinsic leaked across Realms');
+    let denied=0;
+    try { AbstractSource(); } catch (e) { if(e instanceof TypeError) denied++; }
+    try { new AbstractSource(); } catch (e) { if(e instanceof TypeError) denied++; }
+    if (denied!==2) throw new Error('abstract source can be constructed');
+`);
+const sourceRecord = realm.modules.source("<module source>");
+check(
+    sourceRecord !== null && !sourceRecord.loaded && !sourceRecord.linked,
+    "dynamic source import does not load dependencies or link",
+);
+for (const file of ["source-left", "source-right", "source-star", "source-root"]) {
+    let text = "import source x from '<module source>'; export {x};";
+    if (file === "source-star") {
+        text = "export * from './source-left'; export * from './source-right';";
+    } else if (file === "source-root") {
+        text = `
+            import {x} from './source-star';
+            import * as ns from './source-star';
+            import source from from '<module source>';
+            if(x!==sourceObject || ns.x!==x || from!==x) throw new Error('source aliases');
+            let immutable=false;
+            try {from=null;} catch (e) {immutable=e instanceof TypeError;}
+            if(!immutable) throw new Error('mutable source binding');
+            globalThis.sourceRootDone=true;
+        `;
+    }
+    const prepared = prepareModule({ id: file, text }, realm);
+    if (prepared.kind !== "ready") {
+        throw new Error("prepare " + file);
+    }
+    records.set(prepared.record, file);
+    host.registerScript(prepared.record, "test/fixtures/modules/" + file);
+    if (file === "source-root") {
+        const evaluated = evaluateModuleGraph(session, realm.modules.record(prepared.record));
+        check(evaluated.completion.type === "normal", "link source re-exports");
+    }
+}
+run("if(!globalThis.sourceRootDone)throw new Error('source graph did not evaluate');");
+check(
+    sourceRecord !== null &&
+        !sourceRecord.loaded &&
+        !sourceRecord.linked &&
+        sourceRecord.evaluation.status === "unevaluated" &&
+        host.sources.length === beforeSource,
+    "source re-exports never evaluate the target or read external files",
+);
+
 console.log("Test262 module host passed");

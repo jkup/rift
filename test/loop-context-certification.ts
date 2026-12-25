@@ -69,10 +69,10 @@ for (const invalid of [
     "for(async of[]){}",
 ]) {
     for (const other of [
-        "import.source('x');",
-        "import.source('veto');",
-        "import.source('uncovered-expression');",
-        "let q;let q;import.source('combined-scope-veto');",
+        "import.source(class { accessor x = 'x' });",
+        "import.source(class { accessor x = 'veto' });",
+        "import.source(class { accessor x = 'uncovered-expression' });",
+        "let q;let q;import.source(class { accessor x = 'combined-scope-veto' });",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [invalid + other, other + invalid]) {

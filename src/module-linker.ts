@@ -1,5 +1,5 @@
 import { moduleLinkComponents } from "./module-link-components.js";
-import { deferredNamespaceBinding } from "./module-export-resolution.js";
+import { deferredNamespaceBinding, sourceBinding } from "./module-export-resolution.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import { prepareModuleLink, type ModuleLinkPlan } from "./module-link-plan.js";
 import { ModuleNamespace, type ResolvedModuleBinding } from "./module-namespace.js";
@@ -18,6 +18,14 @@ function allocateModuleNamespace(
         const tick = context.tick(loc);
         if (tick.type === "throw") {
             return tick;
+        }
+        if (binding.name === sourceBinding) {
+            const source = binding.module.moduleSource(context, loc);
+            if (source.type === "throw") {
+                return source;
+            }
+            exports.set(name, { source: source.value });
+            continue;
         }
         exports.set(name, {
             environment: binding.module.record.moduleEnvironment(),
@@ -54,6 +62,26 @@ function connectModuleImports(plan: ModuleLinkPlan, context: OperationContext): 
             return tick;
         }
         const binding = entry.binding;
+        if (binding.name === sourceBinding) {
+            const source = binding.module.moduleSource(context, entry.local.loc);
+            if (source.type === "throw") {
+                return source;
+            }
+            const created = environment.createImmutableBinding(entry.local.name, entry.local.loc);
+            if (created.type === "throw") {
+                return created;
+            }
+            const initialized = environment.initializeBinding(
+                entry.local.name,
+                source.value,
+                context,
+                entry.local.loc,
+            );
+            if (initialized.type === "throw") {
+                return initialized;
+            }
+            continue;
+        }
         // Namespace re-exports use the same inaccessible cell as a direct
         // namespace import. The cell is initialized before any guest can read it.
         const created = environment.createImportBinding(

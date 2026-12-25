@@ -1,3 +1,4 @@
+import type { ModuleSourceObject } from "./module-source.js";
 import type { Realm } from "./realm.js";
 import { ModuleEnvironment } from "./module-environment.js";
 import { ModuleSyntax } from "./module-syntax.js";
@@ -17,6 +18,7 @@ export class SyntheticModuleRecord {
     constructor(
         readonly realm: Realm,
         private readonly defaultExport: Value,
+        readonly moduleSource: ModuleSourceObject | null = null,
     ) {}
 
     inspectModule(): ModuleSyntax {

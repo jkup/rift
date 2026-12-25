@@ -243,9 +243,10 @@ export type NewExpr = {
     args: Argument[];
     suspends?: true;
 };
+export type ImportPhase = "evaluation" | "defer" | "source";
 export type ImportCallExpr = {
     kind: "import-call";
-    phase: "evaluation" | "defer";
+    phase: ImportPhase;
     loc: Location;
     specifier: Expr;
     options: Expr | null;

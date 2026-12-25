@@ -1,8 +1,15 @@
-import type { SyntheticModuleRecord } from "./synthetic-module.js";
+import { SyntheticModuleRecord } from "./synthetic-module.js";
 import type { ExecutableScript } from "./script-record.js";
 import type { ModuleSyntax, ExportEntry } from "./module-syntax.js";
 import type { ModuleNamespace } from "./module-namespace.js";
-import type { ThrowCompletion } from "./runtime.js";
+import {
+    languageFailure,
+    normal,
+    type OperationContext,
+    type ThrowCompletion,
+    type ValueCompletion,
+} from "./runtime.js";
+import type { Location } from "./syntax.js";
 import { ModuleEvaluationState } from "./module-evaluation-state.js";
 
 export type NamedModuleExport = Exclude<ExportEntry, { kind: "star" }>;
@@ -56,6 +63,21 @@ export class ModuleLinkRecord {
                 });
             }
         }
+    }
+
+    moduleSource(context: OperationContext, loc: Location): ValueCompletion {
+        if (this.record.realm !== context.realm) {
+            throw new Error("foreign module source context");
+        }
+        if (!(this.record instanceof SyntheticModuleRecord) || this.record.moduleSource === null) {
+            return languageFailure(
+                context.realm,
+                "SyntaxError",
+                "module has no source object",
+                loc,
+            );
+        }
+        return normal({ kind: "object", object: this.record.moduleSource });
     }
 
     private dependencySlot(request: number): number {

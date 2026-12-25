@@ -22,7 +22,7 @@ import {
     type ValueCompletion,
     type ThrowCompletion,
 } from "./runtime.js";
-import type { ImportCallExpr, Location } from "./syntax.js";
+import type { ImportCallExpr, ImportPhase, Location } from "./syntax.js";
 
 function rejectImport(
     capability: PromiseCapability,
@@ -86,10 +86,10 @@ function startImport(
     options: Value,
     capability: PromiseCapability,
     context: OperationContext,
-    expression: ImportCallExpr,
+    loc: Location,
+    phase: ImportPhase,
 ): ValueCompletion {
-    const loc = expression.loc;
-    const deferred = expression.phase === "defer";
+    const deferred = phase === "defer";
     const primitive = toPrimitive(specifier, "string", context, loc);
     if (primitive.type === "throw") {
         return primitive;
@@ -108,12 +108,21 @@ function startImport(
     }
     const loaded = loader(
         referrer,
-        { specifier: text.value, attributes: attributes.attributes },
+        { specifier: text.value, attributes: attributes.attributes, phase },
         context,
         loc,
     );
     if (loaded.type === "throw") {
         return loaded;
+    }
+    if (phase === "source") {
+        // ContinueDynamicImport settles directly without scheduling the
+        // load-graph reaction or touching the target's environment.
+        const source = loaded.module.moduleSource(context, loc);
+        if (source.type === "throw") {
+            return source;
+        }
+        return context.call(capability.resolve, UNDEFINED, [source.value], loc);
     }
     const graph = loadModuleGraph(loaded.module, context, loc);
     if (graph.type === "throw") {
@@ -141,10 +150,21 @@ export function importCall(
     context: OperationContext,
     expression: ImportCallExpr,
 ): ValueCompletion {
+    return importModule(referrer, specifier, options, context, expression.loc, expression.phase);
+}
+
+export function importModule(
+    referrer: ExecutableScript,
+    specifier: Value,
+    options: Value,
+    context: OperationContext,
+    loc: Location,
+    phase: ImportPhase = "evaluation",
+): ValueCompletion {
     const capability = intrinsicPromiseCapability(context.realm);
-    const started = startImport(referrer, specifier, options, capability, context, expression);
+    const started = startImport(referrer, specifier, options, capability, context, loc, phase);
     if (started.type === "throw") {
-        const rejected = rejectImport(capability, started, context, expression.loc);
+        const rejected = rejectImport(capability, started, context, loc);
         if (rejected.type === "throw") {
             return rejected;
         }

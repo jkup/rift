@@ -81,12 +81,15 @@ export function loadModuleGraph(
             pending.pop();
             continue;
         }
+        const request = frame.module.syntax.requests[frame.next];
         const loaded = loadDependency(frame.module, frame.next, context, loc);
         if (loaded.type === "throw") {
             return loaded;
         }
         frame.next++;
-        if (!visited.has(loaded.module)) {
+        // Source-phase requests load a single record. A later request for
+        // evaluation can still visit the same record and load its dependencies.
+        if (request.phase !== "source" && !visited.has(loaded.module)) {
             pending.push({ module: loaded.module, next: 0 });
         }
     }

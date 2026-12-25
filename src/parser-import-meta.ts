@@ -4,14 +4,6 @@ import type { Token } from "./lexer.js";
 import type { Expr } from "./syntax.js";
 
 export function parseImportMeta(parser: Parser, keyword: Token, name: Token): Expr {
-    if (name.kind === "word" && name.text === "source" && parser.at("(")) {
-        parser.fail(
-            { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
-            "import phase is unsupported",
-            keyword.loc,
-        );
-        return { kind: "literal", loc: keyword.loc, value: null };
-    }
     if (
         parser.moduleSyntax === null ||
         keyword.escaped === true ||

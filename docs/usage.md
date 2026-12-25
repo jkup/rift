@@ -172,6 +172,13 @@ backed by an immutable ArrayBuffer. The read costs one step per byte in addition
 to allocation, with a maximum input of 100,000 bytes. A missing byte reader
 causes a guest TypeError even if the text reader could open the same file.
 
+A source-phase import such as `import source obj from "./data"` or
+`await import.source("./data")` requests a host-provided module source
+object. It does not evaluate the target. The built-in JavaScript, JSON, text
+and byte readers do not provide these objects, so an otherwise successful
+load produces a SyntaxError for this phase. The Test262 host supplies the
+virtual `"<module source>"` specifier for exercising the source protocol.
+
 Use `import defer * as counter from "./counter.mjs"` or
 `await import.defer("./counter.mjs")` to defer synchronous evaluation.
 Dependencies that use top-level await still run before the namespace is ready.

@@ -106,7 +106,7 @@ class ModuleEvaluationWalk {
             frame.waiting = null;
             return connected;
         }
-        if (frame.dependencies === null && frame.module.syntax.deferredRequests.size > 0) {
+        if (frame.dependencies === null && frame.module.syntax.hasPhasedRequests) {
             const list = evaluationDependencies(frame.module, this.context, this.loc);
             if (list.type === "throw") {
                 return list;

@@ -1,15 +1,16 @@
-import type { DeclarationSite, Location } from "./syntax.js";
+import type { DeclarationSite, ImportPhase, Location } from "./syntax.js";
 import { stringCompare } from "./strings.js";
 import { copySite } from "./script-plan-snapshot.js";
 
 export type ImportAttribute = { readonly key: string; readonly value: string };
 export type ModuleRequest = {
     readonly specifier: string;
+    readonly phase?: ImportPhase;
     readonly attributes: readonly ImportAttribute[];
 };
 export type ImportEntry = {
     readonly request: number;
-    readonly importName: string | null; // null denotes a namespace import
+    readonly importName: string | null; // null imports the object for the requested phase
     readonly local: DeclarationSite;
 };
 export type ExportEntry =
@@ -39,14 +40,18 @@ export type ExportEntry =
 export class ModuleSyntax {
     hasTopLevelAwait = false;
     readonly requests: ModuleRequest[] = [];
-    // ModuleRequests keeps both phases in source order. ModuleRequestsKeyEqual
-    // ignores phase, so both use the first matching request's dependency slot.
+    // ModuleRequests keeps distinct phases in source order. ModuleRequestsKeyEqual
+    // ignores phase, so all use the first matching request's dependency slot.
     readonly dependencySlots: number[] = [];
-    readonly deferredRequests = new Set<number>();
+    hasPhasedRequests = false;
     readonly imports: ImportEntry[] = [];
     readonly exports: ExportEntry[] = [];
 
-    request(specifier: string, attributes: ImportAttribute[], deferred = false): number {
+    request(
+        specifier: string,
+        attributes: ImportAttribute[],
+        phase: ImportPhase = "evaluation",
+    ): number {
         const sorted = attributes.slice();
         sorted.sort((left: ImportAttribute, right: ImportAttribute): number =>
             stringCompare(left.key, right.key),
@@ -57,16 +62,16 @@ export class ModuleSyntax {
             if (existing.specifier !== specifier || !sameAttributes(existing.attributes, sorted)) {
                 continue;
             }
-            if (this.deferredRequests.has(index) === deferred) {
+            if (existing.phase === phase) {
                 return index;
             }
-            slot = index;
+            slot = this.dependencySlots[index];
         }
-        if (deferred) {
-            this.deferredRequests.add(this.requests.length);
+        if (phase !== "evaluation") {
+            this.hasPhasedRequests = true;
         }
         this.dependencySlots.push(slot);
-        this.requests.push({ specifier, attributes: sorted });
+        this.requests.push({ specifier, attributes: sorted, phase });
         return this.requests.length - 1;
     }
 }
@@ -77,15 +82,13 @@ export function copyModuleSyntax(module: ModuleSyntax): ModuleSyntax {
     for (const slot of module.dependencySlots) {
         copy.dependencySlots.push(slot);
     }
-    for (const index of module.deferredRequests) {
-        copy.deferredRequests.add(index);
-    }
+    copy.hasPhasedRequests = module.hasPhasedRequests;
     for (const request of module.requests) {
         const attributes: ImportAttribute[] = [];
         for (const attribute of request.attributes) {
             attributes.push({ key: attribute.key, value: attribute.value });
         }
-        copy.requests.push({ specifier: request.specifier, attributes });
+        copy.requests.push({ specifier: request.specifier, attributes, phase: request.phase });
     }
     for (const entry of module.imports) {
         copy.imports.push({

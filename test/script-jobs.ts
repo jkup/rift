@@ -215,7 +215,10 @@ for (const source of ["async function f(){}", "async function f(){await 1;}"]) {
     );
     string("order", "next", realm, createScriptSession());
 }
-for (const source of ["while(true){}", "eval('import source x from \"x\";')"]) {
+for (const source of [
+    "while(true){}",
+    "eval('import source x from \"x\"; class Veto { accessor x }')",
+]) {
     const realm = fresh(),
         session = createScriptSession({ maxSteps: 200, maxCalls: 32 });
     install(realm, []);

@@ -19,10 +19,12 @@ import {
 } from "./runtime.js";
 import type { Location } from "./syntax.js";
 
-export type ResolvedModuleBinding = {
-    readonly environment: ModuleEnvironment;
-    readonly name: string;
-};
+export type ResolvedModuleBinding =
+    | { readonly source: Value }
+    | {
+          readonly environment: ModuleEnvironment;
+          readonly name: string;
+      };
 
 // Export resolution precedes namespace creation. Retain binding identities, not
 // their current values: both Get and GetOwnProperty must observe TDZ and writes.
@@ -40,7 +42,11 @@ export class ModuleNamespace extends GuestObject {
             if (deferred !== null && name === "then") {
                 continue;
             }
-            this.exports.set(name, { environment: binding.environment, name: binding.name });
+            if ("source" in binding) {
+                this.exports.set(name, { source: binding.source });
+            } else {
+                this.exports.set(name, { environment: binding.environment, name: binding.name });
+            }
             this.names.push(name);
         }
         this.names.sort((left: string, right: string): number => stringCompare(left, right));
@@ -157,8 +163,11 @@ export class ModuleNamespace extends GuestObject {
             return ready;
         }
         const binding = this.exports.get(key);
-        return binding === undefined
-            ? normal()
+        if (binding === undefined) {
+            return normal();
+        }
+        return "source" in binding
+            ? normal(binding.source)
             : binding.environment.getBindingValue(binding.name, context, loc);
     }
 

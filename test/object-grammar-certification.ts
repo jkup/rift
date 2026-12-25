@@ -92,10 +92,10 @@ for (const text of [
 }
 for (const object of ["({#x(){}});", "({1});", "({get x:1});"]) {
     for (const other of [
-        "import.source('x');",
-        "import.source('veto');",
-        "import.source('uncovered-expression');",
-        "let q;let q;import.source('combined-scope-veto');",
+        "import.source(class { accessor x = 'x' });",
+        "import.source(class { accessor x = 'veto' });",
+        "import.source(class { accessor x = 'uncovered-expression' });",
+        "let q;let q;import.source(class { accessor x = 'combined-scope-veto' });",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [object + other, other + object]) {
@@ -111,12 +111,12 @@ for (const object of ["({#x(){}});", "({1});", "({get x:1});"]) {
     }
 }
 for (const text of [
-    "({#x(){import.source('x')}});",
-    "({#x:import.source('x')});",
-    "({get [import.source('x')]:1});",
-    "({get x:import.source('x')});",
-    "({[import.source('x')]});",
-    "({#x(){return this.#missing}});import.source('private-method-veto');",
+    "({#x(){import.source(class { accessor x = 'x' })}});",
+    "({#x:import.source(class { accessor x = 'x' })});",
+    "({get [import.source(class { accessor x = 'x' })]:1});",
+    "({get x:import.source(class { accessor x = 'x' })});",
+    "({[import.source(class { accessor x = 'x' })]});",
+    "({#x(){return this.#missing}});import.source(class { accessor x = 'private-method-veto' });",
 ]) {
     const prepared = prepareBoundedScript(
         { id: "object-nested-veto", text },

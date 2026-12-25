@@ -97,11 +97,11 @@ for (const text of ["a:let x;", "while(false)function f(){}", "if(0)const x=1;"]
         negative(source);
     }
     for (const unsupported of [
-        "import.source('x');",
-        "import.source('veto');",
-        "import.source('uncovered-expression');",
+        "import.source(class { accessor x = 'x' });",
+        "import.source(class { accessor x = 'veto' });",
+        "import.source(class { accessor x = 'uncovered-expression' });",
         "(".repeat(300) + "0" + ")".repeat(300),
-        "{function g(){} function g(){}}import.source('duplicate-veto');",
+        "{function g(){} function g(){}}import.source(class { accessor x = 'duplicate-veto' });",
     ]) {
         for (const source of [text + unsupported, unsupported + text]) {
             const result = prepareBoundedScript(

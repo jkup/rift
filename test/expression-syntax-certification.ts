@@ -103,11 +103,11 @@ for (const text of [
         negative(source);
     }
     for (const unsupported of [
-        "import.source('x');",
-        "import.source('veto');",
-        "import.source('uncovered-expression');",
+        "import.source(class { accessor x = 'x' });",
+        "import.source(class { accessor x = 'veto' });",
+        "import.source(class { accessor x = 'uncovered-expression' });",
         "(".repeat(300) + "0" + ")".repeat(300),
-        "{function g(){}function g(){}}import.source('duplicate-veto');",
+        "{function g(){}function g(){}}import.source(class { accessor x = 'duplicate-veto' });",
     ]) {
         for (const source of [text + unsupported, unsupported + text]) {
             const result = prepareBoundedScript(
@@ -122,15 +122,15 @@ for (const text of [
     }
 }
 for (const source of [
-    "a?.`x${import.source('x')}y`;",
-    "a?.b`x${import.source('x')}y`;",
-    "(x=import.source('x'))\n=>x;",
-    "x\n=>{import.source('veto');};",
-    "a?.b`x${function(){let x;let x;}}y`;import.source('combined-scope-veto');",
-    "(...import.source('x'));",
-    "(import.source('x'),);",
-    "var f=...x=>{import.source('veto');};",
-    "(...function(){let q;let q;});import.source('combined-scope-veto');",
+    "a?.`x${import.source(class { accessor x = 'x' })}y`;",
+    "a?.b`x${import.source(class { accessor x = 'x' })}y`;",
+    "(x=import.source(class { accessor x = 'x' }))\n=>x;",
+    "x\n=>{import.source(class { accessor x = 'veto' });};",
+    "a?.b`x${function(){let x;let x;}}y`;import.source(class { accessor x = 'combined-scope-veto' });",
+    "(...import.source(class { accessor x = 'x' }));",
+    "(import.source(class { accessor x = 'x' }),);",
+    "var f=...x=>{import.source(class { accessor x = 'veto' });};",
+    "(...function(){let q;let q;});import.source(class { accessor x = 'combined-scope-veto' });",
 ]) {
     const result = prepareBoundedScript(
         { id: "expression-retained-content", text: source },

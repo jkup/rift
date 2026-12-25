@@ -135,8 +135,8 @@ for (const text of [
     '/a/gg; import x from "x";',
     "/(/; @",
     "/a/gg; let = ;",
-    "/a/gé; import.source('x');",
-    "import.source('veto'); /a/\u200c;",
+    "/a/gé; import.source(class { accessor x = 'x' });",
+    "import.source(class { accessor x = 'veto' }); /a/\u200c;",
     "/a/g😀;",
     "/a/\\u0067;",
 ]) {

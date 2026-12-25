@@ -16,6 +16,7 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/script-execution.ts` | Create a session and evaluate a prepared script. |
 | `src/module-record.ts`, `src/module-linker.ts`, `src/module-evaluation.ts` | Prepare Module code, resolve live bindings, link cycles and evaluate graphs with top-level await. |
 | `src/module-defer.ts`, `src/import-defer.ts`, `src/module-namespace.ts` | Find asynchronous dependencies, await them for dynamic imports and trigger deferred evaluation on namespace access. |
+| `src/module-source.ts` | Per-Realm abstract module source intrinsics and host-provided source objects. |
 | `src/host/module-source-host.ts` | Host-supplied resolution and reads for JavaScript, JSON, text and byte modules. |
 | `src/script-execution-internal.ts` | Declarations, function creation and evaluation. |
 | `src/script-function-bindings.ts` | Set up parameters, arguments, variables and body scopes in declaration order. |
@@ -103,7 +104,7 @@ capabilities of their recorded revisions.
 | WeakMap and WeakSet | Partial | Separate typed weak maps preserve object and non-registered symbol identity. Registered symbols are rejected as keys. |
 | Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed, resizable and immutable buffers, transfer and detachment, shared views, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. |
 | Shared memory and Atomics | Single agent | Fixed and growable SharedArrayBuffers, integer atomic operations and notification across Realms. The agent cannot block. `waitAsync` handles immediate results and indefinite waits. Pending finite waits require a host timer and report an unsupported operation. |
-| Modules | Implemented within scope | Static, dynamic and deferred imports, live bindings, cycles, namespaces, import.meta and top-level await. [Embedding hosts](usage.md#modules) supply resolution and reads for JavaScript, JSON, text and bytes. Source-phase imports and ShadowRealm remain unavailable. The CLI selects Script code. The embedding API and Test262 host support Module code. |
+| Modules | Implemented within scope | Static, dynamic, deferred and source-phase imports, live bindings, cycles, namespaces, import.meta and top-level await. [Embedding hosts](usage.md#modules) supply resolution and reads for JavaScript, JSON, text and bytes. Source-phase imports and ShadowRealm remain unavailable. The CLI selects Script code. The embedding API and Test262 host support Module code. |
 | Intl | Opt-in | The ICU4X Test262 profile installs Locale and getCanonicalLocales. Ordinary Realms have no Intl namespace. |
 | WeakRef and FinalizationRegistry | Unsupported | Explicit feature skips in the corpus runner. |
 | Browser and Node host APIs | Unavailable to guests | No DOM, browser event loop, filesystem, network or Node API. |

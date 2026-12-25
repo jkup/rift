@@ -122,6 +122,61 @@ run("var thenableValue; import('thenable').then(x=>thenableValue=x); true");
 jobs();
 run("thenableValue===17");
 
+// Source imports do not follow the target's imports, link or execute it. A
+// subsequent evaluation import must still visit the complete graph.
+sources.set("source-target", "import 'source-dependency'; events.push('target');");
+sources.set("source-importer", "import source x from 'source-target'; events.push('importer');");
+run(`
+    events=[];
+    var sourceError, linkError;
+    import.source('source-target').catch(e=>{sourceError=e;events.push('rejected')});
+    Promise.resolve().then(()=>events.push('tick'));
+    events.length===0
+`);
+jobs();
+run("sourceError instanceof SyntaxError && events.join()==='rejected,tick'");
+run("import('source-importer').catch(e=>linkError=e);true");
+jobs();
+run("linkError instanceof SyntaxError && events.join()==='rejected,tick'");
+const sourceTarget = realm.modules.source("source-target");
+check(
+    sourceTarget !== null && !sourceTarget.loaded && !sourceTarget.linked,
+    "source-only target keeps its graph unloaded",
+);
+sources.set("source-dependency", "events.push('dependency');");
+run("import('source-target'); true");
+jobs();
+run("events.join()==='rejected,tick,dependency,target'");
+
+// Both argument expressions run before coercion. Coercion and attribute errors
+// reject the new promise, while abrupt argument evaluation escapes directly.
+run(`
+    events=[];
+    caught=false;
+    sourceError=undefined;
+    try { import.source('counter', (()=>{throw marker;})()); } catch(e) {caught=e===marker;}
+    import.source(
+        (events.push('argument'), {toString(){events.push('convert');return 'counter';}}),
+        (events.push('options'), {get with(){events.push('attributes');throw marker;}}),
+    ).catch(e=>sourceError=e);
+    caught && sourceError===undefined && events.join()==='argument,options,convert,attributes'
+`);
+jobs();
+run("sourceError===marker");
+run(`
+    function* sourceGenerator(){ return import.source(yield 'spec', yield 'opts'); }
+    var requestSource=sourceGenerator(), generatorError, awaitedError;
+    var firstSource=requestSource.next(), secondSource=requestSource.next('counter');
+    requestSource.next({}).value.catch(e=>generatorError=e);
+    (async()=>{
+        try { await import.source(await Promise.resolve('counter'), await Promise.resolve({})); }
+        catch(e){ awaitedError=e; }
+    })();
+    firstSource.value==='spec' && secondSource.value==='opts'
+`);
+jobs();
+run("generatorError instanceof SyntaxError && awaitedError instanceof SyntaxError");
+
 sources.set(
     "lazy",
     "events.push('lazy body'); export let value=5; export function inc(){value++;}",

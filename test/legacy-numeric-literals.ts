@@ -109,9 +109,9 @@ for (const text of [
     );
 }
 for (const text of [
-    '"use strict";077;import source x from "x";',
+    '"use strict";077;import source x from "x"; class Veto { accessor x }',
     '"use strict";077;@',
-    '"use strict";077;import.source("veto");',
+    '"use strict";077;import.source(class { accessor x = "veto" });',
 ]) {
     const prepared = prepareBoundedScript(
         { id: "unsupported-precedence", text },

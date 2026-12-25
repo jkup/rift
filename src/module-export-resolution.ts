@@ -10,11 +10,18 @@ export type ModuleExportBinding = {
 // namespace through re-exports and ambiguity checks.
 export const deferredNamespaceBinding = "*deferred-namespace*";
 
-export function namespaceExport(module: ModuleLinkRecord, request: number): ModuleExportBinding {
-    return {
-        module: module.dependency(request),
-        name: module.syntax.deferredRequests.has(request) ? deferredNamespaceBinding : null,
-    };
+export const sourceBinding = "*module-source*";
+
+export function importedObjectBinding(
+    module: ModuleLinkRecord,
+    request: number,
+): ModuleExportBinding {
+    const phase = module.syntax.requests[request].phase;
+    const target = module.dependency(request);
+    if (phase === "source") {
+        return { module: target, name: sourceBinding };
+    }
+    return { module: target, name: phase === "defer" ? deferredNamespaceBinding : null };
 }
 export type ModuleExportResolution = ModuleExportBinding | null | "ambiguous";
 type ResolutionFrame = {
@@ -38,7 +45,7 @@ function firstExportStep(module: ModuleLinkRecord, name: string): ExportStep {
         return { kind: "result", resolution: { module, name: entry.localName } };
     }
     if (entry.kind === "namespace") {
-        return { kind: "result", resolution: namespaceExport(module, entry.request) };
+        return { kind: "result", resolution: importedObjectBinding(module, entry.request) };
     }
     const target = module.dependency(entry.request);
     return { kind: "redirect", module: target, name: entry.importName };

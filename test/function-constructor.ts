@@ -247,10 +247,10 @@ passes("Function('a=1,b=2','return a+b')()===3");
 passes("Function('return [1,,3]').call(null).length===3");
 passes("Function('return \"#!not a comment\"')()==='#!not a comment'");
 for (const args of [
-    "'#!import.source(\"veto\");'",
-    "'var #x=import.source(\"veto\");'",
-    "'x;y=import.source(\"veto\")',''",
-    "'return [1 import.source(\"veto\")];'",
+    "'#!import.source(class { accessor x = \"veto\" });'",
+    "'var #x=import.source(class { accessor x = \"veto\" });'",
+    "'x;y=import.source(class { accessor x = \"veto\" })',''",
+    "'return [1 import.source(class { accessor x = \"veto\" })];'",
 ]) {
     const result = run("Function(" + args + ")");
     check(

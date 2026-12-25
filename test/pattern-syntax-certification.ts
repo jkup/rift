@@ -116,8 +116,8 @@ for (const text of [
 }
 for (const invalid of ["var [...x,]=[];", "function f(...x,){}", "({...x,y}={});"]) {
     for (const unsupported of [
-        "import.source('x');",
-        "import.source('veto');",
+        "import.source(class { accessor x = 'x' });",
+        "import.source(class { accessor x = 'veto' });",
         "var q=;",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
@@ -134,18 +134,18 @@ for (const invalid of ["var [...x,]=[];", "function f(...x,){}", "({...x,y}={});
     }
 }
 for (const text of [
-    "var [...x=import.source('x')]=[];",
-    "var {...x=import.source('x')}={};",
-    "var [...x,y=import.source('x')]=[];",
-    "var {...x,y=import.source('x')}={};",
+    "var [...x=import.source(class { accessor x = 'x' })]=[];",
+    "var {...x=import.source(class { accessor x = 'x' })}={};",
+    "var [...x,y=import.source(class { accessor x = 'x' })]=[];",
+    "var {...x,y=import.source(class { accessor x = 'x' })}={};",
     "var [...x=function(a,a){'use strict';}]=[];",
     "var {...x=function(a,a){'use strict';}}={};",
-    "[x?.y=import.source('x')]=[];",
-    "[x?.[import.source('x')]=1]=[];",
+    "[x?.y=import.source(class { accessor x = 'x' })]=[];",
+    "[x?.[import.source(class { accessor x = 'x' })]=1]=[];",
     "({a:x?.y=function(){let q;let q;}}={});",
-    "for([x?.y=import.source('x')] of []){}",
-    "for([x?.y=1] of import.source('x')){}",
-    "for([x?.y=1] of []){import.source('veto');}",
+    "for([x?.y=import.source(class { accessor x = 'x' })] of []){}",
+    "for([x?.y=1] of import.source(class { accessor x = 'x' })){}",
+    "for([x?.y=1] of []){import.source(class { accessor x = 'veto' });}",
 ]) {
     const result = prepareBoundedScript(
         { id: "tail-veto", text },

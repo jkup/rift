@@ -107,7 +107,7 @@ for (const text of [
         "ordinary duplicate supported",
     );
     const p = prepareBoundedScript(
-        { id: "ordinary", text: text + "import.source('duplicate-veto');" },
+        { id: "ordinary", text: text + "import.source(class { accessor x = 'duplicate-veto' });" },
         fresh(),
     );
     check(
@@ -133,7 +133,7 @@ for (const text of [
     const p = prepareBoundedScript(
         {
             id: "unsupported-tail",
-            text: '{async function f(){}async function f(){}}import source x from "x";',
+            text: '{async function f(){}async function f(){}}import source x from "x"; class Veto { accessor x }',
         },
         realm,
     );

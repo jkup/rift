@@ -5,7 +5,8 @@ import { SyntheticModuleRecord } from "../synthetic-module.js";
 import type { ExecutableScript } from "../script-record.js";
 import type { ModuleRequest } from "../module-syntax.js";
 import type { ModuleLoadCompletion } from "../module-loading.js";
-import type { OperationContext } from "../runtime.js";
+import { GuestObject, UNDEFINED, type OperationContext } from "../runtime.js";
+import { ModuleSourceObject } from "../module-source.js";
 import type { Realm } from "../realm.js";
 import type { Location } from "../syntax.js";
 
@@ -63,6 +64,23 @@ export class Test262Modules {
         context: OperationContext,
         loc: Location,
     ): ModuleLoadCompletion {
+        // INTERPRETING.md defines this virtual specifier independently of the
+        // snapshot filesystem. Repeated imports share one record per Realm.
+        if (request.specifier === "<module source>" && request.attributes.length === 0) {
+            const realm = context.realm;
+            const cached = realm.modules.source(request.specifier);
+            if (cached !== null) {
+                return { type: "normal", module: cached };
+            }
+            const intrinsics = realm.modules.sourceIntrinsics();
+            const proto = new GuestObject(intrinsics.abstractPrototype);
+            const source = new ModuleSourceObject(proto, "ModuleSource");
+            const record = new SyntheticModuleRecord(realm, UNDEFINED, source);
+            return {
+                type: "normal",
+                module: realm.modules.registerSource(request.specifier, record),
+            };
+        }
         let sourceId: string | null = null;
         const host = new ModuleSourceHost(
             context.realm,

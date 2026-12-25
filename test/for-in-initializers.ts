@@ -71,9 +71,9 @@ for (const context of [
     );
 }
 for (const other of [
-    "import.source('x');",
-    "import.source('veto');",
-    "import.source('uncovered-expression');",
+    "import.source(class { accessor x = 'x' });",
+    "import.source(class { accessor x = 'veto' });",
+    "import.source(class { accessor x = 'uncovered-expression' });",
     "let q;let q;",
 ]) {
     for (const text of [

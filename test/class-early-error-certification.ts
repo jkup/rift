@@ -74,7 +74,7 @@ for (const invalid of [
 ]) {
     for (const unsupported of [
         'import x from "x";',
-        "import.source('veto');",
+        "import.source(class { accessor x = 'veto' });",
         "var x=;",
         "class D {field=;}",
         "(".repeat(300) + "0" + ")".repeat(300) + ";",

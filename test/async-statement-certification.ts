@@ -109,12 +109,12 @@ for (const text of [
     );
 }
 for (const text of [
-    "while(false)async function f(){};import source x from 'x'",
-    "while(false)async function f(){};import.source('veto');",
-    "while(false)async function f(){};import.source('uncovered-expression');",
-    "while(false)async function f(){};class C{#x;#x;}import.source('combined-scope-veto');",
+    "while(false)async function f(){};import source x from 'x'; class Veto { accessor x }",
+    "while(false)async function f(){};import.source(class { accessor x = 'veto' });",
+    "while(false)async function f(){};import.source(class { accessor x = 'uncovered-expression' });",
+    "while(false)async function f(){};class C{#x;#x;}import.source(class { accessor x = 'combined-scope-veto' });",
     "while(false)async function f(){};" + "(".repeat(300) + "0" + ")".repeat(300),
-    "while(false)async function f(){};return;import.source('return-veto');",
+    "while(false)async function f(){};return;import.source(class { accessor x = 'return-veto' });",
 ]) {
     const unit = { id: "unsupported", text };
     const original = parseBoundedScriptDeclarationPlan(unit);

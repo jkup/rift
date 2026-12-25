@@ -7,6 +7,10 @@ import { createScriptSession, evaluateScript } from "../src/script-execution.js"
 const realm = new Realm((_line: string) => {}, "script");
 const declarations = [
     "import value from 'x';",
+    "import source x from 'x';",
+    "import source source from 'x';",
+    "import source from from 'x';",
+    "import source x from 'x' with {type:'text'};",
     "import {value as local} from 'x';",
     "import * as ns from 'x';",
     "import 'x';",
@@ -18,6 +22,16 @@ const declarations = [
 ];
 const expressions = [
     "typeof import;",
+    "typeof import.source;",
+    "import.source();",
+    "import.source(...[]);",
+    "import.source('x', {}, 0);",
+    "import.so\\u0075rce('x');",
+    "new import.source('x');",
+    "import.source('x') = 0;",
+    "typeof import; import.source('veto');",
+    "import.source('veto'); typeof import;",
+    "import('x',{},()=>import.source('veto'));",
     "void import;",
     "(import);",
     "import('x',{},1);",
@@ -53,13 +67,13 @@ for (const source of declarations) {
     );
 }
 for (const source of [
-    "import('x',{},()=>import.source('veto'));",
+    "import('x',{},()=>import.source(class { accessor x = 'veto' }));",
     "import('x',{},()=>{ @ });",
-    "typeof import; import.source('veto');",
-    "import.source('veto'); typeof import;",
+    "typeof import; import.source(class { accessor x = 'veto' });",
+    "import.source(class { accessor x = 'veto' }); typeof import;",
     "import value from 'x'; @",
     "@; export default 1;",
-    "export default import.source('veto');",
+    "export default import.source(class { accessor x = 'veto' });",
 ]) {
     for (const module of [false, true]) {
         const unit = { id: "veto", text: source };
@@ -72,6 +86,12 @@ for (const source of [
 }
 for (const source of [
     "import('x');",
+    "import.source('x');",
+    "import.source('x',);",
+    "import.source('x',{},);",
+    "new (import.source('x'));",
+    "import.source('x')?.then;",
+    "async function f(){await import.source('resource');}",
     "import('x',);",
     "import('x',{});",
     "import('x',{},);",

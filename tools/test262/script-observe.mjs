@@ -540,7 +540,7 @@ export async function readScriptControls() {
         {
             ...original("S03-tail"),
             id: "S03-unsupported-tail",
-            sources: ["return 1; import.source('veto');", "return 2; import.source('veto');"],
+            sources: ["return 1; class C { accessor x }", "return 2; class C { accessor x }"],
         },
         {
             ...original("S-conflict"),
@@ -550,7 +550,7 @@ export async function readScriptControls() {
         {
             ...original("preflight-parse"),
             id: "preflight-unsupported",
-            harnessSource: ["import.source('veto');", "import.source('other');"],
+            harnessSource: ["class C { accessor x }", "class C { accessor y }"],
         },
     );
     return registry;

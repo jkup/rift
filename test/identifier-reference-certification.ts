@@ -104,10 +104,10 @@ check(negatives === 447, "negative denominator");
 
 for (const invalid of ["enum;", "void \\u0074rue;", "({false});"]) {
     for (const unsupported of [
-        'import source x from "x";',
-        'import.source("x");',
-        "import.source('veto');",
-        "import.source('uncovered-expression');",
+        'import source x from "x"; class Veto { accessor x }',
+        'import.source(class { accessor x = "x" });',
+        "import.source(class { accessor x = 'veto' });",
+        "import.source(class { accessor x = 'uncovered-expression' });",
         "(".repeat(300) + "0" + ")".repeat(300) + ";",
     ]) {
         for (const text of [invalid + unsupported, unsupported + invalid]) {

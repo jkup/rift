@@ -49,7 +49,9 @@ export function gatherAsyncDependencies(
             continue;
         }
         for (let index = current.syntax.requests.length - 1; index >= 0; index--) {
-            pending.push(current.dependency(index));
+            if (current.syntax.requests[index].phase !== "source") {
+                pending.push(current.dependency(index));
+            }
         }
     }
     return { type: "normal", modules };
@@ -62,8 +64,12 @@ export function evaluationDependencies(
 ): Dependencies {
     const required = new Set<ModuleLinkRecord>();
     for (let index = 0; index < module.syntax.requests.length; index++) {
+        const request = module.syntax.requests[index];
+        if (request.phase === "source") {
+            continue;
+        }
         const target = module.dependency(index);
-        if (!module.syntax.deferredRequests.has(index)) {
+        if (request.phase !== "defer") {
             required.add(target);
             continue;
         }

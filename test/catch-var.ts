@@ -125,8 +125,8 @@ for (const strict of [false, true]) {
     }
 }
 for (const other of [
-    "import.source('veto');",
-    "var q=;import.source('catch-veto');",
+    "import.source(class { accessor x = 'veto' });",
+    "var q=;import.source(class { accessor x = 'catch-veto' });",
     "(".repeat(300) + "0" + ")".repeat(300),
 ]) {
     for (const text of ["try{}catch(x){let x;}" + other, other + "try{}catch(x){let x;}"]) {

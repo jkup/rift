@@ -1,6 +1,6 @@
 import type { Parser } from "./parser.js";
 import type { Token } from "./lexer.js";
-import type { Expr, ImportCallExpr } from "./syntax.js";
+import type { Expr, ImportCallExpr, ImportPhase } from "./syntax.js";
 import { parseImportMeta } from "./parser-import-meta.js";
 
 export function parseImportExpression(parser: Parser, keyword: Token): Expr {
@@ -9,11 +9,18 @@ export function parseImportExpression(parser: Parser, keyword: Token): Expr {
     }
     if (parser.eat(".")) {
         const name = parser.take();
-        if (name.kind === "word" && name.text === "defer" && parser.at("(")) {
+        if (
+            name.kind === "word" &&
+            (name.text === "defer" || name.text === "source") &&
+            parser.at("(")
+        ) {
             if (name.escaped === true) {
-                parser.expressionFailure("import.defer requires an unescaped keyword", name.loc);
+                parser.expressionFailure(
+                    "import." + name.text + " requires an unescaped keyword",
+                    name.loc,
+                );
             }
-            return parseImportCall(parser, keyword, "defer");
+            return parseImportCall(parser, keyword, name.text);
         }
         return parseImportMeta(parser, keyword, name);
     }
@@ -21,11 +28,7 @@ export function parseImportExpression(parser: Parser, keyword: Token): Expr {
     return { kind: "literal", loc: keyword.loc, value: null };
 }
 
-function parseImportCall(
-    parser: Parser,
-    keyword: Token,
-    phase: "evaluation" | "defer",
-): ImportCallExpr {
+function parseImportCall(parser: Parser, keyword: Token, phase: ImportPhase): ImportCallExpr {
     if (keyword.escaped === true) {
         parser.expressionFailure("import requires an unescaped keyword", keyword.loc);
     }

@@ -1,3 +1,4 @@
+import { ModuleSourceIntrinsics } from "./module-source.js";
 import type { SyntheticModuleRecord } from "./synthetic-module.js";
 import { ModuleLinkRecord } from "./module-link-record.js";
 import type { ExecutableScript } from "./script-record.js";
@@ -10,8 +11,16 @@ export class ModuleRegistry {
     private readonly sources: Map<string, Map<string, ModuleLinkRecord>> = new Map();
     private readonly records: Map<ExecutableScript | SyntheticModuleRecord, ModuleLinkRecord> =
         new Map();
+    private intrinsics: ModuleSourceIntrinsics | null = null;
     private order = 0;
     constructor(private readonly realm: Realm) {}
+
+    sourceIntrinsics(): ModuleSourceIntrinsics {
+        if (this.intrinsics === null) {
+            this.intrinsics = new ModuleSourceIntrinsics(this.realm);
+        }
+        return this.intrinsics;
+    }
 
     source(id: string, format = "javascript"): ModuleLinkRecord | null {
         return this.sources.get(format)?.get(id) ?? null;

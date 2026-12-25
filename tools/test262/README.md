@@ -61,8 +61,12 @@ Module variants use the Module parse goal, resolve relative specifiers inside th
 frozen corpus, and link before evaluation. Resolution negatives must fail during
 instantiation; runtime negatives must fail during evaluation. Static and dynamic
 imports share the owning Realm's module cache, including JSON, text and byte
-imports. Deferred namespaces share those records with eager imports. The
-runner checks raw byte reads against the frozen module manifest. A failed read
+imports. Deferred namespaces share those records with eager imports.
+For source-phase imports, the host supplies `$262.AbstractModuleSource`
+and a virtual `"<module source>"` module. Static `import source` and dynamic
+`import.source()` share its source object within a Realm. Ordinary JavaScript
+modules have no such object and cannot satisfy a source-phase request.
+The runner checks raw byte reads against the frozen module manifest. A failed read
 of a captured file is a harness error, including in negative resolution tests.
 The driver drains jobs for module-enabled Script and Module tests. Top-level
 await must settle even when the test has no `async` flag; an unresolved graph

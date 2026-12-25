@@ -28,6 +28,13 @@ const invalid = [
     "new.target;",
     "return;",
     "import {arguments} from 'x';",
+    "import source eval from 'x';",
+    "import source await from 'x';",
+    "import source * as ns from 'x';",
+    "import source {x} from 'x';",
+    "import source x, {y} from 'x';",
+    "import source x from 'x'; let x;",
+    "import so\\u0075rce x from 'x';",
     "import {eval} from 'x';",
     "import '\\0'; import {a,a} from 'x';",
     "import 'x' with {type:'json',type:'json'};",
@@ -46,8 +53,8 @@ for (const text of invalid) {
     );
     for (const veto of [
         "@decorator class Unsupported{}",
-        "import.source('x');",
-        "import source data from 'x';",
+        "import.source(class { accessor x = 'x' });",
+        "import source data from 'x'; class Veto { accessor x }",
     ]) {
         for (const combined of [text + veto, veto + text]) {
             const blocked = prepareModule({ id: "veto", text: combined }, realm);
@@ -57,14 +64,19 @@ for (const text of invalid) {
             );
         }
     }
-    // Deferred imports now parse. Neither form can mask an independent early
-    // error on either side of the import.
-    for (const supported of ["import.defer('x');", "import defer * as ns from 'x';"]) {
+    // A phase keyword alone cannot mask an independent early error. The
+    // neighboring vetoes above use an unsupported auto-accessor instead.
+    for (const supported of [
+        "import.defer('x');",
+        "import defer * as ns from 'x';",
+        "import.source('x');",
+        "import source data from 'x';",
+    ]) {
         for (const combined of [text + supported, supported + text]) {
-            const blocked = prepareModule({ id: "defer", text: combined }, realm);
+            const blocked = prepareModule({ id: "phase", text: combined }, realm);
             check(
                 blocked.kind === "blocked" && blocked.rejection.kind === "syntax-error",
-                "certified with deferred import: " + combined,
+                "certified with phased import: " + combined,
             );
         }
     }
@@ -81,6 +93,10 @@ for (const text of [
     "export function f(){return import('x');}",
     "export default async function(){return import('x');}",
     "import source from 'x'; export {source};",
+    "import source source from 'x'; export {source};",
+    "import source from from 'x'; export {from};",
+    "import\nsource\nx from 'x'; export default x;",
+    "export default import.source('veto');",
     "export const awaitValue=1;",
     "export class C extends Object { constructor(){super();} method(){return super.x;} }",
 ]) {

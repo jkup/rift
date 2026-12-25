@@ -71,9 +71,9 @@ for (const text of [
 }
 for (const invalid of ["super.x;", "class C{constructor(){super()}}", "new.target;"]) {
     for (const unsupported of [
-        "import.source('x');",
-        "import.source('veto');",
-        "import.source('uncovered-expression');",
+        "import.source(class { accessor x = 'x' });",
+        "import.source(class { accessor x = 'veto' });",
+        "import.source(class { accessor x = 'uncovered-expression' });",
         "(".repeat(300) + "0" + ")".repeat(300),
     ]) {
         for (const text of [invalid + unsupported, unsupported + invalid]) {

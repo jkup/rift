@@ -86,7 +86,7 @@ for (const inherited of [false, true]) {
 const block = "{function f(){} function f(){}}";
 check(prepare(block, false).plan.kind === "complete", "sloppy duplicate functions admitted");
 rejection(
-    block + "import.source('duplicate-veto');",
+    block + "import.source(class { accessor x = 'duplicate-veto' });",
     false,
     "unsupported-syntax",
     "parse.unexpected",

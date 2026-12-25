@@ -168,6 +168,13 @@ export class Test262Host {
         this.modules?.install(realm);
         installTest262Print(realm, this.output);
         const host = realm.createObject();
+        const intrinsics = realm.modules.sourceIntrinsics();
+        host.bootstrapDefine("AbstractModuleSource", {
+            value: { kind: "object", object: intrinsics.abstractConstructor },
+            writable: true,
+            enumerable: true,
+            configurable: true,
+        });
         host.bootstrapDefine("global", {
             value: realm.globalThisValue,
             writable: true,
