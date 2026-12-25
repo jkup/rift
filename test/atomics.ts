@@ -159,6 +159,23 @@ check(!drained.fatal && drained.failures.length === 0, "notification checkpoint"
 const after = own(waiting, "log");
 check(after.kind === "string" && after.value === "aokcokbok", "FIFO notification order");
 
+const order = run(
+    `var order = '';
+    Atomics.waitAsync(a, 0, 0).value.then(() => order += 'w');
+    Atomics.notify(a, 0);
+    Promise.resolve().then(() => order += 'p');`,
+    waiting,
+    session,
+);
+check(order.type === "normal", "queue same-agent notification");
+const checkpoint = drainScriptJobs(session);
+check(!checkpoint.fatal && checkpoint.failures.length === 0, "same-agent checkpoint");
+const reactions = own(waiting, "order");
+check(
+    reactions.kind === "string" && reactions.value === "wp",
+    "notify queues reactions immediately",
+);
+
 const finite = run("Atomics.waitAsync(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1)", fresh());
 check(
     finite.type === "throw" &&
