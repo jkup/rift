@@ -21,7 +21,7 @@
         "test:observations": "node tools/test262/observation.integration.mjs",
         "test:observations:script": "node tools/test262/script-observation.integration.mjs",
         "test:test262": "node --test tools/test262/*.test.mjs",
-        "test:runner": "node --test tools/probe-verdict.test.mjs tools/native-entry-manifest.test.mjs tools/native-build-runner.test.mjs tools/scriptc-path.test.mjs",
+        "test:runner": "node --test tools/probe-verdict.test.mjs tools/native-entry-manifest.test.mjs tools/native-build-runner.test.mjs tools/scriptc-path.test.mjs tools/icu4x-artifacts.test.mjs",
         "typecheck": "tsc -p tsconfig.json",
         "test:compiler": "node tools/test-compiler.mjs",
         "setup:icu4x": "node tools/icu4x-build.mjs",

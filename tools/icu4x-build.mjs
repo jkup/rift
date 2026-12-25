@@ -17,7 +17,7 @@ function callback(id) {
     };
 }
 
-function ffiManifest(libraries, systemLibraries) {
+export function ffiManifest(directory) {
     return {
         ffi_format: 3,
         functions: [
@@ -40,8 +40,11 @@ function ffiManifest(libraries, systemLibraries) {
                 returns: "i32",
             },
         ],
-        libraries,
-        system_libraries: systemLibraries,
+        libraries: ["bridge.o", "calendar.o", "icu4x.lib"].map((name) => join(directory, name)),
+        system_libraries:
+            process.platform === "win32"
+                ? ["advapi32", "bcrypt", "ntdll", "userenv", "ws2_32"]
+                : [],
     };
 }
 
@@ -54,8 +57,7 @@ export async function buildIcu4x(root) {
     const calendar = join(directory, "calendar.o");
     const addon = join(directory, "rift-icu4x.node");
     const ffi = join(directory, "ffi.json");
-    const systemLibraries =
-        process.platform === "win32" ? ["advapi32", "bcrypt", "ntdll", "userenv", "ws2_32"] : [];
+    const manifest = ffiManifest(directory);
     for (const [name, object] of [
         ["bridge", bridge],
         ["calendar", calendar],
@@ -93,18 +95,14 @@ export async function buildIcu4x(root) {
             calendar,
             libraryPath,
             ...(nodeLibrary === null ? [] : [nodeLibrary]),
-            ...systemLibraries.map((name) => "-l" + name),
+            ...manifest.system_libraries.map((name) => "-l" + name),
             ...platformFlags,
             "-o",
             addon,
         ],
         { cwd: root, env },
     );
-    await writeFile(
-        ffi,
-        JSON.stringify(ffiManifest([bridge, calendar, libraryPath], systemLibraries), null, 2) +
-            "\n",
-    );
+    await writeFile(ffi, JSON.stringify(manifest, null, 2) + "\n");
     const artifacts = [];
     for (const path of [bridge, calendar, addon, ffi, libraryPath]) {
         artifacts.push({ path, sha256: sha256(await readFile(path)) });
