@@ -233,13 +233,13 @@
             "filename": "src/builtins/weak-map.ts",
             "name": "registerWeakMap",
             "rule": "functionLines",
-            "value": 159
+            "value": 152
         },
         {
             "filename": "src/builtins/weak-set.ts",
             "name": "registerWeakSet",
             "rule": "functionLines",
-            "value": 128
+            "value": 121
         },
         {
             "filename": "src/host/script-observation.ts",

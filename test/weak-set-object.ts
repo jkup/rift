@@ -16,6 +16,9 @@ let checks = 0;
 for (const text of [
     "let k={},s=new WeakSet();s.add(k)===s&&s.add(k)===s&&s.has(k)&&!s.has({})&&s.delete(k)&&!s.delete(k)&&!s.has(k);",
     "let a={},f=function(){},s=new WeakSet([a,f,a]);s.has(a)&&s.has(f)&&!s.has({});",
+    "let k=Symbol(),s=new WeakSet();s.add(k)===s&&s.add(k)===s&&s.has(k)&&!s.has(Symbol())&&!s.has(Object(k));",
+    "let s=new WeakSet();!s.has(Symbol())&&s.add(Symbol.iterator)===s&&s.has(Symbol.iterator);",
+    "let k=Symbol(),s=new WeakSet();!s.delete(k)&&s.add(k)===s&&s.delete(k)&&!s.delete(k)&&!s.has(k);",
     "let s=new WeakSet();[undefined,null,false,1,NaN,'x',1n,Symbol.for('x')].every(k=>!s.has(k)&&!s.delete(k));",
     "let k={[Symbol.toPrimitive](){throw 1}},s=Object.freeze(new WeakSet());s.add(k)===s&&s.has(k)&&Object.getOwnPropertyNames(s).length===0;",
     "class Sub extends WeakSet{};let k={},s=new Sub([k]);s instanceof Sub&&s instanceof WeakSet&&s.has(k);",
@@ -46,17 +49,6 @@ for (const text of [
     );
     if (result.type !== "normal" || !sameValue(result.value, { kind: "boolean", value: true })) {
         throw new Error(text);
-    }
-    checks++;
-}
-for (const name of ["add", "has", "delete"]) {
-    const result = run("new WeakSet()." + name + "(Symbol());");
-    if (
-        result.type !== "throw" ||
-        result.origin.kind !== "unsupported-operation" ||
-        result.origin.capabilityCode !== "runtime.weak-symbol-key"
-    ) {
-        throw new Error("symbol " + name);
     }
     checks++;
 }

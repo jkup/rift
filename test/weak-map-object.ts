@@ -16,6 +16,10 @@ function run(text: string) {
 const cases = [
     "let k={},m=new WeakMap();m.set(k,undefined)===m&&m.has(k)&&m.get(k)===undefined&&m.delete(k)&&!m.has(k)&&!m.delete(k);",
     "let a={},b={},f=function(){};let m=new WeakMap([[a,1],[b,2],[a,3],[f,4]]);m.get(a)===3&&m.get(b)===2&&m.get(f)===4&&!m.has({});",
+    "let k=Symbol('key'),m=new WeakMap();m.get(k,1)===undefined&&m.set(k,k)===m&&m.get(k)===k;",
+    "let a=Symbol('key'),b=Symbol('key'),m=new WeakMap();!m.has(a,1)&&m.set(b,2)===m&&m.has(b)&&!m.has(a);",
+    "let k=Symbol('key'),m=new WeakMap();!m.delete(k,1)&&m.set(k,undefined)===m&&m.has(k)&&m.delete(k)&&!m.has(k);",
+    "let k=Symbol('key'),m=new WeakMap(),box=Object(k);m.set(k,1)===m&&m.set(box,2)===m&&m.get(box.valueOf())===1&&m.get(box)===2;",
     "let m=new WeakMap();[undefined,null,false,1,NaN,'x',1n,Symbol.for('x')].every(k=>m.get(k)===undefined&&!m.has(k)&&!m.delete(k));",
     "let k={toString(){throw 1},valueOf(){throw 2},[Symbol.toPrimitive](){throw 3}};let m=new WeakMap([[k,7]]);m.get(k)===7&&m.delete(k);",
     "let m=new WeakMap(),k={};Object.freeze(m);m.set(k,m);m.get(k)===m&&Object.getOwnPropertyNames(m).length===0;",
@@ -43,16 +47,6 @@ for (const source of [
     );
     if (result.type !== "normal" || !sameValue(result.value, { kind: "boolean", value: true })) {
         throw new Error(source);
-    }
-}
-for (const method of ["get", "has", "delete", "set"]) {
-    const result = run("new WeakMap()." + method + "(Symbol('key'),1);");
-    if (
-        result.type !== "throw" ||
-        result.origin.kind !== "unsupported-operation" ||
-        result.origin.capabilityCode !== "runtime.weak-symbol-key"
-    ) {
-        throw new Error("symbol " + method);
     }
 }
 console.log("weak-map prototype: 19 checks passed");

@@ -14,6 +14,8 @@ function run(text: string, steps = 10000): ValueCompletion {
 }
 for (const text of [
     "let k={},m=new WeakMap();m.getOrInsert(k,1)===1&&m.getOrInsert(k,2)===1&&m.get(k)===1;",
+    "let k=Symbol(),m=new WeakMap(),f=()=>1;m.getOrInsert(k,f)===f&&m.getOrInsert(k,2)===f&&m.get(k)===f;",
+    "let k=Symbol(),m=new WeakMap();m.getOrInsertComputed(k,()=>1)===1&&m.getOrInsertComputed(k,()=>{throw 1})===1&&m.get(k)===1;",
     "let k={},m=new WeakMap([[k,undefined]]);m.getOrInsert(k,7)===undefined&&m.getOrInsertComputed(k,()=>{throw 1})===undefined;",
     "let k={},m=new WeakMap(),calls=0;let v=m.getOrInsertComputed(k,function(key){'use strict';calls++;if(this!==undefined||key!==k)throw 1;return 7});v===7&&calls===1&&m.get(k)===7;",
     "let k={},m=new WeakMap();m.getOrInsertComputed(k,()=>{})===undefined&&m.has(k)&&m.getOrInsert(k,7)===undefined;",
@@ -46,14 +48,6 @@ for (const name of ["getOrInsert", "getOrInsertComputed"]) {
         ) {
             throw new Error(source);
         }
-    }
-    const symbol = run("new WeakMap()." + name + "(Symbol(),()=>1);");
-    if (
-        symbol.type !== "throw" ||
-        symbol.origin.kind !== "unsupported-operation" ||
-        symbol.origin.capabilityCode !== "runtime.weak-symbol-key"
-    ) {
-        throw new Error("symbol " + name);
     }
 }
 const bounded = run("new WeakMap().getOrInsertComputed({},()=>{while(true){}});", 300);

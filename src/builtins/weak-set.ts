@@ -4,12 +4,12 @@ import type { Realm } from "../realm.js";
 import {
     languageFailure,
     normal,
-    unsupportedFailure,
     UNDEFINED,
     type Value,
     type ValueCompletion,
 } from "../runtime.js";
-import { keyForSymbol, wellKnownToStringTag } from "../symbols.js";
+import { wellKnownToStringTag } from "../symbols.js";
+import { weakCollectionKey } from "../weak-keyed-collection.js";
 import { GuestWeakSet } from "../weak-set-object.js";
 
 export function registerWeakSet(realm: Realm): void {
@@ -97,15 +97,8 @@ export function registerWeakSet(realm: Realm): void {
                     );
                 }
                 const value = args.length === 0 ? UNDEFINED : args[0];
-                if (value.kind === "symbol" && keyForSymbol(value.value) === undefined) {
-                    return unsupportedFailure(
-                        "runtime.weak-symbol-key",
-                        "TypeError",
-                        "weak symbol keys require native ownership support",
-                        loc,
-                    );
-                }
-                if (value.kind !== "object") {
+                const identity = weakCollectionKey(value);
+                if (identity === null) {
                     if (name === "add") {
                         return languageFailure(
                             context.realm,
@@ -123,11 +116,11 @@ export function registerWeakSet(realm: Realm): void {
                 const set = receiver.object.data;
                 switch (name) {
                     case "has":
-                        return normal({ kind: "boolean", value: set.has(value.object) });
+                        return normal({ kind: "boolean", value: set.has(identity) });
                     case "delete":
-                        return normal({ kind: "boolean", value: set.delete(value.object) });
+                        return normal({ kind: "boolean", value: set.delete(identity) });
                     case "add":
-                        set.set(value.object, true);
+                        set.set(identity, true);
                         return normal(receiver);
                 }
             },

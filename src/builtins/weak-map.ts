@@ -4,12 +4,12 @@ import type { Realm } from "../realm.js";
 import {
     languageFailure,
     normal,
-    unsupportedFailure,
     UNDEFINED,
     type Value,
     type ValueCompletion,
 } from "../runtime.js";
-import { keyForSymbol, wellKnownToStringTag } from "../symbols.js";
+import { wellKnownToStringTag } from "../symbols.js";
+import { weakCollectionKey } from "../weak-keyed-collection.js";
 import { GuestWeakMap } from "../weak-map-object.js";
 
 export function registerWeakMap(realm: Realm): void {
@@ -95,15 +95,8 @@ export function registerWeakMap(realm: Realm): void {
                     );
                 }
                 const key = args.length === 0 ? UNDEFINED : args[0];
-                if (key.kind === "symbol" && keyForSymbol(key.value) === undefined) {
-                    return unsupportedFailure(
-                        "runtime.weak-symbol-key",
-                        "TypeError",
-                        "weak symbol keys require native ownership support",
-                        loc,
-                    );
-                }
-                if (key.kind !== "object") {
+                const identity = weakCollectionKey(key);
+                if (identity === null) {
                     if (name === "get") {
                         return normal();
                     }
@@ -131,17 +124,17 @@ export function registerWeakMap(realm: Realm): void {
                 const map = receiver.object.data;
                 switch (name) {
                     case "get":
-                        return normal(map.get(key.object) ?? UNDEFINED);
+                        return normal(map.get(identity) ?? UNDEFINED);
                     case "has":
-                        return normal({ kind: "boolean", value: map.has(key.object) });
+                        return normal({ kind: "boolean", value: map.has(identity) });
                     case "delete":
-                        return normal({ kind: "boolean", value: map.delete(key.object) });
+                        return normal({ kind: "boolean", value: map.delete(identity) });
                     case "set":
-                        map.set(key.object, supplied);
+                        map.set(identity, supplied);
                         return normal(receiver);
                     case "getOrInsert":
                     case "getOrInsertComputed": {
-                        const existing = map.get(key.object);
+                        const existing = map.get(identity);
                         if (existing !== undefined) {
                             return normal(existing);
                         }
@@ -157,7 +150,7 @@ export function registerWeakMap(realm: Realm): void {
                         if (insertion.type === "throw") {
                             return insertion;
                         }
-                        map.set(key.object, value);
+                        map.set(identity, value);
                         return normal(value);
                     }
                 }
