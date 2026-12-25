@@ -23,11 +23,10 @@ growable SharedArrayBuffers. The [module host](docs/usage.md#modules) supports
 deferred evaluation and imports of JSON, text and raw bytes. The Test262 runner
 also supports async completion, cross-Realm evaluation and buffer detachment.
 
-The latest full **Windows x64 native** Test262 run (2026-12-06, source `618e2182`)
-passed **92,459 / 103,352 variants (89.46%)**, including skips in the denominator.
-Conformance remains incomplete, with 0 driver crashes in this run. The
-[current support tables and limitations](docs/test262.md) report every outcome
-by API and language area; this score does not describe older release binaries.
+The full **macOS arm64 native** Test262 run (2026-12-25, source `4ba929dd`)
+passed **93,898 / 103,352 variants (90.85%)**, including skips in the denominator.
+The [support tables and limitations](docs/test262.md) report every outcome
+by API and language area. This score describes the measured source revision.
 
 ## Try Rift
 

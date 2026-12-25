@@ -1,114 +1,120 @@
-# JavaScript support: current Test262 results
+# JavaScript support and Test262 results
 
-**92,459 / 103,352 variants passed (89.46%) on 2026-12-06.**
-This is the latest full local measurement of Rift source revision `618e2182`, using the Windows x64 native driver.
-It does not establish complete ECMAScript support, a Node-lane conformance score,
-or the capabilities of older downloadable previews. The [feature table](architecture.md#supported-features-and-limits)
-describes implemented functionality and its limits.
+Rift passed **93,898 / 103,352 variants (90.85%)** on 2026-12-25. This full native run
+measured revision `4ba929dd` on macOS arm64. The [feature table](architecture.md#supported-features-and-limits)
+describes the current source. The results below apply to the measured revision,
+host profile and corpus. Older downloadable previews have different capabilities.
 
 ## At a glance
 
 All **53,795 discovered files** and **103,352 variants** were selected.
-Strict and sloppy modes can produce separate variants. Skips stay in the denominator;
-there are **0 unknown-variant input files**. The corpus includes staging and
-proposal tests, so this percentage is not a stable score for an ECMAScript edition.
+Strict and sloppy modes can produce separate variants. Skips stay in the denominator.
+There were no unknown-variant input files. The corpus includes staging and proposal
+tests, so the score does not establish conformance to a particular ECMAScript edition.
 
 | Corpus area | Pass / all | Passed / total |
 | --- | ---: | ---: |
 | annexB | 94.4% | 1,300 / 1,377 |
-| built-ins | 93.9% | 44,535 / 47,453 |
+| built-ins | 96.1% | 45,587 / 47,453 |
 | harness | 95.7% | 224 / 234 |
 | intl402 | 0.0% | 0 / 6,788 |
-| language | 98.1% | 43,862 / 44,709 |
-| staging | 90.9% | 2,538 / 2,791 |
+| language | 99.0% | 44,247 / 44,709 |
+| staging | 91.0% | 2,540 / 2,791 |
 
 | Outcome | Variants | Share of all variants |
 | --- | ---: | ---: |
-| pass | 92,459 | 89.46% |
-| fail | 278 | 0.27% |
-| unsupported | 857 | 0.83% |
-| skip | 8,301 | 8.03% |
-| resource-limit | 1,457 | 1.41% |
+| pass | 93,898 | 90.85% |
+| fail | 170 | 0.16% |
+| unsupported | 482 | 0.47% |
+| skip | 7,323 | 7.09% |
+| resource-limit | 1,479 | 1.43% |
+| timeout | 0 | 0.00% |
+| output-limit | 0 | 0.00% |
+| input-error | 0 | 0.00% |
 | harness-error | 0 | 0.00% |
 | crash | 0 | 0.00% |
+| cancelled | 0 | 0.00% |
 
-Pass means the expected result was met, including expected negative-test errors.
-Fail means an attempted test did not meet its expectation. Unsupported means
-the interpreter explicitly rejected a capability. Skipped tests were not executed
-and establish neither support nor a semantic failure.
+A pass includes a negative test that produced the required error in the expected
+phase. A failure means an attempted test missed its expectation. Unsupported
+operations and resource stops have separate outcomes. A skip records an
+unexecuted test. The runner exited with code 1. All variants completed with
+zero driver crashes and zero harness errors.
 
-The report has **exit code 1**, with **0 driver crashes** and **0 harness errors**.
-All selected variants completed. Remaining semantic failures, unsupported cases and
-resource stops mean this is not a clean full-suite pass.
+The [resource-limit investigation](test262-resource-limits.md) describes an
+earlier run. Results obtained with larger budgets are excluded from this score.
 
-The [resource-limit investigation](test262-resource-limits.md) groups the remaining
-guards and records larger-budget diagnostics separately from this score.
+## Shared memory, immutable buffers and imports (2026-12-25)
 
-## Async arrays, joint iterators and additional built-ins (2026-12-06)
+The runner now attempts SharedArrayBuffer, Atomics and `CanBlockIsFalse`
+tests. Rift provides a single non-blocking agent. Tests that require additional
+agents or blocking still have explicit skips. The module host now supports
+byte imports and deferred evaluation.
 
-The full run adds **664 passing variants (+0.64 percentage points)** over
-revision `9535b845`, with **zero pass regressions**. All variant identities, source
-hashes, input snapshots, execution limits and feature policy match. See the
-[comparison data](data/test262-api-summary.json).
+| Test paths | Passed | Total |
+| --- | ---: | ---: |
+| Array | 6,075 | 6,119 |
+| ArrayBuffer, DataView, TypedArray, TypedArrayConstructors and Uint8Array | 5,870 | 6,038 |
+| SharedArrayBuffer and Atomics | 746 | 986 |
+| Byte imports | 5 | 5 |
+| Deferred imports | 385 | 386 |
 
-| Implemented unit | Newly passing variants |
-| --- | ---: |
-| Array.fromAsync | 186 |
-| Iterator.concat, zip and zipKeyed | 216 |
-| Promise.allKeyed and allSettledKeyed | 174 |
-| Error.prototype.stack | 68 |
-| Math.sumPrecise | 20 |
+These are subsets of the full run. The built-in rows include all tests under
+the named directories. Import rows use paths containing `import-bytes` or
+`import-defer`, including dynamic imports.
 
-Twelve joint-iterator variants now reach resource guards instead of failing. All
-twelve pass in separate larger-budget diagnostics; those passes are excluded from
-this score. The [resource audit](test262-resource-limits.md) records the evidence.
-Error stack strings capture the guest creation site; full call chains and async
-ancestry remain outside the implementation's scope.
+The two unsupported Atomics variants require a finite wait timeout. The
+remaining deferred-import failure checks private-field initialization on a
+non-extensible object. The measured run predates subsequent fixes to failure
+locations, duplicate module resolution and missing byte snapshots.
 
-The fresh native driver passed static-only compilation, separate zero-dynamic
-coverage and all 24 assertion, async and module harness controls. The full Node
-guest suite initially passed **1,056/1,060 cases with no skips**. Its four
-failures were stale Array constructor and Error prototype inventories; after adding the new
-properties to the explicit assertions, all four affected cases passed focused
-Node/native reruns. The full Node suite was not repeated after those test-only
-corrections. Each new API also has a passing focused Node/native driver. Guest Intl
-and non-ISO Temporal integration remain unfinished; all 6,788 intl402 variants
-remain explicitly skipped. The subsequent inventory correction changes tests only;
-the semantic source is identical to the measured revision.
+The Test262 typed-array helper detects `transferToImmutable` and adds a ninth
+constructor argument factory. This expands the work inside existing variants.
+Four previously passing variants reached the unchanged 100,000-step limit.
+They are the strict modes of `filter/callbackfn-called-before-ctor.js` and
+`filter/callbackfn-called-before-species.js`, and both modes of
+`OwnPropertyKeys/integer-indexes.js`. The two non-strict filter variants
+already reached that limit on the original engine.
+
+All six passed a separate diagnostic at 200,000 steps with the same native
+driver, frozen inputs, expected results and other limits. All 24 harness
+controls passed before that probe. The published score counts all six as
+resource limits.
 
 ## Time and reproducibility
 
 | Measurement | Wall time |
 | --- | ---: |
-| Total runner time | 729.6 seconds |
-| Native driver build and coverage | 21.0 seconds |
-| Variant execution | 613.6 seconds |
+| Total runner time | 883.8 seconds |
+| Native driver build and coverage | 136.3 seconds |
+| Variant execution | 655.4 seconds |
 
-- Test262 revision: [`2e58f87d`](https://github.com/tc39/test262/commit/2e58f87d8350ad51224617a041c6e041d52f8444), clean checkout.
-- Windows x64, Node v26.13.0, **8 workers**; command: `npm run test262 -- --jobs 8`.
-- No filter; unchanged feature policy; 100,000 steps, 64 calls, parse depth 128,
-  evaluation depth 256, 100,000 source units, 10,000 ms deadline and 1 MiB output cap per variant.
-- Pinned compiler, static-only build, separate zero-dynamic coverage and all 24 assertion/async/module controls passed.
+- [Test262 revision 2e58f87d](https://github.com/tc39/test262/commit/2e58f87d8350ad51224617a041c6e041d52f8444) from a clean checkout.
+- Apple M1, macOS arm64, Node v26.10.0 and 7 workers.
+- `npm run test262 -- --jobs 7 --corpus ../test262` with the default feature policy and no filter.
+- Per variant, 100,000 steps, 64 calls, parse depth 128, evaluation depth 256,
+  100,000 source units, a 10,000 ms deadline and a 1 MiB output cap.
+- The pinned compiler passed static-only compilation and separate zero-dynamic
+  coverage. All 24 assertion, async and module harness controls passed.
 
-Other validation ran concurrently. This is one run, not a benchmark average;
-timing is not a performance comparison. The [current JSON summary](data/test262-summary.json)
-records counts, groups, limits, policy, environment and report/driver hashes. The raw
-report remains local at `build/test262-runs/run-UtfRxB/report.json`; no archive for this run is
-published. The [November 22 snapshot](test262-2026-11-22.md) is historical.
+Other validation ran concurrently. Use these timings only as a record of this run.
+The [JSON summary](data/test262-summary.json) records counts, groups, execution
+limits, policy, environment and hashes. The raw report is local at
+`build/test262-runs/run-O6EBr5/report.json`.
 
 ## Results by API
 
-Pass / all includes skips. A 100% row applies only to this corpus and profile;
-a 0% row consisting entirely of skips is untested. Limits combines resource,
-wall-time and output limits. Errors combines input/harness errors, crashes and
-cancellations; the JSON retains separate categories.
+Pass / all includes skips. A 100% row applies only to this corpus and profile.
+A row consisting entirely of skips is untested. Limits combines resource,
+wall-time and output limits. Errors combines input and harness errors, crashes
+and cancellations. The JSON retains separate categories.
 
 | Area | Pass / all | Pass | Fail | Skip | Unsupported | Limits | Errors |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | AbstractModuleSource | 0.0% | 0 | 0 | 8 | 0 | 0 | 0 |
 | AggregateError | 100.0% | 50 | 0 | 0 | 0 | 0 | 0 |
 | Array | 99.3% | 6,075 | 0 | 0 | 0 | 44 | 0 |
-| ArrayBuffer | 83.7% | 370 | 48 | 24 | 0 | 0 | 0 |
+| ArrayBuffer | 99.5% | 440 | 0 | 0 | 0 | 2 | 0 |
 | ArrayIteratorPrototype | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
 | AsyncDisposableStack | 100.0% | 208 | 0 | 0 | 0 | 0 | 0 |
 | AsyncFromSyncIteratorPrototype | 100.0% | 76 | 0 | 0 | 0 | 0 | 0 |
@@ -116,10 +122,10 @@ cancellations; the JSON retains separate categories.
 | AsyncGeneratorFunction | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
 | AsyncGeneratorPrototype | 100.0% | 96 | 0 | 0 | 0 | 0 | 0 |
 | AsyncIteratorPrototype | 100.0% | 26 | 0 | 0 | 0 | 0 | 0 |
-| Atomics | 0.0% | 0 | 10 | 768 | 0 | 0 | 0 |
+| Atomics | 69.2% | 538 | 0 | 238 | 2 | 0 | 0 |
 | BigInt | 97.4% | 150 | 0 | 0 | 0 | 4 | 0 |
 | Boolean | 100.0% | 101 | 0 | 0 | 0 | 0 | 0 |
-| DataView | 91.1% | 1,020 | 22 | 78 | 0 | 0 | 0 |
+| DataView | 100.0% | 1,120 | 0 | 0 | 0 | 0 | 0 |
 | Date | 100.0% | 1,220 | 0 | 0 | 0 | 0 | 0 |
 | decodeURI | 70.9% | 78 | 0 | 0 | 0 | 32 | 0 |
 | decodeURIComponent | 71.4% | 80 | 0 | 0 | 0 | 32 | 0 |
@@ -144,7 +150,7 @@ cancellations; the JSON retains separate categories.
 | NaN | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
 | NativeErrors | 100.0% | 188 | 0 | 0 | 0 | 0 | 0 |
 | Number | 99.7% | 678 | 2 | 0 | 0 | 0 | 0 |
-| Object | 99.9% | 6,792 | 0 | 6 | 0 | 4 | 0 |
+| Object | 99.9% | 6,794 | 0 | 4 | 0 | 4 | 0 |
 | parseFloat | 98.1% | 106 | 0 | 0 | 0 | 2 | 0 |
 | parseInt | 94.5% | 104 | 0 | 0 | 0 | 6 | 0 |
 | Promise | 100.0% | 1,458 | 0 | 0 | 0 | 0 | 0 |
@@ -155,16 +161,16 @@ cancellations; the JSON retains separate categories.
 | Set | 99.7% | 762 | 0 | 2 | 0 | 0 | 0 |
 | SetIteratorPrototype | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
 | ShadowRealm | 0.0% | 0 | 124 | 0 | 0 | 0 | 0 |
-| SharedArrayBuffer | 0.0% | 0 | 0 | 208 | 0 | 0 | 0 |
+| SharedArrayBuffer | 100.0% | 208 | 0 | 0 | 0 | 0 | 0 |
 | String | 99.9% | 2,441 | 0 | 0 | 0 | 2 | 0 |
 | StringIteratorPrototype | 100.0% | 14 | 0 | 0 | 0 | 0 | 0 |
 | SuppressedError | 100.0% | 44 | 0 | 0 | 0 | 0 | 0 |
 | Symbol | 100.0% | 192 | 0 | 0 | 0 | 0 | 0 |
 | Temporal | 99.8% | 9,214 | 0 | 0 | 0 | 18 | 0 |
 | ThrowTypeError | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
-| TypedArray | 93.8% | 2,712 | 16 | 14 | 0 | 148 | 0 |
-| TypedArrayConstructors | 91.8% | 1,328 | 4 | 108 | 0 | 6 | 0 |
-| Uint8Array | 97.1% | 136 | 4 | 0 | 0 | 0 | 0 |
+| TypedArray | 94.6% | 2,734 | 0 | 0 | 0 | 156 | 0 |
+| TypedArrayConstructors | 99.3% | 1,436 | 0 | 0 | 0 | 10 | 0 |
+| Uint8Array | 100.0% | 140 | 0 | 0 | 0 | 0 | 0 |
 | undefined | 100.0% | 12 | 0 | 0 | 0 | 0 | 0 |
 | WeakMap | 88.3% | 248 | 0 | 0 | 33 | 0 | 0 |
 | WeakRef | 0.0% | 0 | 0 | 58 | 0 | 0 | 0 |
@@ -173,7 +179,7 @@ cancellations; the JSON retains separate categories.
 ## Results by language area
 
 <details>
-<summary>Expand language, Annex B, Intl, harness and staging details (2026-12-04)</summary>
+<summary>Expand language, Annex B, Intl, harness and staging details (2026-12-25)</summary>
 
 | Area | Pass / all | Pass | Fail | Skip | Unsupported | Limits | Errors |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -214,7 +220,7 @@ cancellations; the JSON retains separate categories.
 | expressions/array | 100.0% | 104 | 0 | 0 | 0 | 0 | 0 |
 | expressions/arrow-function | 100.0% | 643 | 0 | 0 | 0 | 0 | 0 |
 | expressions/assignment | 100.0% | 850 | 0 | 0 | 0 | 0 | 0 |
-| expressions/assignmenttargettype | 99.4% | 623 | 0 | 0 | 4 | 0 | 0 |
+| expressions/assignmenttargettype | 99.7% | 625 | 0 | 0 | 2 | 0 | 0 |
 | expressions/async-arrow-function | 100.0% | 110 | 0 | 0 | 0 | 0 | 0 |
 | expressions/async-function | 100.0% | 161 | 0 | 0 | 0 | 0 | 0 |
 | expressions/async-generator | 100.0% | 1,212 | 0 | 0 | 0 | 0 | 0 |
@@ -224,7 +230,7 @@ cancellations; the JSON retains separate categories.
 | expressions/bitwise-or | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
 | expressions/bitwise-xor | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
 | expressions/call | 96.5% | 165 | 0 | 0 | 0 | 6 | 0 |
-| expressions/class | 99.8% | 8,108 | 0 | 4 | 15 | 0 | 0 |
+| expressions/class | 99.8% | 8,110 | 0 | 2 | 15 | 0 | 0 |
 | expressions/coalesce | 95.7% | 44 | 0 | 0 | 0 | 2 | 0 |
 | expressions/comma | 90.9% | 10 | 0 | 0 | 0 | 1 | 0 |
 | expressions/compound-assignment | 100.0% | 788 | 0 | 0 | 0 | 0 | 0 |
@@ -233,7 +239,7 @@ cancellations; the JSON retains separate categories.
 | expressions/delete | 100.0% | 103 | 0 | 0 | 0 | 0 | 0 |
 | expressions/division | 97.8% | 87 | 0 | 0 | 0 | 2 | 0 |
 | expressions/does-not-equals | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
-| expressions/dynamic-import | 67.6% | 1,285 | 0 | 0 | 613 | 2 | 0 |
+| expressions/dynamic-import | 82.2% | 1,562 | 0 | 0 | 336 | 2 | 0 |
 | expressions/equals | 100.0% | 93 | 0 | 0 | 0 | 0 | 0 |
 | expressions/exponentiation | 100.0% | 88 | 0 | 0 | 0 | 0 | 0 |
 | expressions/function | 100.0% | 484 | 0 | 0 | 0 | 0 | 0 |
@@ -283,7 +289,7 @@ cancellations; the JSON retains separate categories.
 | global-code | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
 | identifier-resolution | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
 | identifiers | 98.1% | 525 | 0 | 0 | 0 | 10 | 0 |
-| import | 23.7% | 32 | 5 | 0 | 98 | 0 | 0 |
+| import | 99.3% | 134 | 1 | 0 | 0 | 0 | 0 |
 | keywords | 100.0% | 50 | 0 | 0 | 0 | 0 | 0 |
 | line-terminators | 100.0% | 82 | 0 | 0 | 0 | 0 | 0 |
 | literals | 99.2% | 1,033 | 0 | 0 | 0 | 8 | 0 |
@@ -298,7 +304,7 @@ cancellations; the JSON retains separate categories.
 | statements/await-using | 100.0% | 188 | 0 | 0 | 0 | 0 | 0 |
 | statements/block | 95.0% | 38 | 0 | 0 | 0 | 2 | 0 |
 | statements/break | 100.0% | 40 | 0 | 0 | 0 | 0 | 0 |
-| statements/class | 99.7% | 8,737 | 2 | 4 | 23 | 0 | 0 |
+| statements/class | 99.7% | 8,739 | 2 | 2 | 23 | 0 | 0 |
 | statements/const | 100.0% | 271 | 0 | 0 | 0 | 0 | 0 |
 | statements/continue | 100.0% | 48 | 0 | 0 | 0 | 0 | 0 |
 | statements/debugger | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
@@ -325,11 +331,11 @@ cancellations; the JSON retains separate categories.
 | types | 100.0% | 211 | 0 | 0 | 0 | 0 | 0 |
 | white-space | 100.0% | 134 | 0 | 0 | 0 | 0 | 0 |
 | staging | 100.0% | 8 | 0 | 0 | 0 | 0 | 0 |
-| staging/built-ins | 62.5% | 10 | 0 | 6 | 0 | 0 | 0 |
+| staging/built-ins | 100.0% | 16 | 0 | 0 | 0 | 0 | 0 |
 | staging/decorators | 71.4% | 10 | 0 | 0 | 4 | 0 | 0 |
 | staging/explicit-resource-management | 100.0% | 105 | 0 | 0 | 0 | 0 | 0 |
 | staging/set-methods | 100.0% | 6 | 0 | 0 | 0 | 0 | 0 |
-| staging/sm | 90.9% | 2,392 | 17 | 46 | 45 | 131 | 0 |
+| staging/sm | 90.8% | 2,388 | 17 | 42 | 45 | 139 | 0 |
 | staging/source-phase-imports | 0.0% | 0 | 0 | 2 | 2 | 0 | 0 |
 | staging/Temporal | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
 | staging/top-level-await | 100.0% | 1 | 0 | 0 | 0 | 0 | 0 |
@@ -339,18 +345,14 @@ cancellations; the JSON retains separate categories.
 
 ## Why tests were skipped
 
-Async completion and the supported Test262 realm/buffer services are enabled.
-Remaining skips cover unsupported profiles and features, including host services
-that require agents or collection, and non-async tests using `$DONE`.
-See the [runner guide](../tools/test262/README.md).
+The runner supports async completion and the Realm and buffer services
+described in the [runner guide](../tools/test262/README.md). The table reports
+the first recorded reason for each skip.
 
 | Recorded reason | Variants |
 | --- | ---: |
 | feature:IsHTMLDDA: the host does not provide IsHTMLDDA | 84 |
-| profile:test262-host-services | 49 |
-| feature:SharedArrayBuffer: shared memory is not implemented | 606 |
-| feature:Atomics: agent and shared-memory services are not implemented | 592 |
-| profile:CanBlockIsFalse | 4 |
+| profile:test262-host-services | 273 |
 | profile:CanBlockIsTrue | 14 |
 | feature:FinalizationRegistry: finalization host jobs are not implemented | 96 |
 | feature:WeakRef: weak-reference host jobs are not implemented | 68 |
@@ -365,6 +367,38 @@ row, outcomes and skip reasons from that same report, and update this page and
 Keep historical comparisons dated and distinguish source results from release binaries.
 
 ## Historical implementation comparisons
+
+### Async arrays, joint iterators and additional built-ins (2026-12-06)
+
+The [December 6 run](data/test262-summary-2026-12-06.json) adds **664 passing variants (+0.64 percentage points)** over
+revision `9535b845`, with **zero pass regressions**. All variant identities, source
+hashes, input snapshots, execution limits and feature policy match. See the
+[comparison data](data/test262-api-summary.json).
+
+| Implemented unit | Newly passing variants |
+| --- | ---: |
+| Array.fromAsync | 186 |
+| Iterator.concat, zip and zipKeyed | 216 |
+| Promise.allKeyed and allSettledKeyed | 174 |
+| Error.prototype.stack | 68 |
+| Math.sumPrecise | 20 |
+
+Twelve joint-iterator variants now reach resource guards instead of failing. All
+twelve pass in separate larger-budget diagnostics; those passes are excluded from
+this score. The [resource audit](test262-resource-limits.md) records the evidence.
+Error stack strings capture the guest creation site; full call chains and async
+ancestry remain outside the implementation's scope.
+
+The fresh native driver passed static-only compilation, separate zero-dynamic
+coverage and all 24 assertion, async and module harness controls. The full Node
+guest suite initially passed **1,056/1,060 cases with no skips**. Its four
+failures were stale Array constructor and Error prototype inventories; after adding the new
+properties to the explicit assertions, all four affected cases passed focused
+Node/native reruns. The full Node suite was not repeated after those test-only
+corrections. Each new API also has a passing focused Node/native driver. Guest Intl
+and non-ISO Temporal integration remain unfinished; all 6,788 intl402 variants
+remain explicitly skipped. The subsequent inventory correction changes tests only;
+the semantic source is identical to the measured revision.
 
 ### Script, RegExp and module integration (2026-12-06)
 

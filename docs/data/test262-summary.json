@@ -1,20 +1,22 @@
 {
-  "date": "2026-12-06",
-  "riftRevision": "618e21822ff0a8c40c3aa439db0e315022e1676c",
+  "date": "2026-12-25",
+  "riftRevision": "4ba929dd1bf0aa2e6b82e4f5077000136f6f7dff",
   "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
-  "reportSha256": "071737ea563aeafa44a73a2b4106193c5aab110863655f455e25e7c151ac9d91",
-  "selectionSha256": "95e99e123fec5a2c7f160698e14f2955afda5f3704b05a03e62b56e5a39731d4",
-  "driverSha256": "a661571efe5d140a50cce1ca8d54dbc39345ee0b8afb1e762ba24850655ab24f",
+  "reportSha256": "eb4d2b8538a74c0c2f9902e7e8705aaa028b4a9f9a13e8cda015d5c2e4f42123",
+  "selectionSha256": "61cafd97c0d5038f590355c9ea7a110fa672d861b3125b078b46d900cb139276",
+  "driverSha256": "1f24a99d29d37c028a0256ea71857e950bcbbc264bd01f88a6734700fd819c62",
+  "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+  "moduleInputFiles": 54153,
   "environment": {
-    "platform": "win32",
-    "arch": "x64",
-    "osRelease": "10.0.26300",
-    "cpu": "13th Gen Intel(R) Core(TM) i7-13700K",
-    "logicalCPUs": 24,
-    "node": "v26.13.0"
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M1",
+    "logicalCPUs": 8,
+    "node": "v26.10.0"
   },
-  "command": "npm run test262 -- --jobs 8",
-  "jobs": 8,
+  "command": "npm run test262 -- --jobs 7 --corpus ../test262",
+  "jobs": 7,
   "limits": {
     "sourceUnits": 100000,
     "parseDepth": 128,
@@ -26,36 +28,31 @@
   },
   "policy": {
     "features": {
-      "SharedArrayBuffer": "shared memory is not implemented",
-      "Atomics": "agent and shared-memory services are not implemented",
       "WeakRef": "weak-reference host jobs are not implemented",
       "FinalizationRegistry": "finalization host jobs are not implemented",
       "IsHTMLDDA": "the host does not provide IsHTMLDDA"
     }
   },
   "timing": {
-    "totalMs": 729600.3603000001,
-    "buildMs": 20968.183399999994,
-    "executionMs": 613597.6744
+    "totalMs": 883823.31225,
+    "buildMs": 136338.98387500003,
+    "executionMs": 655377.004958
   },
   "discoveredFiles": 53795,
   "selectedFiles": 53795,
   "knownVariants": 103352,
   "unknownVariantFiles": 0,
   "counts": {
-    "skip": 8301,
-    "pass": 92459,
-    "resource-limit": 1457,
-    "fail": 278,
-    "unsupported": 857
+    "skip": 7323,
+    "pass": 93898,
+    "resource-limit": 1479,
+    "fail": 170,
+    "unsupported": 482
   },
   "exitCode": 1,
   "skips": {
     "feature:IsHTMLDDA: the host does not provide IsHTMLDDA": 84,
-    "profile:test262-host-services": 49,
-    "feature:SharedArrayBuffer: shared memory is not implemented": 606,
-    "feature:Atomics: agent and shared-memory services are not implemented": 592,
-    "profile:CanBlockIsFalse": 4,
+    "profile:test262-host-services": 273,
     "profile:CanBlockIsTrue": 14,
     "feature:FinalizationRegistry: finalization host jobs are not implemented": 96,
     "feature:WeakRef: weak-reference host jobs are not implemented": 68,
@@ -106,9 +103,8 @@
       "area": "built-ins/ArrayBuffer",
       "total": 442,
       "counts": {
-        "pass": 370,
-        "skip": 24,
-        "fail": 48
+        "pass": 440,
+        "resource-limit": 2
       }
     },
     {
@@ -164,8 +160,9 @@
       "area": "built-ins/Atomics",
       "total": 778,
       "counts": {
-        "skip": 768,
-        "fail": 10
+        "pass": 538,
+        "skip": 238,
+        "unsupported": 2
       }
     },
     {
@@ -187,9 +184,7 @@
       "area": "built-ins/DataView",
       "total": 1120,
       "counts": {
-        "skip": 78,
-        "pass": 1020,
-        "fail": 22
+        "pass": 1120
       }
     },
     {
@@ -374,9 +369,9 @@
       "area": "built-ins/Object",
       "total": 6802,
       "counts": {
-        "pass": 6792,
+        "pass": 6794,
         "resource-limit": 4,
-        "skip": 6
+        "skip": 4
       }
     },
     {
@@ -457,7 +452,7 @@
       "area": "built-ins/SharedArrayBuffer",
       "total": 208,
       "counts": {
-        "skip": 208
+        "pass": 208
       }
     },
     {
@@ -508,28 +503,23 @@
       "area": "built-ins/TypedArray",
       "total": 2890,
       "counts": {
-        "pass": 2712,
-        "resource-limit": 148,
-        "fail": 16,
-        "skip": 14
+        "pass": 2734,
+        "resource-limit": 156
       }
     },
     {
       "area": "built-ins/TypedArrayConstructors",
       "total": 1446,
       "counts": {
-        "pass": 1328,
-        "skip": 108,
-        "resource-limit": 6,
-        "fail": 4
+        "pass": 1436,
+        "resource-limit": 10
       }
     },
     {
       "area": "built-ins/Uint8Array",
       "total": 140,
       "counts": {
-        "pass": 136,
-        "fail": 4
+        "pass": 140
       }
     },
     {
@@ -815,8 +805,8 @@
       "area": "language/expressions/assignmenttargettype",
       "total": 627,
       "counts": {
-        "pass": 623,
-        "unsupported": 4
+        "pass": 625,
+        "unsupported": 2
       }
     },
     {
@@ -887,9 +877,9 @@
       "area": "language/expressions/class",
       "total": 8127,
       "counts": {
-        "pass": 8108,
+        "pass": 8110,
         "unsupported": 15,
-        "skip": 4
+        "skip": 2
       }
     },
     {
@@ -956,9 +946,9 @@
       "area": "language/expressions/dynamic-import",
       "total": 1900,
       "counts": {
-        "pass": 1285,
+        "pass": 1562,
         "resource-limit": 2,
-        "unsupported": 613
+        "unsupported": 336
       }
     },
     {
@@ -1315,9 +1305,8 @@
       "area": "language/import",
       "total": 135,
       "counts": {
-        "pass": 32,
-        "fail": 5,
-        "unsupported": 98
+        "pass": 134,
+        "fail": 1
       }
     },
     {
@@ -1426,10 +1415,10 @@
       "area": "language/statements/class",
       "total": 8766,
       "counts": {
-        "pass": 8737,
+        "pass": 8739,
         "unsupported": 23,
         "fail": 2,
-        "skip": 4
+        "skip": 2
       }
     },
     {
@@ -1627,8 +1616,7 @@
       "area": "staging/built-ins",
       "total": 16,
       "counts": {
-        "pass": 10,
-        "skip": 6
+        "pass": 16
       }
     },
     {
@@ -1657,11 +1645,11 @@
       "area": "staging/sm",
       "total": 2631,
       "counts": {
-        "pass": 2392,
-        "resource-limit": 131,
+        "pass": 2388,
+        "resource-limit": 139,
         "unsupported": 45,
-        "skip": 46,
-        "fail": 17
+        "fail": 17,
+        "skip": 42
       }
     },
     {
@@ -1709,11 +1697,11 @@
       "area": "built-ins",
       "total": 47453,
       "counts": {
-        "skip": 1370,
-        "pass": 44535,
-        "resource-limit": 1250,
-        "fail": 251,
-        "unsupported": 47
+        "skip": 406,
+        "pass": 45587,
+        "resource-limit": 1264,
+        "unsupported": 49,
+        "fail": 147
       }
     },
     {
@@ -1736,30 +1724,31 @@
       "area": "language",
       "total": 44709,
       "counts": {
-        "pass": 43862,
-        "fail": 9,
+        "pass": 44247,
+        "fail": 5,
         "resource-limit": 68,
-        "unsupported": 759,
-        "skip": 11
+        "unsupported": 382,
+        "skip": 7
       }
     },
     {
       "area": "staging",
       "total": 2791,
       "counts": {
-        "pass": 2538,
-        "skip": 54,
+        "pass": 2540,
         "unsupported": 51,
-        "resource-limit": 131,
-        "fail": 17
+        "resource-limit": 139,
+        "fail": 17,
+        "skip": 44
       }
     }
   ],
   "nativeBuild": {
     "staticOnly": true,
     "zeroDynamicCoverage": true,
-    "verdict": "PASS"
+    "verdict": "PASS",
+    "controlsPassed": 24
   },
-  "rawReportLocalPath": "build/test262-runs/run-UtfRxB/report.json",
-  "rawReportPublication": "Local report; no release asset is linked for this run. The 2026-11-22 evidence release is historical."
+  "rawReportLocalPath": "build/test262-runs/run-O6EBr5/report.json",
+  "rawReportPublication": "The raw report is local. No release asset has been published for this run."
 }

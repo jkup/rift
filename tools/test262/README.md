@@ -1,10 +1,10 @@
 # Test262
 
 The [current full report](../../docs/test262.md) and
-[JSON summary](../../docs/data/test262-summary.json) describe the 2026-12-06 native
-run: **92,459 / 103,352 passing variants (89.46%)**, including skips. Dated
-snapshots and implementation comparisons are historical; a new runner invocation
-writes a local report and does not automatically refresh those documentation files.
+[JSON summary](../../docs/data/test262-summary.json) describe the 2026-12-25 native
+run. Rift passed **93,898 / 103,352 variants (90.85%)**, including skips.
+New invocations write local reports. Refresh the documentation separately
+after verifying the results.
 
 ## Native corpus runner
 
