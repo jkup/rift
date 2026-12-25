@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { prepareIcu4xInputs } from "./icu4x-inputs.mjs";
 import { checkedCommand, sha256 } from "./native-release-support.mjs";
-import { linkerEnvironment } from "./test262/runner-build.mjs";
+import { linkerEnvironment } from "./native-linker.mjs";
 import { scriptcPath } from "./scriptc-path.mjs";
 
 function callback(id) {

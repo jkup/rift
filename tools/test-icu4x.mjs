@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scriptcPath } from "./scriptc-path.mjs";
-import { linkerEnvironment } from "./test262/runner-build.mjs";
+import { linkerEnvironment } from "./native-linker.mjs";
 import { runNativeCommand } from "./native-build-runner.mjs";
 import { probeVerdict } from "./probe-verdict.mjs";
 import { sha256 } from "./native-release-support.mjs";
