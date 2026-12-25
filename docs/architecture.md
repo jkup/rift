@@ -111,11 +111,15 @@ capabilities of their recorded revisions.
 Source size, recursion, execution steps and some operations have explicit limits.
 An unsupported operation or resource stop is distinct from a guest exception.
 
-Known followups include native Number.toPrecision exponential formatting. The Test262
-host tracks dynamically generated sources and realms; the latest full native run has
-0 driver crashes. A passing Node test does not prove native behavior.
-
 ## Number formatting
+
+For explicit precision, `src/number-format.ts` rounds the exact binary64 ratio
+once. Decimal powers such as `1e-21` can represent a value just below the
+written power. The pinned compiler can miss a significant digit if it starts
+with the exponent of that shortest spelling. Rift corrects the exponent by
+exact comparison, rounds ties away from zero, then chooses fixed or exponential
+notation after any carry. This applies to `toPrecision` and `toExponential`
+with explicit digits. Shortest formatting and `toFixed` retain their own paths.
 
 The nondecimal formatter uses exact BigInt remainder and half-gap arithmetic,
 based on Burger and Dybvig's [floating-point printing work](https://doi.org/10.1145/231379.231397).

@@ -80,6 +80,20 @@ const expected = [
 for (let i = 0; i < expressions.length; i++) {
     formatted(expressions[i], expected[i]);
 }
+// A decimal power can denote a binary64 value slightly below that power.
+// Verify both sides of the carry and the change in notation at exponent -6.
+formatted("(1e-21).toPrecision(15)", "1.00000000000000e-21");
+formatted("(1e-21).toPrecision(16)", "9.999999999999999e-22");
+formatted("(-1e-21).toExponential(15)", "-9.999999999999999e-22");
+formatted("(1e-6).toPrecision(16)", "0.000001000000000000000");
+formatted("(1e-6).toPrecision(17)", "9.9999999999999995e-7");
+formatted("(1e23).toPrecision(16)", "9.999999999999999e+22");
+formatted("(1e-323).toExponential(1)", "9.9e-324");
+formatted("(1e-323).toExponential()", "1e-323");
+formatted("(-1.25).toPrecision(2)", "-1.3");
+formatted("(9.5).toPrecision(1)", "1e+1");
+formatted("(9.99).toPrecision(2)", "10");
+formatted("(12.5).toPrecision(5)", "12.500");
 formatted(
     "(0.1).toFixed(100)",
     "0.1000000000000000055511151231257827021181583404541015625000000000000000000000000000000000000000000000",
