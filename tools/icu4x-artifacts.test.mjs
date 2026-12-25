@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { verifiedIcu4x, writeIcu4xBindings } from "./icu4x-artifacts.mjs";
-import { ffiManifest } from "./icu4x-build.mjs";
+import { ffiManifest, icu4xSourceHashes } from "./icu4x-build.mjs";
 import { sha256 } from "./native-release-support.mjs";
 
 async function fixture(t) {
@@ -24,9 +24,8 @@ async function fixture(t) {
         await writeFile(path, bytes);
         artifacts.push({ path, sha256: sha256(bytes) });
     }
-    const report = { version: 1, target, icu4x: "test", ffi, addon, artifacts };
+    const report = { version: 2, target, icu4x: "test", ffi, addon, artifacts };
     const save = () => writeFile(join(directory, "build.json"), JSON.stringify(report));
-    await save();
     await writeFile(
         join(pin, "source.json"),
         JSON.stringify({
@@ -34,6 +33,11 @@ async function fixture(t) {
             libraries: { [target]: { sha256: sha256("test artifact") } },
         }),
     );
+    for (const name of ["bridge.c", "calendar.c", "addon.c"]) {
+        await writeFile(join(pin, name), name);
+    }
+    report.sources = await icu4xSourceHashes(root);
+    await save();
     return { root, report, save };
 }
 
@@ -94,4 +98,21 @@ test("missing ICU4X setup includes an actionable diagnostic", async (t) => {
     const { root, report } = await fixture(t);
     await rm(join(root, "build/icu4x", report.target, "build.json"));
     await assert.rejects(verifiedIcu4x(root), /npm run setup:icu4x/);
+});
+
+test("old or stale ICU4X builds require a fresh setup even when the library version matches", async (t) => {
+    const { root, report, save } = await fixture(t);
+    report.version = 1;
+    await save();
+    await assert.rejects(verifiedIcu4x(root), /Incompatible ICU4X/);
+    report.version = 2;
+    await save();
+    for (const name of ["bridge.c", "calendar.c", "addon.c", "source.json"]) {
+        const path = join(root, "toolchain/icu4x", name);
+        const original = await readFile(path, "utf8");
+        await writeFile(path, original + "\n");
+        await assert.rejects(verifiedIcu4x(root), /sources changed.*setup:icu4x/);
+        await writeFile(path, original);
+    }
+    assert.equal((await verifiedIcu4x(root)).addon, report.addon);
 });

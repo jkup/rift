@@ -37,8 +37,8 @@ Setup downloads only official Unicode ICU4X and Node release artifacts, checking
 every SHA-256 from `source.json` before use. It extracts C declarations and Node
 headers, compiles the bridge and addon with the pinned Zig, and writes the FFI
 manifest and artifact hashes under `build/icu4x/<platform>-<arch>/`. Cached
-downloads are reverified. The probes and optional Test262 profile check the
-platform, pinned library hash, FFI declarations and every recorded artifact
+downloads are reverified. The Node preloader, probes and optional Test262 profile
+check the platform, C sources, input pins, library hash, FFI declarations and artifacts
 before selecting the bindings used by each entry point. Rerun setup after
 changing the bridge or moving a checkout. Rust is not required for this prebuilt-library route.
 

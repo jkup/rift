@@ -48,7 +48,17 @@ export function ffiManifest(directory) {
     };
 }
 
+// A library version alone cannot distinguish two revisions of Rift's C ABI.
+export async function icu4xSourceHashes(root) {
+    const hashes = {};
+    for (const name of ["source.json", "bridge.c", "calendar.c", "addon.c"]) {
+        hashes[name] = sha256(await readFile(join(root, "toolchain/icu4x", name)));
+    }
+    return hashes;
+}
+
 export async function buildIcu4x(root) {
+    const sources = await icu4xSourceHashes(root);
     const inputs = await prepareIcu4xInputs(root);
     const { directory, libraryPath, nodeLibrary, include, nodeInclude } = inputs;
     const { env, zig } = await linkerEnvironment(root, scriptcPath(root));
@@ -108,7 +118,8 @@ export async function buildIcu4x(root) {
         artifacts.push({ path, sha256: sha256(await readFile(path)) });
     }
     const report = {
-        version: 1,
+        version: 2,
+        sources,
         icu4x: inputs.pin.version,
         target: inputs.target,
         zig,
