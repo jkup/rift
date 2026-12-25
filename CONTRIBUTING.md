@@ -66,9 +66,10 @@ parameter. Prefix intentionally unused parameters with `_`.
 
 Oxfmt uses four spaces and a 100-column target without sorting imports. Oxlint
 checks correctness and unsafe typed operations; custom checks enforce semantic
-import boundaries, compiler constraints and structural limits. Generated tables
-and guest fixtures are excluded. Fixtures may contain invalid syntax or pinned
-bytes: do not format them as incidental cleanup.
+import boundaries, compiler constraints and structural limits. The listed Unicode and
+IANA tables and guest fixtures are excluded. Generated locale tables under
+`src/intl/` stay subject to normal checks. Fixtures may contain invalid syntax
+or pinned bytes. Keep them out of incidental cleanup.
 
 Production functions are limited to 100 nonblank, noncomment lines, files to 600,
 and nesting to four levels. Tests and test helpers are exempt from size limits,
@@ -102,5 +103,7 @@ The manually dispatched `Native release` workflow builds Windows x64, Linux x64,
 and macOS arm64/x64 packages and creates a draft preview after all four pass. See
 [native releases](docs/native-releases.md) for its checks and validation scope.
 
-Actions are pinned to commits and have read-only repository permissions. When
-updating an action, verify its upstream release commit and update every job that uses it.
+Actions are pinned to commits. Build and test jobs use read-only repository
+permissions. The native release draft job needs `contents: write` to create the
+draft and upload its assets. When updating an action, verify its upstream
+release commit and update every job that uses it.

@@ -73,8 +73,8 @@ await must settle even when the test has no `async` flag; an unresolved graph
 with an empty queue fails as `pending-module`. Module controls check successful
 linking/top-level await and parse, resolution and runtime failures before tests run.
 
-The host exposes `print`, `$262.createRealm`, `global`, `evalScript`,
-`detachArrayBuffer` and a per-Realm `$262.IsHTMLDDA` object. The last is
+The host exposes `print`, `$262.createRealm`, `$262.global`, `$262.evalScript`,
+`$262.detachArrayBuffer` and a per-Realm `$262.IsHTMLDDA` object. The last is
 callable and implements the Annex B exceptions for boolean conversion,
 `typeof` and loose equality with null or undefined.
 ShadowRealm evaluation and module imports share the caller's execution limits.

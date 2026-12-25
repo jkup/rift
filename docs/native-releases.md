@@ -9,10 +9,9 @@ available platforms. Drafts are visible only to repository collaborators.
 Release capabilities belong to the source revision recorded in each archive's
 `manifest.json`. The README currently links the **2026-11-20.4 historical preview**,
 which predates ArrayBuffer, DataView, typed arrays and async Test262 completion.
-The current source's **80.78% Test262 result (2026-12-04)** does not apply to those
-downloads. See the [current report](test262.md) and [source instructions](../README.md#run-from-source)
-for the new feature set. A source change or documentation update does not rebuild
-or republish existing release assets.
+The [current Test262 report](test262.md) applies to the source revision it names.
+[Build from source](../README.md#run-from-source) for newer features. Published
+archives stay unchanged when the source or documentation changes.
 
 ## Download and run
 
@@ -79,7 +78,7 @@ The version is a filename-safe label; packaging does not create a tag or publish
 anything. An optional second argument chooses the output directory. Existing
 release assets are never overwritten. The default output is `build/releases/`:
 
-- A ZIP (Windows) or compressed tar archive (Linux), containing the executable,
+- A ZIP (Windows) or compressed tar archive (Linux and macOS), containing the executable,
   counter example, documentation, licenses and `manifest.json`.
 - An archive `.sha256` file.
 - A platform-specific JSON report with compiler, coverage and smoke-test results.

@@ -40,9 +40,10 @@ simpler code must still preserve JavaScript's behavior and evaluation order.
 | `src/time-zone/` | Zone lookup, local-time resolution, recurrence rules and generated IANA tables. |
 | `src/unicode/` | Generated identifier, property and case-fold tables. |
 
-Generated tables retain their provenance and licenses under `docs/data/`. Their
-exact paths are excluded from formatting; the surrounding handwritten modules
-remain subject to the normal checks. Regenerate data with the tools under `tools/`.
+See `docs/data/` and the [ICU4X guide](../toolchain/icu4x/README.md) for
+data provenance and licenses. Only the listed Unicode and IANA tables have
+formatting exclusions. Locale tables under `src/intl/` use the regular checks.
+Regenerate data with the scripts under `tools/`.
 
 Mutable guest state belongs to a Realm. Guest throw, return, break and continue
 use completion records. Host exceptions indicate an implementation fault. I/O

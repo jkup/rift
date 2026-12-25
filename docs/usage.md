@@ -205,8 +205,9 @@ increment(41); // 42
 
 A returned object that is not callable causes a TypeError. Calling a wrapped
 function applies the same rule to the receiver, arguments and result.
-`child.importValue("./counter.mjs", "increment")` resolves through the host
-of the calling source and uses the child's separate module cache. The child
+With the module host above, `child.importValue("./counter.mjs", "next")`
+returns a promise for the wrapped export. The embedding must drain guest jobs.
+Resolution uses the caller's host and the child's separate module cache. The child
 shares the execution budget. Test262 harness globals stay in the parent.
 
 ## Validation

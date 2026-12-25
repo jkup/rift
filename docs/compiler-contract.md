@@ -33,7 +33,7 @@ timing. Inspect both the execution results and the dynamic tier in
 `build/probe-results.json`. An upstream compiler may print the expected values
 while using runtime-typed storage. Keep the pinned patch until the candidate
 also passes the full probe suite, the CLI coverage gate and the weak collection
-guest tests on supported platforms.
+guest tests (`npm run test:guest:native -- weak-collections`) on supported platforms.
 
 Semantic changes still need expected-result tests under both hosts. Some
 compiler bugs produce fully static code with incorrect behavior.
