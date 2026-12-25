@@ -109,6 +109,13 @@ checkout and platform. Both compilation and coverage use the same verified
 binding. Reports identify the profile, ICU4X version, binding hash and
 executable hash. Compare runs with matching profiles and selection only.
 
+The [native locale report](../../docs/data/test262-locale-summary.json)
+records the run at `ba552e89` on macOS arm64 with ICU4X 2.4.0. Of 6,788
+selected Intl variants, the profile attempted 456. It passed 424, reached
+the step limit on 26 and failed six tests that depend on `Intl.NumberFormat`
+or `Intl.Collator`. The remaining 6,332 were skipped. The full default
+profile score is independent of this run.
+
 ## Results
 
 Each run writes `build/test262-runs/run-*/` with input hashes, build and coverage

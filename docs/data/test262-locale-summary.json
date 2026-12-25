@@ -1,0 +1,267 @@
+{
+  "date": "2026-12-25",
+  "riftRevision": "ba552e89471ba4126decef79128c23e5e6ef7e2c",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M1",
+    "logicalCPUs": 8,
+    "node": "v26.10.0"
+  },
+  "command": "npm run test262 -- --intl-locale --filter intl402/ --corpus ../test262 --jobs 5",
+  "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+  "moduleInputFiles": 54153,
+  "selectionSha256": "330ccabda0f3000e0db6fb9c94aee41c2d0d1e44a4c95fa1698035b7980a94d2",
+  "limits": {
+    "sourceUnits": 100000,
+    "parseDepth": 128,
+    "steps": 100000,
+    "calls": 64,
+    "evaluationDepth": 256,
+    "wallMs": 10000,
+    "outputBytes": 1048576
+  },
+  "policy": {
+    "features": {
+      "WeakRef": "weak-reference host jobs are not implemented",
+      "FinalizationRegistry": "finalization host jobs are not implemented"
+    },
+    "intlLocale": true
+  },
+  "counts": {
+    "skip": 6332,
+    "pass": 424,
+    "resource-limit": 26,
+    "fail": 6
+  },
+  "reportSha256": "74cfd78f30b31cefbf1fcfbc84b799cb84ce6b0875e7cf30bbb65af5fc1f3d13",
+  "driverSha256": "a890d2bc2daf258986ef9ecf142cc311939336237eb9e7a19facf8fb207cd96a",
+  "icu4x": {
+    "version": "2.4.0",
+    "ffiSha256": "832ffa16b622da46bb1f34ca125edd84767b837abede2b8257bcb685c4af5c6d"
+  },
+  "jobs": 5,
+  "timing": {
+    "totalMs": 371910.237166,
+    "buildMs": 290542.15,
+    "executionMs": 3553.7340409999597
+  },
+  "exitCode": 1,
+  "filter": "intl402/",
+  "discoveredFiles": 53795,
+  "selectedFiles": 3394,
+  "knownVariants": 6788,
+  "unknownVariantFiles": 0,
+  "skips": {
+    "profile:Intl": 6332
+  },
+  "groups": [
+    {
+      "area": "intl402",
+      "total": 44,
+      "counts": {
+        "skip": 44
+      }
+    },
+    {
+      "area": "intl402/Array",
+      "total": 4,
+      "counts": {
+        "skip": 4
+      }
+    },
+    {
+      "area": "intl402/BigInt",
+      "total": 22,
+      "counts": {
+        "skip": 22
+      }
+    },
+    {
+      "area": "intl402/Collator",
+      "total": 130,
+      "counts": {
+        "skip": 130
+      }
+    },
+    {
+      "area": "intl402/Date",
+      "total": 24,
+      "counts": {
+        "skip": 24
+      }
+    },
+    {
+      "area": "intl402/DateTimeFormat",
+      "total": 492,
+      "counts": {
+        "skip": 492
+      }
+    },
+    {
+      "area": "intl402/DisplayNames",
+      "total": 114,
+      "counts": {
+        "skip": 114
+      }
+    },
+    {
+      "area": "intl402/DurationFormat",
+      "total": 220,
+      "counts": {
+        "skip": 220
+      }
+    },
+    {
+      "area": "intl402/FallbackSymbol",
+      "total": 4,
+      "counts": {
+        "skip": 4
+      }
+    },
+    {
+      "area": "intl402/Intl",
+      "total": 132,
+      "counts": {
+        "skip": 56,
+        "pass": 56,
+        "resource-limit": 20
+      }
+    },
+    {
+      "area": "intl402/ListFormat",
+      "total": 162,
+      "counts": {
+        "skip": 162
+      }
+    },
+    {
+      "area": "intl402/Locale",
+      "total": 380,
+      "counts": {
+        "pass": 368,
+        "resource-limit": 6,
+        "fail": 6
+      }
+    },
+    {
+      "area": "intl402/Number",
+      "total": 14,
+      "counts": {
+        "skip": 14
+      }
+    },
+    {
+      "area": "intl402/NumberFormat",
+      "total": 502,
+      "counts": {
+        "skip": 502
+      }
+    },
+    {
+      "area": "intl402/PluralRules",
+      "total": 106,
+      "counts": {
+        "skip": 106
+      }
+    },
+    {
+      "area": "intl402/RelativeTimeFormat",
+      "total": 160,
+      "counts": {
+        "skip": 160
+      }
+    },
+    {
+      "area": "intl402/Segmenter",
+      "total": 158,
+      "counts": {
+        "skip": 158
+      }
+    },
+    {
+      "area": "intl402/String",
+      "total": 38,
+      "counts": {
+        "skip": 38
+      }
+    },
+    {
+      "area": "intl402/Temporal",
+      "total": 4080,
+      "counts": {
+        "skip": 4080
+      }
+    },
+    {
+      "area": "intl402/TypedArray",
+      "total": 2,
+      "counts": {
+        "skip": 2
+      }
+    }
+  ],
+  "sections": [
+    {
+      "area": "intl402",
+      "total": 6788,
+      "counts": {
+        "skip": 6332,
+        "pass": 424,
+        "resource-limit": 26,
+        "fail": 6
+      }
+    }
+  ],
+  "nativeBuild": {
+    "staticOnly": true,
+    "zeroDynamicCoverage": true,
+    "verdict": "PASS",
+    "controlsPassed": 14
+  },
+  "rawReportLocalPath": "build/test262-runs/run-GaXQ9x/report.json",
+  "rawReportPublication": "The raw report is local. No release asset has been published for this run.",
+  "localeSuites": {
+    "getCanonicalLocales": {
+      "total": 76,
+      "counts": {
+        "pass": 56,
+        "resource-limit": 20
+      }
+    },
+    "Locale": {
+      "total": 380,
+      "counts": {
+        "pass": 368,
+        "resource-limit": 6,
+        "fail": 6
+      }
+    }
+  },
+  "failingFiles": [
+    "test/intl402/Locale/prototype/getCollations/collations-supported-by-collator.js",
+    "test/intl402/Locale/prototype/getNumberingSystems/lookup-locale-by-prefix.js",
+    "test/intl402/Locale/prototype/getNumberingSystems/unsupported-defaults-to-latn.js"
+  ],
+  "separateStepDiagnostics": [
+    {
+      "steps": 500000,
+      "controlsPassed": 14,
+      "attempted": 26,
+      "counts": {
+        "pass": 22,
+        "resource-limit": 4
+      }
+    },
+    {
+      "steps": 2000000,
+      "controlsPassed": 14,
+      "attempted": 4,
+      "counts": {
+        "pass": 4
+      }
+    }
+  ]
+}
