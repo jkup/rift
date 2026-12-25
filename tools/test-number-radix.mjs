@@ -10,7 +10,7 @@ import {
     judge,
     roundingInterval,
 } from "../test/fixtures/number-radix-reference/oracle.mjs";
-import { probeVerdict } from "./probe-verdict.mjs";
+import { staticBuildVerdict } from "./probe-verdict.mjs";
 import { scriptcPath } from "./scriptc-path.mjs";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const evidence = new URL(
@@ -47,8 +47,7 @@ if (process.argv.includes("--build")) {
         root + nativeExecutable("number-radix"),
     ]);
     const coverage = invoke(compiler, ["coverage", "test/number-radix.ts"]);
-    const success = { status: 0, signal: null, error: null, stdout: "" };
-    const verdict = probeVerdict({ build, coverage, node: success, native: success });
+    const verdict = staticBuildVerdict({ build, coverage });
     writeFileSync(
         new URL("backend-build-results.json", evidence),
         JSON.stringify({ version, node, build, coverage, verdict }, null, 2),

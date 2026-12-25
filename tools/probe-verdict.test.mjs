@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { probeVerdict } from "./probe-verdict.mjs";
+import { probeVerdict, staticBuildVerdict } from "./probe-verdict.mjs";
 import { expectedProbeOutput } from "./compiler-expectations.mjs";
 import { readdirSync } from "node:fs";
 
@@ -21,6 +21,22 @@ function fixture() {
         native: success("result\n"),
     };
 }
+
+test("the static build gate needs no simulated execution results", () => {
+    const { build, coverage } = fixture();
+    const windows = { ...coverage, stdout: staticReport.replaceAll("\n", "\r\n") };
+    assert.equal(staticBuildVerdict({ build, coverage: windows }), "PASS");
+    assert.equal(probeVerdict({ build, coverage }), "NODE-FAIL");
+});
+
+test("a 100% banner cannot mask dynamic storage or conflicting totals", () => {
+    const { build } = fixture();
+    const dynamic = "in dynamic tier 10  (operate on values typed only at runtime)";
+    for (const line of [dynamic, "in dynamic tier 0\n" + dynamic]) {
+        const coverage = success(staticReport.replace("  fully static", line + "\n  fully static"));
+        assert.equal(staticBuildVerdict({ build, coverage }), "DYNAMIC");
+    }
+});
 
 test("accepts expected successful execution and the intentional host exit", () => {
     assert.equal(probeVerdict(fixture()), "PASS");
@@ -89,9 +105,17 @@ for (const lane of ["build", "coverage", "node", "native"]) {
 
 test("fails closed on missing, changed or incomplete coverage reports", () => {
     for (const report of [
+        undefined,
+        null,
         "",
         "new format",
         "in dynamic tier 0",
+        staticReport + "\nin dynamic tier unknown",
+        staticReport + "\nstatements analyzed 42",
+        staticReport + "\n" + staticReport,
+        staticReport.replace("analyzed   39", "analyzed   39.5"),
+        staticReport.replace("fully static", "not fully static"),
+        staticReport.replaceAll("39", "9007199254740992"),
         staticReport.replace("39  (100%)", "38  (100%)"),
         staticReport.replace("fully static", "partially static"),
         staticReport.replaceAll("39", "0"),

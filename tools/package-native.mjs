@@ -12,7 +12,7 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scriptcPath } from "./scriptc-path.mjs";
 import { runNativeCommand } from "./native-build-runner.mjs";
-import { probeVerdict } from "./probe-verdict.mjs";
+import { staticBuildVerdict } from "./probe-verdict.mjs";
 import {
     checkedCommand,
     fileHash,
@@ -189,13 +189,7 @@ try {
         cwd: root,
         env,
     });
-    const success = { status: 0, signal: null, error: null, stdout: "" };
-    report.verdict = probeVerdict({
-        build: report.build,
-        coverage: report.coverage,
-        node: success,
-        native: success,
-    });
+    report.verdict = staticBuildVerdict(report);
     saveReport();
     if (report.verdict !== "PASS") {
         throw new Error(`Native CLI ${report.verdict}; inspect ${reportPath}`);

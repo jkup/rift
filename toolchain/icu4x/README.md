@@ -57,8 +57,9 @@ The callback ABI borrows input bytes and copies output strings during the call;
 the bridge releases ICU4X objects before returning and retains no Realm state.
 
 The manifest includes upstream libraries for Windows x64, Linux x64, and macOS
-x64/arm64. Windows x64 is the validated configuration; the other host builds still
-require platform verification. The Windows Node addon supplies the `_fltused` CRT
+x64/arm64. The bridge, locale and calendar probes have passed on Windows x64
+and macOS arm64. Linux x64 and macOS x64 still require platform verification.
+The Windows Node addon supplies the `_fltused` CRT
 marker needed when linking the upstream MSVC Rust archive through Zig's MinGW
 driver. ScriptC's executable runtime already provides that marker.
 

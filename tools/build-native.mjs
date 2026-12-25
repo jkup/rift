@@ -3,7 +3,7 @@ import { scriptcPath } from "./scriptc-path.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { completed, probeVerdict } from "./probe-verdict.mjs";
+import { completed, staticBuildVerdict } from "./probe-verdict.mjs";
 import { runNativeCommand, mapConcurrent } from "./native-build-runner.mjs";
 import { linkerEnvironment } from "./native-linker.mjs";
 import { nativeExecutable } from "./native-executable.mjs";
@@ -31,8 +31,7 @@ const results = await mapConcurrent(entries, jobs, async ([entry, name]) => {
     ]);
     const coverage = await run(["coverage", entry]);
     // Reuse the fail-closed pinned coverage parser. Execution has its own suite.
-    const success = { status: 0, signal: null, error: null, stdout: "" };
-    const verdict = probeVerdict({ build, coverage, node: success, native: success });
+    const verdict = staticBuildVerdict({ build, coverage });
     console.log(`${verdict} ${entry}`);
     if (!completed(build)) {
         console.error(build.stderr);

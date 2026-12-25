@@ -97,8 +97,10 @@ run another build or guest suite concurrently: compiler probes emit `build/node`
 and native probe executables. This command does not replace the complete native
 guest suite or Test262. It records its narrower validation scope in the manifest.
 
-Release builds discard ambient compiler/linker overrides. Linux probes and the
-CLI use the pinned compiler's `x86_64-linux-gnu.2.34` target through Zig, avoiding
+Release builds strip `SCRIPTC_*`, `ZIG_*`, `CC` and `AR` from the environment.
+`RIFT_SCRIPTC` still selects the compiler executable for packaging and probes.
+Use the pinned patched build. The manifest records its SHA-256 digest.
+Linux probes and the CLI use the compiler's `x86_64-linux-gnu.2.34` target through Zig, avoiding
 accidental dependencies on the build host's newer glibc. The package gate inspects
 ELF symbol versions with `readelf` and rejects requirements newer than 2.34 or
 unknown version markers. The manifest records the actual requirements.

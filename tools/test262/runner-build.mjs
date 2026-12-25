@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFile, writeFile } from "node:fs/promises";
 import { scriptcPath } from "../scriptc-path.mjs";
 import { runNativeCommand } from "../native-build-runner.mjs";
-import { probeVerdict } from "../probe-verdict.mjs";
+import { staticBuildVerdict } from "../probe-verdict.mjs";
 import { linkerEnvironment } from "../native-linker.mjs";
 import { writeIcu4xBindings } from "../icu4x-artifacts.mjs";
 import { sha256 } from "./input.mjs";
@@ -47,13 +47,7 @@ export async function buildDriver(root, directory, icu = null) {
 
 // Always retain compiler diagnostics, even when there is no usable executable.
 export async function recordDriverBuild(directory, command, details) {
-    const success = { status: 0, signal: null, error: null, stdout: "" };
-    const verdict = probeVerdict({
-        build: details.build,
-        coverage: details.coverage,
-        node: success,
-        native: success,
-    });
+    const verdict = staticBuildVerdict(details);
     const report = { ...details, verdict };
     await writeFile(join(directory, "build.json"), JSON.stringify(report, null, 2));
     if (verdict !== "PASS") {

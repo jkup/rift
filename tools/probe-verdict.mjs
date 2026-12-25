@@ -9,14 +9,9 @@ export function completed(result, expectedStatus = 0) {
     );
 }
 
-export function probeVerdict({
-    build,
-    coverage,
-    node,
-    native,
-    expectedStatus = 0,
-    expectedStdout,
-}) {
+// A build-only gate has no execution results. Compiler probes additionally
+// check each runtime against the independently specified output below.
+export function staticBuildVerdict({ build, coverage }) {
     if (!completed(build)) {
         return "BUILD-FAIL";
     }
@@ -26,23 +21,48 @@ export function probeVerdict({
 
     // Match the pinned 0.4.7 report. Unknown output must fail closed, including
     // a successful command that prints no report or a future changed format.
-    const report = coverage.stdout;
-    const dynamic = report.match(/in dynamic tier\s+(\d+)/);
-    if (dynamic && Number(dynamic[1]) > 0) {
+    if (typeof coverage.stdout !== "string") {
+        return "COVERAGE-UNKNOWN";
+    }
+    const lines = coverage.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+    // The compiler can report 100% static and still list dynamic statements.
+    // Check all such lines before trusting the totals or the final banner.
+    if (lines.some((line) => Number(/^in dynamic tier\s+(\d+)/.exec(line)?.[1]) > 0)) {
         return "DYNAMIC";
     }
-    const analyzed = report.match(/statements analyzed\s+(\d+)/);
-    const statically = report.match(/compile statically\s+(\d+)\s+\(100%\)/);
+    if (lines[0]?.startsWith("scriptc coverage ")) {
+        lines.shift();
+    }
+    const analyzed = /^statements analyzed\s+([1-9]\d*)$/.exec(lines[0]);
+    const statically = /^compile statically\s+(\d+)\s+\(100%\)$/.exec(lines[1]);
     if (
         !analyzed ||
         !statically ||
-        Number(analyzed[1]) === 0 ||
+        !Number.isSafeInteger(Number(analyzed[1])) ||
         analyzed[1] !== statically[1] ||
-        !report.includes("fully static — all analyzed statements compile to native code.")
+        lines.length !== 3 ||
+        lines[2] !== "fully static — all analyzed statements compile to native code."
     ) {
         return "COVERAGE-UNKNOWN";
     }
+    return "PASS";
+}
 
+export function probeVerdict({
+    build,
+    coverage,
+    node,
+    native,
+    expectedStatus = 0,
+    expectedStdout,
+}) {
+    const verdict = staticBuildVerdict({ build, coverage });
+    if (verdict !== "PASS") {
+        return verdict;
+    }
     if (!completed(node, expectedStatus)) {
         return "NODE-FAIL";
     }
