@@ -182,7 +182,7 @@ for (const text of [
     "'a\\\r\nb'==='ab'",
     "'a\u2028b'.length===3",
     "'a\u2029b'.length===3",
-    "'a\\\'b'===\"a'b\"",
+    "'a\\'b'===\"a'b\"",
     '"a\\"b"===\'a"b\'',
     "function f(){return/*\n*/7}f()===undefined",
     "var x=/*comment*/1;x===1",

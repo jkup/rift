@@ -38,15 +38,16 @@ export class ModuleEnvironment extends ScriptLocalBindings {
     ): ValueCompletion {
         const imported = this.imports.get(name);
         return imported === undefined
-            ? super.getBindingValue(name, context, loc, strict)
-            : imported.target.getLocalBindingValue(imported.name, context, loc);
+            ? this.getLocalBindingValue(name, context, loc, strict)
+            : imported.target.getLocalBindingValue(imported.name, context, loc, true);
     }
 
     private getLocalBindingValue(
         name: string,
         context: OperationContext,
         loc: Location,
+        strict: boolean,
     ): ValueCompletion {
-        return super.getBindingValue(name, context, loc);
+        return super.getBindingValue(name, context, loc, strict);
     }
 }

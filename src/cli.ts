@@ -48,12 +48,10 @@ function main(): void {
         timeZone = args[1];
         args = args.slice(2);
     }
-    if (
-        !(
-            (args.length === 1 && !args[0].startsWith("-")) ||
-            (args.length === 2 && args[0] === "-e")
-        )
-    ) {
+    if (!(
+        (args.length === 1 && !args[0].startsWith("-")) ||
+        (args.length === 2 && args[0] === "-e")
+    )) {
         console.error(usage);
         process.exitCode = 64;
         return;

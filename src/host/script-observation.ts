@@ -689,14 +689,12 @@ class Attempt {
         }
         if (this.control === "I01") {
             const value = this.input === "alpha" ? 7 : 11;
-            if (
-                !(
-                    c.type === "throw" &&
-                    c.origin.kind === "guest" &&
-                    c.value.kind === "number" &&
-                    c.value.value === value
-                )
-            ) {
+            if (!(
+                c.type === "throw" &&
+                c.origin.kind === "guest" &&
+                c.value.kind === "number" &&
+                c.value.value === value
+            )) {
                 return;
             }
             this.values.push(value);
@@ -770,13 +768,11 @@ class Attempt {
             const thrown = object(c.value),
                 ctor = own(this.realm.globalObject, "Test262Error"),
                 prototype = thrown.getPrototypeOf();
-            if (
-                !(
-                    prototype !== null &&
-                    prototype === object(own(object(ctor), "prototype")) &&
-                    sameValue(own(prototype, "constructor"), ctor)
-                )
-            ) {
+            if (!(
+                prototype !== null &&
+                prototype === object(own(object(ctor), "prototype")) &&
+                sameValue(own(prototype, "constructor"), ctor)
+            )) {
                 return;
             }
             const message = own(thrown, "message");

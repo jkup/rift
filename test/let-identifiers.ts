@@ -125,7 +125,7 @@ for (const [text, certified] of [
 expectTrue('"use strict";class C{let(){return 7}}new C().let()===7');
 expectTrue('"use strict";let {let:x}={let:7};x===7');
 expectTrue(
-    'var ok=false;try{eval("\\\"use strict\\\";var let=1")}catch(e){ok=e instanceof SyntaxError}ok',
+    'var ok=false;try{eval("\\"use strict\\";var let=1")}catch(e){ok=e instanceof SyntaxError}ok',
 );
 check(parse("var let=1;").rejection?.kind === "unsupported-syntax", "legacy admission unchanged");
 check(executions.length === 36, "execution denominator");

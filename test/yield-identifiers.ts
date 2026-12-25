@@ -50,7 +50,7 @@ const executions = [
     "var yield=7;eval('yield')===7",
     "eval('var yield=7;yield')===7",
     "Function('yield','return yield')(7)===7",
-    'var ok=false;try{eval("\\\"use strict\\\";var yield=1")}catch(e){ok=e instanceof SyntaxError}ok',
+    'var ok=false;try{eval("\\"use strict\\";var yield=1")}catch(e){ok=e instanceof SyntaxError}ok',
     'function f(){"use strict";try{eval("var yield=1")}catch(e){return e instanceof SyntaxError}}f()',
     '"use strict";var o={yield:7};o.yield===7',
     '"use strict";function* f(){yield 7}f().next().value===7',

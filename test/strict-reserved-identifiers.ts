@@ -131,7 +131,7 @@ check(
     "valid await binding admitted",
 );
 expectTrue(
-    'var ok=false;try{eval("\\\"use strict\\\";var public=1;")}catch(e){ok=e instanceof SyntaxError}ok',
+    'var ok=false;try{eval("\\"use strict\\";var public=1;")}catch(e){ok=e instanceof SyntaxError}ok',
 );
 expectTrue(
     'function f(){"use strict";try{eval("var public=1")}catch(e){return e instanceof SyntaxError}}f()',
