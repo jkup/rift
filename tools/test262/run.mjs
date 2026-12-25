@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { mapConcurrent } from "../native-build-runner.mjs";
 import { discoverTests, inputStore, readPolicy } from "./runner-input.mjs";
 import { defaultLimits, executeTest, checkHarness } from "./runner-execute.mjs";
+import { verifiedIcu4x } from "../icu4x-artifacts.mjs";
 import { buildDriver } from "./runner-build.mjs";
 import { sha256 } from "./input.mjs";
 
@@ -17,6 +18,7 @@ Build the native driver, then execute a Test262 checkout.
   --jobs N             Concurrent processes (default: CPUs, capped at 8)
   --timeout N          Per-test wall deadline in milliseconds (default: 10000)
   --output PATH        Parent for a unique run directory (default: build/test262-runs)
+  --intl-locale        Enable ICU4X Intl.Locale and Intl.getCanonicalLocales
   --no-feature-skips   Attempt features listed in runner-policy.json
   --help              Show this message
 Reports retain skipped variants in the denominator. Exit 0: all attempted tests
@@ -32,6 +34,7 @@ export function options(args) {
             jobs: { type: "string", default: String(Math.min(8, availableParallelism())) },
             timeout: { type: "string", default: "10000" },
             output: { type: "string" },
+            "intl-locale": { type: "boolean", default: false },
             "no-feature-skips": { type: "boolean", default: false },
             help: { type: "boolean" },
         },
@@ -104,6 +107,7 @@ export async function main(args = process.argv.slice(2)) {
         return 0;
     }
     const started = performance.now();
+    const icu = config["intl-locale"] ? await verifiedIcu4x(root) : null;
     const discovered = await discoverTests(config.corpus);
     const paths = discovered.filter((path) => path.includes(config.filter));
     if (paths.length === 0) {
@@ -115,6 +119,9 @@ export async function main(args = process.argv.slice(2)) {
     await mkdir(sources);
     console.log(`Report directory: ${directory}`);
     const policy = await readPolicy();
+    if (icu) {
+        policy.intlLocale = true;
+    }
     if (config["no-feature-skips"]) {
         policy.features = {};
     }
@@ -135,7 +142,7 @@ export async function main(args = process.argv.slice(2)) {
     console.log(
         `Selected ${paths.length}/${discovered.length} files, ${rows.length} records. Building one native driver…`,
     );
-    const build = await buildDriver(root, directory);
+    const build = await buildDriver(root, directory, icu);
     const controller = new AbortController();
     const interrupt = () => controller.abort();
     process.once("SIGINT", interrupt);

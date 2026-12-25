@@ -31,7 +31,10 @@ export function skipReason(meta, path, policy) {
     if (meta.flags.includes("CanBlockIsTrue")) {
         return "profile:CanBlockIsTrue";
     }
-    if (path.startsWith("test/intl402/")) {
+    const localeSuite =
+        path.startsWith("test/intl402/Locale/") ||
+        path.startsWith("test/intl402/Intl/getCanonicalLocales/");
+    if (path.startsWith("test/intl402/") && !(policy.intlLocale && localeSuite)) {
         return "profile:Intl";
     }
     for (const feature of meta.features) {

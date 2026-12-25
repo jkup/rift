@@ -45,6 +45,7 @@ export class Test262Host {
         private output: (text: string) => void,
         moduleRead: ((path: string) => string | null) | null = null,
         moduleReadBytes: ((path: string) => ByteModuleInput | null) | null = null,
+        private initialize: ((realm: Realm) => void) | null = null,
     ) {
         this.modules =
             moduleRead === null
@@ -163,6 +164,7 @@ export class Test262Host {
     }
 
     install(realm: Realm): GuestObject {
+        this.initialize?.(realm);
         this.modules?.install(realm);
         installTest262Print(realm, this.output);
         const host = realm.createObject();

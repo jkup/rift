@@ -1,7 +1,13 @@
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+    conformanceObservation,
+    validateConformanceScriptArguments,
+    producerHash,
+    producerIdentifier,
+} from "./script-conformance-request.js";
 import { prepareModule, type ModulePreparation } from "../module-record.js";
-import { validateModuleInputs } from "./test262-module-path.js";
+import { validateObservationRequest } from "./script-observation-request.js";
 import { projectObservedThrow } from "./script-observed-throw.js";
 import { checkScriptSyntaxRule } from "./script-syntax-rules.js";
 import { Realm } from "../realm.js";
@@ -78,6 +84,35 @@ function obj(value: GuestObject): Value {
     return { kind: "object", object: value };
 }
 
+function createTest262Host(
+    session: ScriptSession,
+    records: Map<ExecutableScript, string>,
+    realms: Map<Realm, string>,
+    request: ScriptObservationRequest,
+    initialize: ((realm: Realm) => void) | null,
+): Test262Host {
+    const inputs = request.moduleInputs;
+    return new Test262Host(
+        session,
+        records,
+        realms,
+        (text: string): void => {
+            console.log(text);
+        },
+        inputs === undefined
+            ? null
+            : (path: string): string => readFileSync(inputs.directory + "/" + path, "utf8"),
+        inputs === undefined
+            ? null
+            : (path: string) => {
+                  const bytes = readFileSync(inputs.directory + "/" + path);
+                  const sha256 = createHash("sha256").update(bytes).digest("hex");
+                  return { bytes, sha256 };
+              },
+        initialize,
+    );
+}
+
 // Only this attempt creates and registers production Realms and records. Source
 // IDs alone cannot authorize a snapshot: projection checks real record identity.
 class Attempt {
@@ -105,6 +140,7 @@ class Attempt {
         private mode: "script-observation" | "conformance" = "script-observation",
         private preflightControl: boolean = false,
         private test262 = false,
+        private initialize: ((realm: Realm) => void) | null = null,
     ) {
         this.realms.set(this.realm, "test");
         if (request.action === "execute-async") {
@@ -341,24 +377,12 @@ class Attempt {
         });
         this.session = session;
         if (this.test262) {
-            const inputs = this.request.moduleInputs;
-            this.host = new Test262Host(
+            this.host = createTest262Host(
                 session,
                 this.records,
                 this.realms,
-                (text: string): void => {
-                    console.log(text);
-                },
-                inputs === undefined
-                    ? null
-                    : (path: string): string => readFileSync(inputs.directory + "/" + path, "utf8"),
-                inputs === undefined
-                    ? null
-                    : (path: string) => {
-                          const bytes = readFileSync(inputs.directory + "/" + path);
-                          const sha256 = createHash("sha256").update(bytes).digest("hex");
-                          return { bytes, sha256 };
-                      },
+                this.request,
+                this.initialize,
             );
             this.host.install(this.realm);
         }
@@ -790,27 +814,13 @@ class Attempt {
     }
 }
 
-export function observeScripts(request: ScriptObservationRequest, test262 = false): ChildV2 {
-    validateModuleInputs(request, test262);
-    if (
-        !Number.isSafeInteger(request.steps) ||
-        request.steps < 0 ||
-        !Number.isSafeInteger(request.calls) ||
-        request.calls < 0 ||
-        request.units.length === 0
-    ) {
-        throw new Error("invalid Script request");
-    }
-    for (let n = 0; n < request.units.length; n++) {
-        const unit = request.units[n];
-        if (
-            unit.id !== "u" + n ||
-            unit.role !== (n === request.units.length - 1 ? "test" : "harness")
-        ) {
-            throw new Error("invalid Script occurrence order");
-        }
-    }
-    return new Attempt(request, "script-observation", false, test262).run();
+export function observeScripts(
+    request: ScriptObservationRequest,
+    test262 = false,
+    initialize: ((realm: Realm) => void) | null = null,
+): ChildV2 {
+    validateObservationRequest(request, test262);
+    return new Attempt(request, "script-observation", false, test262, initialize).run();
 }
 
 export function observeScriptControl(
@@ -824,167 +834,9 @@ export function observeScriptControl(
     return { child, report: attempt.report() };
 }
 
-// BEGIN private positional conformance request construction.
-type ProducerLimits = {
-    sourceUnits: number;
-    parseDepth: number;
-    steps: number;
-    calls: number;
-    evaluationDepth: number;
-    wallMs: number;
-    outputBytes: number;
-};
-type ProducerUnit = { id: string; role: "harness" | "test"; text: string };
-type ScriptProducerRequest = {
-    mode: "conformance";
-    variant: "raw" | "non-strict" | "strict";
-    action: "execute" | "parse-only";
-    nonce: string;
-    requestSha256: string;
-    preflightId: string | null;
-    limits: ProducerLimits;
-    units: ProducerUnit[];
-};
-function producerNeed(ok: boolean, code: string): void {
-    if (!ok) {
-        throw new Error("script-producer/" + code);
-    }
-}
-function producerIdentifier(value: string): boolean {
-    if (typeof value !== "string" || value.length === 0) {
-        return false;
-    }
-    for (let n = 0; n < value.length; n++) {
-        if (value.charCodeAt(n) < 33 || value.charCodeAt(n) > 126) {
-            return false;
-        }
-    }
-    return true;
-}
-function producerHash(value: string): boolean {
-    if (typeof value !== "string" || value.length !== 64) {
-        return false;
-    }
-    for (let n = 0; n < value.length; n++) {
-        const c = value.charCodeAt(n);
-        if (!((c >= 48 && c <= 57) || (c >= 97 && c <= 102))) {
-            return false;
-        }
-    }
-    return true;
-}
-function producerDecimal(text: string): number {
-    if (text.length === 0) {
-        throw new Error("script-producer/limit");
-    }
-    for (let n = 0; n < text.length; n++) {
-        producerNeed(text.charCodeAt(n) >= 48 && text.charCodeAt(n) <= 57, "limit");
-    }
-    const value = Number(text);
-    producerNeed(Number.isSafeInteger(value), "limit");
-    return value;
-}
-function parseProducerArguments(args: string[]): ScriptProducerRequest {
-    producerNeed(Array.isArray(args), "arguments");
-    for (let n = 0; n < args.length; n++) {
-        producerNeed(typeof args[n] === "string", "arguments");
-    }
-    producerNeed(args.length >= 17 && (args.length - 14) % 3 === 0, "argc");
-    producerNeed(args[0] === "conformance", "mode");
-    producerNeed(args[1] === "raw" || args[1] === "non-strict" || args[1] === "strict", "variant");
-    producerNeed(args[2] === "execute" || args[2] === "parse-only", "action");
-    producerNeed(producerIdentifier(args[3]), "nonce");
-    producerNeed(producerHash(args[4]), "request-hash");
-    producerNeed(producerIdentifier(args[5]), "preflight");
-    producerNeed(args[6].length > 0, "result-path");
-    const limits: ProducerLimits = {
-        sourceUnits: producerDecimal(args[7]),
-        parseDepth: producerDecimal(args[8]),
-        steps: producerDecimal(args[9]),
-        calls: producerDecimal(args[10]),
-        evaluationDepth: producerDecimal(args[11]),
-        wallMs: producerDecimal(args[12]),
-        outputBytes: producerDecimal(args[13]),
-    };
-    const request: ScriptProducerRequest = {
-        mode: "conformance",
-        variant: args[1] as ScriptProducerRequest["variant"],
-        action: args[2] as ScriptProducerRequest["action"],
-        nonce: args[3],
-        requestSha256: args[4],
-        preflightId: args[5] === "-" ? null : args[5],
-        limits,
-        units: [],
-    };
-    for (let n = 14; n < args.length; n += 3) {
-        producerNeed(
-            args[n] === "u" + (n - 14) / 3 &&
-                args[n + 1] === (n === args.length - 3 ? "test" : "harness") &&
-                args[n + 2].length > 0,
-            "unit",
-        );
-        request.units.push({
-            id: args[n],
-            role: n === args.length - 3 ? "test" : "harness",
-            text: "",
-        });
-    }
-    // Decimal syntax already guarantees nonnegative safe integers. Check fixed
-    // limits only after every triple, preserving the positional error order.
-    producerNeed(
-        limits.sourceUnits === 100000 &&
-            limits.parseDepth === 128 &&
-            limits.evaluationDepth === 256,
-        "fixed-limit",
-    );
-    producerNeed(limits.wallMs <= 2147483647, "wall-limit");
-    producerNeed(
-        request.variant === "raw"
-            ? request.units.length === 1 && request.preflightId === null
-            : request.preflightId !== null,
-        "variant-preflight",
-    );
-    return request;
-}
-
-function prepareProducerRequest(args: string[], sourceTexts: string[]): ScriptProducerRequest {
-    const request = parseProducerArguments(args);
-    producerNeed(
-        Array.isArray(sourceTexts) && sourceTexts.length === request.units.length,
-        "source-texts",
-    );
-    for (let n = 0; n < request.units.length; n++) {
-        producerNeed(typeof sourceTexts[n] === "string", "source-texts");
-        request.units[n].text = sourceTexts[n];
-    }
-    if (request.variant === "strict") {
-        producerNeed(
-            request.units[request.units.length - 1].text.startsWith('"use strict";\n'),
-            "strict-transform",
-        );
-    }
-    return request;
-}
-
-// Positional data only: no public API accepts or returns a producer request record.
-// Ordinary string arrays; extra array properties are ignored. No hostile-object guarantee.
-export function validateConformanceScriptArguments(args: string[]): void {
-    parseProducerArguments(args);
-}
-// END private positional conformance request construction.
-
-// Mode selects wire data, not admission. Only the parent can verify preflight.
+export { validateConformanceScriptArguments };
 export function produceConformanceScripts(args: string[], sourceTexts: string[]): ChildV2 {
-    const request = prepareProducerRequest(args, sourceTexts);
-    const observation: ScriptObservationRequest = {
-        nonce: request.nonce,
-        requestSha256: request.requestSha256,
-        action: request.action,
-        preflightId: request.preflightId,
-        steps: request.limits.steps,
-        calls: request.limits.calls,
-        units: request.units.map((unit) => ({ id: unit.id, role: unit.role, text: unit.text })),
-    };
+    const observation = conformanceObservation(args, sourceTexts);
     return new Attempt(observation, "conformance").run();
 }
 

@@ -5,8 +5,9 @@ C bridge, linked to the same upstream static library. Node uses a Node-API addon
 ScriptC uses a signature-only FFI manifest. Neither path calls the host's Intl
 implementation or evaluates generated JavaScript.
 
-Intl is not yet installed by normal Realm construction. The integration suite
-installs it explicitly to test locale-list canonicalization and the Locale
+Normal Realm construction leaves Intl uninstalled. The optional Test262 profile
+(`npm run test262 -- --intl-locale --filter intl402/`) and integration suite
+install it explicitly to test locale-list canonicalization and the Locale
 constructor, accessors, maximize/minimize and toString. Locale information methods
 and formatters remain under implementation. The bridge probe also checks Hebrew
 calendar conversion, invalid inputs and nested callbacks. Guest argument conversion,
@@ -34,7 +35,10 @@ Setup downloads only official Unicode ICU4X and Node release artifacts, checking
 every SHA-256 from `source.json` before use. It extracts C declarations and Node
 headers, compiles the bridge and addon with the pinned Zig, and writes the FFI
 manifest and artifact hashes under `build/icu4x/<platform>-<arch>/`. Cached
-downloads are reverified. Rust is not required for this prebuilt-library route.
+downloads are reverified. The probes and optional Test262 profile check the
+platform, pinned library hash, FFI declarations and every recorded artifact
+before selecting the bindings used by each entry point. Rerun setup after
+changing the bridge or moving a checkout. Rust is not required for this prebuilt-library route.
 
 The test builds a fresh static-only executable and independently verifies zero
 dynamic statements. Both hosts must match literal expected output. The report is

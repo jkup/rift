@@ -6,6 +6,8 @@ import { join, dirname, delimiter } from "node:path";
 import test from "node:test";
 import { linkerEnvironment } from "../native-linker.mjs";
 import { scriptcPath } from "../scriptc-path.mjs";
+import { options } from "./run.mjs";
+import { skipReason } from "./runner-input.mjs";
 import { recordDriverBuild } from "./runner-build.mjs";
 
 const version = "0.42.0";
@@ -40,6 +42,10 @@ test("only a fully static build publishes the exact executable hash", async (t) 
         elapsedMs: 42,
     });
     assert.deepEqual(await report(), { ...details, verdict: "PASS" });
+    const icu4x = { version: "test", ffiSha256: "0".repeat(64) };
+    const locale = await recordDriverBuild(directory, command, { ...details, icu4x });
+    assert.deepEqual(locale.icu4x, icu4x);
+    assert.deepEqual((await report()).icu4x, icu4x);
 });
 
 async function fixture(t) {
@@ -150,4 +156,39 @@ test("an unavailable manifest-selected Zig does not fall back to another install
         },
     );
     assert.deepEqual(calls, [join(install, "missing Zig", zigExecutable)]);
+});
+
+test("the optional locale profile includes whole API suites and keeps all other skip rules", () => {
+    assert.equal(options([])["intl-locale"], false);
+    assert.equal(options(["--intl-locale"])["intl-locale"], true);
+    const meta = { flags: [], features: [] };
+    const policy = { features: { WeakRef: "unavailable" } };
+    const enabled = { ...policy, intlLocale: true };
+    for (const path of [
+        "test/intl402/Locale/prototype/getWeekInfo/length.js",
+        "test/intl402/Intl/getCanonicalLocales/options.js",
+    ]) {
+        assert.equal(skipReason(meta, path, policy), "profile:Intl");
+        assert.equal(skipReason(meta, path, enabled), null);
+        assert.equal(
+            skipReason({ ...meta, features: ["WeakRef"] }, path, enabled),
+            "feature:WeakRef: unavailable",
+        );
+        assert.equal(
+            skipReason({ ...meta, flags: ["CanBlockIsTrue"] }, path, enabled),
+            "profile:CanBlockIsTrue",
+        );
+    }
+    for (const suite of [
+        "DateTimeFormat",
+        "LocaleExtra",
+        "Intl/getCanonicalLocalesOther",
+        "Intl",
+    ]) {
+        assert.equal(
+            skipReason(meta, "test/intl402/" + suite + "/case.js", enabled),
+            "profile:Intl",
+        );
+    }
+    assert.equal(skipReason(meta, "test/built-ins/Number/case.js", enabled), null);
 });

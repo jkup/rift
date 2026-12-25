@@ -104,7 +104,7 @@ capabilities of their recorded revisions.
 | Typed arrays, ArrayBuffer and DataView | Implemented within scope | Fixed, resizable and immutable buffers, transfer and detachment, shared views, all twelve Number and BigInt element types (including Float16), indexed properties and typed-array methods. Uint8Array supports base64 and hex encoding. Allocations and bulk operations consume the execution budget. |
 | Shared memory and Atomics | Single agent | Fixed and growable SharedArrayBuffers, integer atomic operations and notification across Realms. The agent cannot block. `waitAsync` handles immediate results and indefinite waits. Pending finite waits require a host timer and report an unsupported operation. |
 | Modules | Implemented within scope | Static, dynamic and deferred imports, live bindings, cycles, namespaces, import.meta and top-level await. [Embedding hosts](usage.md#modules) supply resolution and reads for JavaScript, JSON, text and bytes. Source-phase imports and ShadowRealm remain unavailable. The CLI selects Script code. The embedding API and Test262 host support Module code. |
-| Intl | Unsupported | Explicitly skipped by the corpus runner. |
+| Intl | Opt-in | The ICU4X Test262 profile installs Locale and getCanonicalLocales. Ordinary Realms have no Intl namespace. |
 | WeakRef and FinalizationRegistry | Unsupported | Explicit feature skips in the corpus runner. |
 | Browser and Node host APIs | Unavailable to guests | No DOM, browser event loop, filesystem, network or Node API. |
 

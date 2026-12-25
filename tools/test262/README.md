@@ -19,6 +19,10 @@ npm run test262
 npm run test262 -- --filter built-ins/Math --jobs 8
 npm run test262 -- --corpus /path/to/test262 --timeout 5000
 npm run test262 -- --help
+
+# Optional ICU4X locale suites
+npm run setup:icu4x
+npm run test262 -- --intl-locale --filter intl402/
 ```
 
 `--corpus` overrides `RIFT_TEST262_ROOT`, which overrides `../test262`. The runner
@@ -78,6 +82,19 @@ literal dynamic source, ignoring comments and ordinary strings. Parse-negative t
 bodies never execute and do not require host services. `runner-policy.json` lists
 known unsupported features;
 `--no-feature-skips` attempts them. Unknown features are attempted.
+
+### Optional locale profile
+
+The default driver has no ICU4X dependency and skips `test/intl402/`.
+`--intl-locale` installs Rift’s `Intl.Locale` and `Intl.getCanonicalLocales` in
+each Test262 Realm. It attempts those two complete API directories under the
+usual limits and feature rules. The other Intl suites stay in the report as
+skips. A filter selects the report population independently of the profile.
+
+The [ICU4X setup](../../toolchain/icu4x/README.md) must match the current
+checkout and platform. Both compilation and coverage use the same verified
+binding. Reports identify the profile, ICU4X version, binding hash and
+executable hash. Compare runs with matching profiles and selection only.
 
 ## Results
 
