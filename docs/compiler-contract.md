@@ -8,7 +8,7 @@ or `RIFT_SCRIPTC`. The unpatched npm compiler is not a substitute.
 
 ## Checks
 
-`npm run test:compiler` builds and runs ten probes under Node and ScriptC. Each
+`npm run test:compiler` builds and runs eleven probes under Node and ScriptC. Each
 native build must pass `--tier static-only` and a separate `scriptc coverage`
 check with zero dynamic statements. Static-only compilation can still allow
 runtime-typed operations; coverage catches those. Unknown coverage formats,
@@ -18,9 +18,25 @@ Each lane must also match the literal stdout expectations in
 a pass. New probes need reviewed expectations. Variable memory diagnostics stay
 on stderr. Reports include the expected stdout and go to `build/probe-results.json`.
 
-These checks do not prove native correctness. Some compiler bugs produce fully
-static code with wrong behavior, so semantic changes also need expected-result
-tests under both hosts.
+### Checking an upstream compiler
+
+A quick first check for a candidate installation is
+
+```sh
+RIFT_SCRIPTC=/path/to/candidate/bin/scriptc npm run test:compiler -- weak-storage
+```
+
+The [weak storage probe](../test/compiler/weak-storage.ts) exercises typed
+class keys, discriminated values, boolean membership, replacement and deletion.
+Keys remain reachable, so the result is independent of garbage collection
+timing. Inspect both the execution results and the dynamic tier in
+`build/probe-results.json`. An upstream compiler may print the expected values
+while using runtime-typed storage. Keep the pinned patch until the candidate
+also passes the full probe suite, the CLI coverage gate and the weak collection
+guest tests on supported platforms.
+
+Semantic changes still need expected-result tests under both hosts. Some
+compiler bugs produce fully static code with incorrect behavior.
 
 ## Patterns to preserve
 

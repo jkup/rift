@@ -84,7 +84,7 @@ release assets are never overwritten. The default output is `build/releases/`:
 - An archive `.sha256` file.
 - A platform-specific JSON report with compiler, coverage and smoke-test results.
 
-The command runs all ten compiler probes freshly under Node and native execution,
+The command runs the full compiler probe suite under Node and native execution,
 then builds only the CLI with `--tier static-only` and checks its separate
 coverage report for zero dynamic statements. It extracts the archive into a new
 path containing spaces, verifies the executable hash, and runs the shared CLI

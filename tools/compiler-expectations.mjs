@@ -91,6 +91,13 @@ const outputs = {
         'return(): {"value":"early","done":true}',
         "frame yields: 1,3,6,10 final: 10",
     ],
+    "weak-storage": [
+        "identity true false true",
+        "membership false true",
+        "replacement empty true",
+        "deletion true false false",
+        "independence true true false",
+    ],
     values: [
         "undefined undefined false",
         "null object false",

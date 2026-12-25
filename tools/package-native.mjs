@@ -220,8 +220,7 @@ try {
                 compilerSha256: report.compilerSha256,
                 compilerSource: pin,
                 zig,
-                validation:
-                    "Ten compiler probes, static-only CLI build, zero-dynamic coverage, and extracted CLI smoke tests. Not full guest or Test262 conformance.",
+                validation: `${report.probes.length} compiler probes, static-only CLI build, zero-dynamic coverage, and extracted CLI smoke tests. Guest and Test262 suites run separately.`,
             },
             null,
             2,

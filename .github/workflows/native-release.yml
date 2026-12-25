@@ -103,7 +103,7 @@ jobs:
           cat > notes.txt <<'EOF'
           Native preview for Windows x64, Linux x64, and macOS (Apple Silicon and Intel). Download and extract the archive for your platform, then follow README.txt. No Node.js, npm, ScriptC or Zig is needed to run it.
 
-          All four packages passed ten compiler probes, static-only compilation, zero-dynamic coverage, and CLI checks against the extracted executable without build tools on PATH. The build jobs also run the Node regression suite. These are not full native guest-suite or Test262 conformance results.
+          All four packages passed the compiler probe suite, static-only compilation, zero-dynamic coverage, and CLI checks against the extracted executable without build tools on PATH. The build jobs also run the Node regression suite. These are not full native guest-suite or Test262 conformance results.
 
           Archives include licenses and a source manifest. Separate SHA-256 checksum files and validation reports accompany each archive. Binaries are unsigned. See docs/native-releases.md in the source repository for verification and platform details.
           EOF
