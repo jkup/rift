@@ -152,6 +152,26 @@ class ModuleEvaluationWalk {
     }
 }
 
+export function settledModuleResult(
+    module: ModuleLinkRecord,
+    context: OperationContext,
+): ValueCompletion {
+    const root = module.evaluation.cycleRoot ?? module;
+    const state = root.evaluation;
+    if (state.status !== "evaluated") {
+        throw new Error("module evaluation has not settled");
+    }
+    if (state.error === null) {
+        return normal();
+    }
+    // A cached throw still belongs to the module that failed, even if another
+    // Script or session is now reading the deferred namespace.
+    if (context.restoreModuleError !== undefined) {
+        context.restoreModuleError(state.error, state.errorSource);
+    }
+    return state.error;
+}
+
 export function evaluateModuleSync(
     module: ModuleLinkRecord,
     context: OperationContext,
@@ -159,7 +179,7 @@ export function evaluateModuleSync(
 ): ValueCompletion {
     const root = module.evaluation.cycleRoot ?? module;
     if (root.evaluation.status === "evaluated") {
-        return root.evaluation.error ?? normal();
+        return settledModuleResult(root, context);
     }
     const ready = checkSyncExecution(module, context, loc);
     if (ready.type === "throw") {
@@ -179,8 +199,7 @@ export function evaluateModuleSync(
     if (result.type === "throw") {
         return result;
     }
-    const evaluated = module.evaluation.cycleRoot ?? module;
-    return evaluated.evaluation.error ?? normal();
+    return settledModuleResult(module, context);
 }
 
 export function evaluateLinkedModuleGraph(
@@ -197,7 +216,7 @@ export function evaluateLinkedModuleGraph(
     }
     const state = root.evaluation;
     if (state.error !== null && fatalPromiseCompletion(state.error)) {
-        return state.error;
+        return settledModuleResult(root, context);
     }
     if (state.capability !== null) {
         return normal(state.capability.promise);
@@ -212,7 +231,7 @@ export function evaluateLinkedModuleGraph(
         }
     }
     if (failure !== null && fatalPromiseCompletion(failure)) {
-        return failure;
+        return settledModuleResult(root, context);
     }
     if (failure !== null || state.status === "evaluated") {
         const settled = context.call(

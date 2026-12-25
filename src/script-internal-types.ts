@@ -1,6 +1,6 @@
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import type { ExecutableScript } from "./script-record.js";
-import type { ScriptFrameSnapshot } from "./script-execution-types.js";
+import type { ScriptFrameSnapshot, ScriptSourceSnapshot } from "./script-execution-types.js";
 import type { ScriptFunctionEnvironment } from "./script-environment.js";
 import type { Stmt } from "./syntax.js";
 import type { ThrowCompletion } from "./runtime.js";
@@ -56,6 +56,7 @@ export type ActiveOperationContext = {
     tick: (loc: Location) => ValueCompletion;
     enqueueJob?: (job: ScriptJob, loc: Location) => ValueCompletion;
     executeModule?: (record: ExecutableScript, module: ModuleLinkRecord) => ValueCompletion;
+    restoreModuleError?: (error: ThrowCompletion, source: ScriptSourceSnapshot | null) => void;
     construct?: (callee: Value, args: Value[], newTarget: Value, loc: Location) => ValueCompletion;
 };
 

@@ -1,7 +1,8 @@
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import type { Realm } from "./realm.js";
 import type { Location } from "./syntax.js";
-import type { Value, ValueCompletion } from "./runtime.js";
+import type { ThrowCompletion, Value, ValueCompletion } from "./runtime.js";
+import type { ScriptSourceSnapshot } from "./script-execution-types.js";
 import type { ExecutableScript } from "./script-record.js";
 
 export type ScriptJob = {
@@ -16,5 +17,6 @@ export type OperationContext = {
     tick: (loc: Location) => ValueCompletion;
     enqueueJob?: (job: ScriptJob, loc: Location) => ValueCompletion;
     executeModule?: (record: ExecutableScript, module: ModuleLinkRecord) => ValueCompletion;
+    restoreModuleError?: (error: ThrowCompletion, source: ScriptSourceSnapshot | null) => void;
     construct?: (callee: Value, args: Value[], newTarget: Value, loc: Location) => ValueCompletion;
 };

@@ -241,6 +241,41 @@ lazyFailure.passes("try { Reflect.ownKeys(ns); } catch (e) { e===marker; }");
 lazyFailure.passes("try { ns.missing; } catch (e) { e===marker; }");
 lazyFailure.out("once");
 
+const deferredError = new Graph([
+    "import defer * as ns from '1'; import defer * as parent from '2'; globalThis.ns=ns; globalThis.parent=parent;",
+    "\n\n\n\nthrow 47;",
+    "import '1'; out+='wrong';",
+]);
+deferredError.evaluate();
+for (const access of ["ns.x", "ns.x", "parent.x"]) {
+    const result = deferredError.run(access);
+    const source = deferredError.session.inspect().lastAbrupt;
+    check(
+        result.type === "throw" && result.value.kind === "number" && result.value.value === 47,
+        "deferred error on " + access,
+    );
+    check(
+        source?.record === deferredError.modules[1].record &&
+            source.unitId === "m1" &&
+            source.loc.line === 5 &&
+            source.loc.column === 1,
+        "deferred error source on " + access,
+    );
+}
+deferredError.out("");
+
+const deferredStop = new Graph([
+    "import defer * as ns from '1'; globalThis.ns=ns;",
+    "\n\nwhile(true){}",
+]);
+deferredStop.evaluate();
+const budget = createScriptSession({ maxSteps: 1000, maxCalls: 64 });
+const fatal = deferredStop.run("ns.x", budget);
+check(fatal.type === "throw" && fatal.origin.kind === "resource-limit", "deferred fatal stop");
+check(deferredStop.run("ns.x") === fatal, "retained deferred fatal evaluation");
+const fatalSource = deferredStop.session.inspect().lastAbrupt;
+check(fatalSource?.unitId === "m1" && fatalSource.loc.line === 3, "deferred fatal source");
+
 const cachedError = new Graph(["import '1'; out+='wrong';", "globalThis.marker={};throw marker;"]);
 cachedError.evaluate();
 cachedError.observe();

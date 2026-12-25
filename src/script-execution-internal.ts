@@ -14,7 +14,7 @@ import { loadModuleGraph } from "./module-loading.js";
 import { scriptThisBinding } from "./script-this-binding.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import { linkModuleGraph } from "./module-linker.js";
-import { evaluateLinkedModuleGraph } from "./module-evaluation.js";
+import { evaluateLinkedModuleGraph, settledModuleResult } from "./module-evaluation.js";
 import { ScriptSession } from "./script-session.js";
 import { scriptThisEnvironment } from "./script-environment.js";
 import { AsyncActivation, bodyContinuation } from "./script-async-activation.js";
@@ -2369,6 +2369,10 @@ export class ExecutionEngine {
                     module,
                 }).evaluation.completion;
             },
+            restoreModuleError: (error, source) => {
+                this.#capture(error);
+                this.#lastAbrupt = source ?? this.#lastAbrupt;
+            },
             construct: (callee, args, newTarget, loc) =>
                 this.#construct(callee, args, loc, newTarget),
         };
@@ -3544,16 +3548,7 @@ export class ExecutionEngine {
     #evaluateEntry(record: ExecutableScript, entry: ScriptEntry): ScriptEvaluation {
         if (entry.kind === "module-result") {
             this.#frame = { ...this.#active(), phase: "body" };
-            const root = entry.module.evaluation.cycleRoot ?? entry.module;
-            const state = root.evaluation;
-            if (state.status !== "evaluated") {
-                throw new Error("module evaluation has not settled");
-            }
-            if (state.error !== null) {
-                this.#capture(state.error);
-                this.#lastAbrupt = state.errorSource ?? this.#lastAbrupt;
-            }
-            return { phase: "body", completion: state.error ?? normal() };
+            return { phase: "body", completion: settledModuleResult(entry.module, this.context) };
         }
         const graph = entry.kind === "module-graph" ? entry.module : null;
         const setup = this.#instantiateEntry(record, graph, entry.kind !== "script");
