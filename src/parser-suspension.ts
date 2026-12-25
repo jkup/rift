@@ -235,7 +235,10 @@ export function admitLoopHead(head: ForEachStmt["head"], supported: Set<Stmt | E
         }
     } else if (head.kind === "pattern" || head.kind === "assignment-pattern") {
         admitPattern(head.pattern, supported);
-    } else if (head.kind === "call") {
+    } else if (head.kind === "call" || head.kind === "yield" || head.kind === "await") {
+        // A direct yield or await is never a legal assignment target. Only a
+        // rejection audit retains it here, so traverse its operand for that
+        // audit without admitting suspended member targets for execution.
         admitGeneratorExpression(head, supported);
     }
 }
