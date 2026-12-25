@@ -10,7 +10,7 @@ export function moduleSourceType(
     request: ModuleRequest,
     context: OperationContext,
     loc: Location,
-): { type: "normal"; format: "json" | "javascript" | "text" } | ThrowCompletion {
+): { type: "normal"; format: "json" | "javascript" | "text" | "bytes" } | ThrowCompletion {
     const format = id.endsWith(".json") ? "json" : "javascript";
     let requested: string | null = null;
     for (const attribute of request.attributes) {
@@ -18,8 +18,8 @@ export function moduleSourceType(
             requested = attribute.value;
         }
     }
-    if (requested === "text") {
-        return { type: "normal", format: "text" };
+    if (requested === "text" || requested === "bytes") {
+        return { type: "normal", format: requested };
     }
     if ((format === "json" && requested !== "json") || (format !== "json" && requested !== null)) {
         return languageFailure(

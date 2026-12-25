@@ -24,6 +24,8 @@ const fixtures = {
     "throw_FIXTURE.js": "await 0;\nthrow new RangeError('dependency');",
     "syntax_FIXTURE.js": "export const missing;",
     "data_FIXTURE.json": '{"answer":42,"__proto__":7}',
+    "binary_FIXTURE.bin": Buffer.from([0xff, 0x80, 0, 0xef, 0xbb, 0xbf, 0xc3, 0xa9, 13, 10]),
+    "empty_FIXTURE.bin": Buffer.alloc(0),
     "large_FIXTURE.js": "//" + "a".repeat(100001),
     "deep_FIXTURE.js": "export const value=" + "(".repeat(140) + "0" + ")".repeat(140) + ";",
 };
@@ -32,6 +34,12 @@ for (const [path, text] of Object.entries(fixtures)) {
 }
 const cases = [
     ["source-limit", "flags: [module]", "import './large_FIXTURE.js';", "resource-limit"],
+    [
+        "byte-limit",
+        "flags: [module]",
+        "import './large_FIXTURE.js' with {type:'bytes'};",
+        "resource-limit",
+    ],
     ["parse-depth", "flags: [module]", "import './deep_FIXTURE.js';", "resource-limit"],
     [
         "live",
@@ -90,6 +98,65 @@ const cases = [
         "pass",
     ],
     [
+        "bytes",
+        "flags: [module]",
+        `import * as binary from './binary_FIXTURE.bin' with {type:'bytes'};
+        import empty from './empty_FIXTURE.bin' with {type:'bytes'};
+        const again=await import('./sub/../binary_FIXTURE.bin',{with:{type:'bytes'}});
+        assert.sameValue(again,binary);
+        assert.sameValue(Object.keys(binary).join(','),'default');
+        const view=binary.default;
+        assert(view instanceof Uint8Array);
+        assert(view.buffer instanceof ArrayBuffer);
+        assert.sameValue(view.buffer.immutable,true);
+        assert.sameValue(view.buffer.resizable,false);
+        assert.sameValue(view.byteOffset,0);
+        assert.sameValue(view.length,10);
+        assert.sameValue(view.buffer.byteLength,10);
+        assert.sameValue(view.toHex(),'ff8000efbbbfc3a90d0a');
+        assert.throws(TypeError,()=>{view[0]=0;});
+        assert.throws(TypeError,()=>view.fill(0));
+        assert.throws(TypeError,()=>new DataView(view.buffer).setUint8(0,0));
+        assert.throws(TypeError,()=>view.buffer.transfer());
+        assert.throws(TypeError,()=>view.buffer.resize(0));
+        assert.throws(TypeError,()=>$262.detachArrayBuffer(view.buffer));
+        assert.sameValue(view[0],255);
+        assert.sameValue(empty.buffer.immutable,true);
+        assert.sameValue(empty.length,0);`,
+        "pass",
+    ],
+    [
+        "bytes-formats",
+        "flags: [module]",
+        `import json from './data_FIXTURE.json' with {type:'json'};
+        import text from './data_FIXTURE.json' with {type:'text'};
+        const View=Uint8Array, BufferType=ArrayBuffer;
+        globalThis.Uint8Array=globalThis.ArrayBuffer=()=>{throw new Error('guest constructor');};
+        const ns=await import('./data_FIXTURE.json',{with:{type:'bytes'}});
+        assert(ns.default instanceof View);
+        assert(ns.default.buffer instanceof BufferType);
+        assert.sameValue(String.fromCharCode(...ns.default),text);
+        assert.sameValue(json.answer,42);
+        assert.sameValue(json.__proto__,7);
+        await import('./data_FIXTURE.json').then(
+            ()=>{throw new Error('missing type');},error=>assert(error instanceof TypeError));
+        const invalid=await import('./syntax_FIXTURE.js',{with:{type:'bytes'}});
+        assert.sameValue(String.fromCharCode(...invalid.default),'export const missing;');`,
+        "pass",
+    ],
+    [
+        "bytes-missing",
+        "flags: [module]\nnegative:\n  phase: resolution\n  type: TypeError",
+        "import './missing_FIXTURE.bin' with {type:'bytes'};",
+        "pass",
+    ],
+    [
+        "bytes-named",
+        "flags: [module]\nnegative:\n  phase: resolution\n  type: SyntaxError",
+        "import {missing} from './binary_FIXTURE.bin' with {type:'bytes'};",
+        "pass",
+    ],
+    [
         "dynamic",
         "flags: [async]",
         "import('./'+'counter_FIXTURE.js').then(ns=>{assert.sameValue(ns.next(),2);$DONE();},$DONE);",
@@ -132,6 +199,7 @@ const store = inputStore(corpus, sources);
 const moduleInputs = await store.freezeModules();
 // Both direct tests and dependencies must continue to use the captured bytes.
 await writeFile(join(corpus, "test/counter_FIXTURE.js"), "throw new Error('mutable corpus read');");
+await writeFile(join(corpus, "test/binary_FIXTURE.bin"), "mutable corpus read");
 const execution = {
     command: process.env.RIFT_TEST262_TEST_DRIVER ?? process.execPath,
     prefix: process.env.RIFT_TEST262_TEST_DRIVER
@@ -163,6 +231,10 @@ for (const [name, _metadata, _source, status] of cases) {
             }
             if (name === "raw") {
                 assert.equal(row.inputs.length, 1);
+            }
+            if (name === "byte-limit") {
+                assert.equal(result.observation.result.guardCode, "source-units");
+                assert.equal(result.observation.result.count, 100003);
             }
         }
     });
@@ -224,6 +296,52 @@ test("changed snapshot dependencies cannot produce an accepted result", async ()
             "export let count=1; export function next(){return ++count;} // changed bytes",
         );
         const { row } = results.get("live");
+        assert.equal((await executeTest(row, execution)).status, "harness-error");
+    } finally {
+        await writeFile(path, original);
+    }
+});
+
+test("byte imports bind raw bytes to the original manifest without creating source sites", () => {
+    const { row, result } = results.get("bytes");
+    const binding = createBinding(row, defaultLimits, moduleInputs);
+    binding.nonce = result.observation.nonce;
+    binding.requestSha256 = result.observation.requestSha256;
+    const decode = (value) =>
+        parseScriptDriverResult(Buffer.from(JSON.stringify(value)), binding, true, moduleInputs);
+    const host = result.observation.host;
+    assert.deepEqual(host.sources, []);
+    assert.deepEqual(
+        host.byteModules,
+        ["test/binary_FIXTURE.bin", "test/empty_FIXTURE.bin"].map((modulePath) => ({
+            modulePath,
+            sha256: moduleInputs.entries.find((entry) => entry.path === modulePath).sha256,
+        })),
+    );
+    assert.deepEqual(decode(result.observation), result.observation);
+    for (const mutation of [
+        { modulePath: "../outside.bin" },
+        { modulePath: "test/unknown.bin" },
+        { modulePath: "test/empty_FIXTURE.bin" },
+        { sha256: "0".repeat(64) },
+        { sha256: "a".repeat(65) },
+        { id: "module-source0" },
+        { bytes: 9 },
+    ]) {
+        const forged = structuredClone(result.observation);
+        Object.assign(forged.host.byteModules[0], mutation);
+        assert.throws(() => decode(forged));
+    }
+});
+
+test("modified binary dependencies cannot produce an accepted result", async () => {
+    const path = join(moduleInputs.directory, "test/binary_FIXTURE.bin");
+    const original = await readFile(path);
+    try {
+        const changed = Buffer.from(original);
+        changed[0] = 0xfe;
+        await writeFile(path, changed);
+        const { row } = results.get("bytes");
         assert.equal((await executeTest(row, execution)).status, "harness-error");
     } finally {
         await writeFile(path, original);

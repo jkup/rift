@@ -128,6 +128,7 @@ export type ChildV2 = {
     host?: {
         realms: { id: string; parent: ScriptSite }[];
         sources: { id: string; text: string; parent: ScriptSite; modulePath?: string }[];
+        byteModules?: { modulePath: string; sha256: string }[];
     };
     driverVersion: 2;
     nonce: string;

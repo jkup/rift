@@ -1,4 +1,6 @@
 import { JSONParser } from "../json-parser.js";
+import { allocateBuffer } from "../binary-buffer.js";
+import { GuestTypedArray } from "../typed-array-object.js";
 import { SyntheticModuleRecord } from "../synthetic-module.js";
 import { moduleSourceType } from "./module-source-type.js";
 import { prepareModule } from "../module-record.js";
@@ -8,7 +10,7 @@ import type { ModuleLoadCompletion } from "../module-loading.js";
 import type { ScriptSourceUnit } from "../script-metadata.js";
 import type { Realm } from "../realm.js";
 import type { Location } from "../syntax.js";
-import { chargeScriptSource } from "../script-source-budget.js";
+import { chargeByteSource, chargeScriptSource } from "../script-source-budget.js";
 import {
     languageFailure,
     resourceFailure,
@@ -23,6 +25,7 @@ export class ModuleSourceHost {
         private readonly realm: Realm,
         private readonly resolve: (referrer: string, request: ModuleRequest) => string | null,
         private readonly read: (id: string) => string | null,
+        private readonly readBytes: ((id: string) => Uint8Array | null) | null = null,
     ) {}
 
     install(): void {
@@ -106,6 +109,41 @@ export class ModuleSourceHost {
         };
     }
 
+    private prepareBytes(
+        id: string,
+        bytes: Uint8Array,
+        context: OperationContext,
+        loc: Location,
+    ): ModuleLoadCompletion {
+        const charged = chargeByteSource(bytes.length, context, loc);
+        if (charged.type === "throw") {
+            return charged;
+        }
+        const binary = this.realm.binary;
+        const proto = binary.typedArrayPrototypes.get("Uint8");
+        if (proto === undefined) {
+            throw new Error("missing Uint8Array intrinsic");
+        }
+        const buffer = allocateBuffer(
+            binary.arrayBufferPrototype,
+            bytes.length,
+            null,
+            context,
+            loc,
+            "immutable",
+        );
+        if (buffer.type === "throw") {
+            return buffer;
+        }
+        // Copy only the supplied view. The host may reuse or mutate its storage.
+        for (let index = 0; index < bytes.length; index++) {
+            buffer.value.bytes[index] = bytes[index];
+        }
+        const object = new GuestTypedArray(proto, buffer.value, 0, bytes.length, "Uint8");
+        const record = new SyntheticModuleRecord(this.realm, { kind: "object", object });
+        return { type: "normal", module: this.realm.modules.registerSource(id, record, "bytes") };
+    }
+
     load(
         referrer: ExecutableScript,
         request: ModuleRequest,
@@ -132,17 +170,24 @@ export class ModuleSourceHost {
         if (cached !== null) {
             return { type: "normal", module: cached };
         }
-        const text = this.read(id);
-        if (text === null) {
-            return languageFailure(
-                this.realm,
-                "TypeError",
-                "cannot load module: " + request.specifier,
-                loc,
-            );
+        if (type.format === "bytes") {
+            const bytes = this.readBytes === null ? null : this.readBytes(id);
+            if (bytes !== null) {
+                return this.prepareBytes(id, bytes, context, loc);
+            }
+        } else {
+            const text = this.read(id);
+            if (text !== null) {
+                return type.format === "javascript"
+                    ? this.prepare({ id, text }, context, loc)
+                    : this.prepareData({ id, text }, type.format, context, loc);
+            }
         }
-        return type.format === "javascript"
-            ? this.prepare({ id, text }, context, loc)
-            : this.prepareData({ id, text }, type.format, context, loc);
+        return languageFailure(
+            this.realm,
+            "TypeError",
+            "cannot load module: " + request.specifier,
+            loc,
+        );
     }
 }

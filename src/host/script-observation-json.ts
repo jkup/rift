@@ -177,5 +177,19 @@ function hostJSON(value: ChildV2): string {
                 "}",
         );
     }
-    return '"host":{"realms":[' + realms.join(",") + '],"sources":[' + sources.join(",") + "]},";
+    let host = '"host":{"realms":[' + realms.join(",") + '],"sources":[' + sources.join(",") + "]";
+    if (value.host.byteModules !== undefined) {
+        const entries: string[] = [];
+        for (const entry of value.host.byteModules) {
+            entries.push(
+                '{"modulePath":' +
+                    jsonString(entry.modulePath) +
+                    ',"sha256":' +
+                    jsonString(entry.sha256) +
+                    "}",
+            );
+        }
+        host += ',"byteModules":[' + entries.join(",") + "]";
+    }
+    return host + "},";
 }

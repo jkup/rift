@@ -82,5 +82,9 @@ export async function snapshotModuleInputs(corpus, directory) {
                 sha256(bytes) === entry.sha256
             );
         },
+        matchesDigest(path, digest) {
+            const entry = byPath.get(path);
+            return entry !== undefined && digest === entry.sha256;
+        },
     });
 }

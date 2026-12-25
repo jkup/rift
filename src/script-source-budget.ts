@@ -6,16 +6,34 @@ export function chargeScriptSource(
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    if (text.length > 100000) {
-        return resourceFailure(
-            "source-units",
-            text.length,
-            100000,
-            "script source exceeds 100000 UTF-16 units",
-            loc,
-        );
+    return chargeSourceUnits(
+        text.length,
+        "script source exceeds 100000 UTF-16 units",
+        context,
+        loc,
+    );
+}
+
+// A byte module's source unit is a byte. Charge the read separately from the
+// allocation of the guest buffer, just as parsing follows a charged text read.
+export function chargeByteSource(
+    length: number,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    return chargeSourceUnits(length, "module source exceeds 100000 bytes", context, loc);
+}
+
+function chargeSourceUnits(
+    length: number,
+    message: string,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    if (length > 100000) {
+        return resourceFailure("source-units", length, 100000, message, loc);
     }
-    for (let index = 0; index < text.length; index++) {
+    for (let index = 0; index < length; index++) {
         const budget = context.tick(loc);
         if (budget.type === "throw") {
             return budget;

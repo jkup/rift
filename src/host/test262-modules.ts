@@ -8,15 +8,19 @@ import type { OperationContext } from "../runtime.js";
 import type { Realm } from "../realm.js";
 import type { Location } from "../syntax.js";
 
+export type ByteModuleInput = { bytes: Uint8Array; sha256: string };
+
 // The parent supplies a fresh immutable snapshot directory. No resolution can
 // leave its test/ or harness/ tree; no source is read from the external corpus.
 export class Test262Modules {
+    readonly byteModules: { modulePath: string; sha256: string }[] = [];
     private readonly paths = new Map<string, string>();
     private readonly sourceIds = new Map<ExecutableScript, string>();
     constructor(
         private readonly read: (path: string) => string | null,
         private readonly readSource: (path: string, text: string, loc: Location) => string,
         private readonly registerSource: (record: ExecutableScript, id: string) => void,
+        private readonly readBytes: ((path: string) => ByteModuleInput | null) | null,
     ) {}
 
     registerScript(record: ExecutableScript, path: string): void {
@@ -79,6 +83,24 @@ export class Test262Modules {
                     sourceId = this.readSource(path, text, loc);
                 }
                 return text;
+            },
+            (path: string): Uint8Array | null => {
+                if (this.readBytes === null) {
+                    return null;
+                }
+                let input: ByteModuleInput | null;
+                try {
+                    input = this.readBytes(path);
+                } catch {
+                    return null;
+                }
+                if (input === null) {
+                    return null;
+                }
+                // Binary data has no executable source locations. Bind the raw
+                // bytes to the parent manifest without decoding them as UTF-8.
+                this.byteModules.push({ modulePath: path, sha256: input.sha256 });
+                return input.bytes;
             },
         );
         const loaded = host.load(referrer, request, context, loc);

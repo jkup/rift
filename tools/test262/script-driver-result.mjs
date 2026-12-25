@@ -475,6 +475,15 @@ export function parseScriptDriverResult(bytes, binding, test262 = false, moduleI
 function registerHost(host, state, binding, operation, moduleInputs) {
     need(
         record(host, {
+            ...(moduleInputs !== null && Object.hasOwn(host, "byteModules")
+                ? {
+                      byteModules: array(
+                          (entry) =>
+                              record(entry, { modulePath: str, sha256: sha }) &&
+                              moduleInputs.matchesDigest(entry.modulePath, entry.sha256),
+                      ),
+                  }
+                : {}),
             realms: array((entry) => record(entry, { id, parent: siteShape })),
             sources: array((entry) =>
                 record(entry, {

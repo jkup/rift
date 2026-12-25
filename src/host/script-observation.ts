@@ -1,6 +1,7 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { prepareModule, type ModulePreparation } from "../module-record.js";
-import { test262SourcePath } from "./test262-module-path.js";
+import { validateModuleInputs } from "./test262-module-path.js";
 import { projectObservedThrow } from "./script-observed-throw.js";
 import { checkScriptSyntaxRule } from "./script-syntax-rules.js";
 import { Realm } from "../realm.js";
@@ -351,6 +352,13 @@ class Attempt {
                 inputs === undefined
                     ? null
                     : (path: string): string => readFileSync(inputs.directory + "/" + path, "utf8"),
+                inputs === undefined
+                    ? null
+                    : (path: string) => {
+                          const bytes = readFileSync(inputs.directory + "/" + path);
+                          const sha256 = createHash("sha256").update(bytes).digest("hex");
+                          return { bytes, sha256 };
+                      },
             );
             this.host.install(this.realm);
         }
@@ -783,26 +791,7 @@ class Attempt {
 }
 
 export function observeScripts(request: ScriptObservationRequest, test262 = false): ChildV2 {
-    const inputs = request.moduleInputs;
-    if (inputs !== undefined) {
-        if (
-            !test262 ||
-            typeof inputs.directory !== "string" ||
-            inputs.directory.length === 0 ||
-            (inputs.goal !== "script" && inputs.goal !== "module")
-        ) {
-            throw new Error("invalid module inputs");
-        }
-        for (const unit of request.units) {
-            if (
-                typeof unit.path !== "string" ||
-                !test262SourcePath(unit.path) ||
-                !unit.path.startsWith(unit.role + "/")
-            ) {
-                throw new Error("invalid module input path");
-            }
-        }
-    }
+    validateModuleInputs(request, test262);
     if (
         !Number.isSafeInteger(request.steps) ||
         request.steps < 0 ||

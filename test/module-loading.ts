@@ -83,12 +83,21 @@ check(cached.type === "normal" && cached.module === root.module, "canonical sour
 
 const sources = new Map<string, string>();
 let memoryReads = 0;
+let byteReads = 0;
+const storage = new ArrayBuffer(5);
+const binary = new Uint8Array(storage, 1, 3);
+binary[0] = 255;
+binary[2] = 128;
 const memory = new ModuleSourceHost(
     realm,
     (_referrer: string, request: ModuleRequest): string | null => request.specifier,
     (sourceId: string): string | null => {
         memoryReads++;
         return sources.get(sourceId) ?? null;
+    },
+    (sourceId: string): Uint8Array | null => {
+        byteReads++;
+        return sourceId === "binary" ? binary : null;
     },
 );
 memory.install();
@@ -141,7 +150,59 @@ limit = steps + 1;
 const stopped = memory.prepare({ id: "budget", text: "export const value=1;" }, context, loc);
 check(stopped.type === "throw" && stopped.origin.kind === "resource-limit", "source load budget");
 check(realm.modules.source("budget") === null, "failed source not cached");
+const bytes: ModuleRequest = {
+    specifier: "binary",
+    attributes: [{ key: "type", value: "bytes" }],
+};
+const noBytes = files.load(
+    observer.record,
+    { specifier: "./binary", attributes: bytes.attributes },
+    context,
+    loc,
+);
+check(
+    noBytes.type === "throw" && noBytes.diagnostic.name === "TypeError" && reads === 1,
+    "a host without raw byte access cannot fall back to its text reader",
+);
+for (const available of [1, binary.length]) {
+    limit = steps + available;
+    const failedRead = memory.load(observer.record, bytes, context, loc);
+    check(
+        failedRead.type === "throw" && failedRead.origin.kind === "resource-limit",
+        "byte source and allocation share the execution budget",
+    );
+    check(realm.modules.source("binary", "bytes") === null, "failed byte load not cached");
+}
 limit = 1000000;
+const recovered = memory.load(observer.record, bytes, context, loc);
+check(recovered.type === "normal", "retry byte load");
+binary[0] = 1;
+const byteObserver = prepareBoundedScript(
+    {
+        id: "byte-observer",
+        text: "var image; import('binary',{with:{type:'bytes'}}).then(ns=>image=ns.default);",
+    },
+    realm,
+);
+if (byteObserver.kind !== "ready") {
+    throw new Error("prepare byte import");
+}
+check(evaluateScript(session, byteObserver.record).completion.type === "normal", "byte import");
+const byteJobs = drainScriptJobs(session);
+check(!byteJobs.fatal && byteJobs.failures.length === 0, "byte import jobs");
+const verify = prepareBoundedScript(
+    { id: "verify", text: "image.buffer.immutable && image.toHex()==='ff0080'" },
+    realm,
+);
+if (verify.kind !== "ready") {
+    throw new Error("prepare byte observer");
+}
+const snapshot = evaluateScript(session, verify.record).completion;
+check(
+    snapshot.type === "normal" && snapshot.value.kind === "boolean" && snapshot.value.value,
+    "byte import copies only the supplied view and isolates guest storage from later host writes",
+);
+check(byteReads === 3 && memoryReads === 3, "byte retry cached separately from text");
 const attribute = memory.prepare(
     { id: "attribute", text: "import 'never' with {unsupported:'x'};" },
     context,

@@ -1,3 +1,29 @@
+import type { ScriptObservationRequest } from "./script-observation-types.js";
+
+export function validateModuleInputs(request: ScriptObservationRequest, test262: boolean): void {
+    const inputs = request.moduleInputs;
+    if (inputs === undefined) {
+        return;
+    }
+    if (
+        !test262 ||
+        typeof inputs.directory !== "string" ||
+        inputs.directory.length === 0 ||
+        (inputs.goal !== "script" && inputs.goal !== "module")
+    ) {
+        throw new Error("invalid module inputs");
+    }
+    for (const unit of request.units) {
+        if (
+            typeof unit.path !== "string" ||
+            !test262SourcePath(unit.path) ||
+            !unit.path.startsWith(unit.role + "/")
+        ) {
+            throw new Error("invalid module input path");
+        }
+    }
+}
+
 export function test262SourcePath(path: string): boolean {
     if (!(path.startsWith("test/") || path.startsWith("harness/"))) {
         return false;

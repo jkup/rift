@@ -1,5 +1,5 @@
 import { installTest262Print } from "./test262-print.js";
-import { Test262Modules } from "./test262-modules.js";
+import { Test262Modules, type ByteModuleInput } from "./test262-modules.js";
 import { Realm } from "../realm.js";
 import { GuestArrayBuffer } from "../binary-buffer.js";
 import { prepareBoundedScript, type ExecutableScript } from "../script-record.js";
@@ -44,6 +44,7 @@ export class Test262Host {
         private realmIds: Map<Realm, string>,
         private output: (text: string) => void,
         moduleRead: ((path: string) => string | null) | null = null,
+        moduleReadBytes: ((path: string) => ByteModuleInput | null) | null = null,
     ) {
         this.modules =
             moduleRead === null
@@ -63,6 +64,7 @@ export class Test262Host {
                       (record: ExecutableScript, id: string): void => {
                           this.records.set(record, id);
                       },
+                      moduleReadBytes,
                   );
     }
 
@@ -71,7 +73,7 @@ export class Test262Host {
     }
 
     registrations(): NonNullable<ChildV2["host"]> {
-        return {
+        const registrations: NonNullable<ChildV2["host"]> = {
             realms: this.realms.map((entry, _index, _array) => ({
                 id: entry.id,
                 parent: this.site(entry.parent),
@@ -93,6 +95,10 @@ export class Test262Host {
                 return source;
             }),
         };
+        if (this.modules !== null && this.modules.byteModules.length > 0) {
+            registrations.byteModules = this.modules.byteModules.slice();
+        }
+        return registrations;
     }
 
     site(snapshot: ScriptSourceSnapshot): ScriptSite {
