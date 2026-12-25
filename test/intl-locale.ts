@@ -57,6 +57,28 @@ for (const text of [
     check(text);
 }
 
+for (const text of [
+    'var l=new Intl.Locale("ar-Latn");l.getTextInfo().direction==="ltr"&&new Intl.Locale("en-Arab").getTextInfo().direction==="rtl"',
+    '["ar-Zzzz","en-Brai","en-Qaaq","abcdefgh"].every(id=>new Intl.Locale(id).getTextInfo().direction===undefined)',
+    'new Intl.Locale("abcdefgh-Arab").getTextInfo().direction==="rtl"&&new Intl.Locale("und").getTextInfo().direction==="ltr"',
+    'new Intl.Locale("pa").getTextInfo().direction==="ltr"&&new Intl.Locale("pa-PK").getTextInfo().direction==="rtl"',
+    'var w=new Intl.Locale("fa-JP-u-sd-inka-rg-afzzzz").getWeekInfo();w.firstDay===6&&w.weekend.join()==="4,5"',
+    'var w=new Intl.Locale("fa-JP-u-sd-inka").getWeekInfo();w.firstDay===7&&w.weekend.join()==="6,7"',
+    'var w=new Intl.Locale("fa-u-sd-inka").getWeekInfo();w.firstDay===7&&w.weekend.join()==="7"',
+    'var w=new Intl.Locale("fa").getWeekInfo();w.firstDay===6&&w.weekend.join()==="5"',
+    'new Intl.Locale("eo").getWeekInfo().firstDay===1&&new Intl.Locale("und").getWeekInfo().firstDay===7',
+    'var w=new Intl.Locale("en-US-u-fw-wed",{firstDayOfWeek:1}).getWeekInfo();w.firstDay===1&&w.weekend.join()==="6,7"',
+    'new Intl.Locale("en-GB-u-fw-sun").getWeekInfo().firstDay===7&&new Intl.Locale("en-US-u-fw-true-mon").getWeekInfo().firstDay===7',
+    'var l=new Intl.Locale("en-US"),a=l.getWeekInfo(),b=l.getWeekInfo();a!==b&&a.weekend!==b.weekend&&l.getTextInfo()!==l.getTextInfo()',
+    'var l=new Intl.Locale("en-US"),t=l.getTextInfo(),w=l.getWeekInfo();Reflect.ownKeys(t).join()==="direction"&&Reflect.ownKeys(w).join()==="firstDay,weekend"&&[t,w].every(o=>Reflect.ownKeys(o).every(k=>{var d=Object.getOwnPropertyDescriptor(o,k);return d.writable&&d.enumerable&&d.configurable}))',
+    'class L extends Intl.Locale{get script(){throw 1}get region(){throw 2}get firstDayOfWeek(){throw 3}maximize(){throw 4}}var l=new L("ar-US");l.getTextInfo().direction==="rtl"&&l.getWeekInfo().firstDay===7',
+    'for(var name of ["firstDay","weekend","direction"]){Object.defineProperty(Object.prototype,name,{set(){throw 1}})}var l=new Intl.Locale("en-US");l.getWeekInfo().firstDay===7&&l.getTextInfo().direction==="ltr"',
+    '["getTextInfo","getWeekInfo"].every(k=>{var d=Object.getOwnPropertyDescriptor(Intl.Locale.prototype,k);return d.value.name===k&&d.value.length===0&&d.writable&&!d.enumerable&&d.configurable})',
+    'var count=0;for(var f of [Intl.Locale.prototype.getTextInfo,Intl.Locale.prototype.getWeekInfo]){for(var value of [null,{},Intl.Locale.prototype,new Proxy(new Intl.Locale("en"),{})]){try{f.call(value)}catch(e){if(e instanceof TypeError)count++}}}count===8',
+]) {
+    check(text);
+}
+
 const owner = makeRealm(),
     caller = makeRealm();
 const constructor = run("Intl.Locale", owner);
@@ -69,6 +91,16 @@ caller.defineScriptGlobal("ForeignLocale", { value: constructor.value });
 caller.defineScriptGlobal("foreignCanonical", { value: canon.value });
 check(
     'var l=Reflect.construct(ForeignLocale,["en"],Target);Object.getPrototypeOf(l)===Intl.Locale.prototype',
+    caller,
+);
+caller.defineScriptGlobal("foreignObjectPrototype", {
+    value: { kind: "object", object: owner.objectPrototype },
+});
+caller.defineScriptGlobal("foreignArrayPrototype", {
+    value: { kind: "object", object: owner.arrayPrototype },
+});
+check(
+    'var local=new Intl.Locale("en"),week=ForeignLocale.prototype.getWeekInfo.call(local),text=ForeignLocale.prototype.getTextInfo.call(local);Object.getPrototypeOf(text)===foreignObjectPrototype&&Object.getPrototypeOf(week)===foreignObjectPrototype&&Object.getPrototypeOf(week.weekend)===foreignArrayPrototype',
     caller,
 );
 const failure = run("foreignCanonical([1])", caller);

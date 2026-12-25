@@ -85,6 +85,16 @@ function backendOperation(input: string, operation: number): string | null {
     return result;
 }
 
+// Information queries use short tags built from validated script or region
+// subtags. Their output is bridge data, not another locale identifier.
+export function localeInfoData(input: string, kind: "text" | "week"): string {
+    const result = backendOperation(input, kind === "text" ? 3 : 4);
+    if (result === null) {
+        throw new Error("ICU4X rejected a locale information query");
+    }
+    return result;
+}
+
 export function canonicalLocaleId(input: string, operation = 0): string | null {
     const prepared = backendLocale(input);
     let result = backendOperation(prepared.text, operation === 2 ? 1 : operation);

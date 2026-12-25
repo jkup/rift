@@ -1,4 +1,5 @@
 import type { Realm } from "../../realm.js";
+import { registerLocaleInfo } from "./locale-info.js";
 import { GuestLocale, localeObject } from "../../intl/locale-object.js";
 import { localeTag, canonicalLocale } from "../../intl/locale-list.js";
 import { localeParts, unicodeExtension } from "../../intl/locale-parts.js";
@@ -183,4 +184,5 @@ export function registerLocale(realm: Realm, namespace: GuestObject): void {
     });
     registerLocaleAccessors(realm);
     registerLocaleMethods(realm);
+    registerLocaleInfo(realm);
 }

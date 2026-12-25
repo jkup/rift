@@ -8,8 +8,9 @@ implementation or evaluates generated JavaScript.
 Normal Realm construction leaves Intl uninstalled. The optional Test262 profile
 (`npm run test262 -- --intl-locale --filter intl402/`) and integration suite
 install it explicitly to test locale-list canonicalization and the Locale
-constructor, accessors, maximize/minimize and toString. Locale information methods
-and formatters remain under implementation. The bridge probe also checks Hebrew
+constructor, accessors, maximize/minimize and toString. The text and week
+information methods use ICU4X directionality and week data. Other locale
+information methods and formatters remain under implementation. The bridge probe also checks Hebrew
 calendar conversion, invalid inputs and nested callbacks. Guest argument conversion,
 observable option reads, exceptions and object identity remain in Rift.
 
