@@ -719,7 +719,7 @@
             "filename": "tools/test262/script-observe.mjs",
             "name": "<module>",
             "rule": "fileLines",
-            "value": 786
+            "value": 776
         },
         {
             "filename": "tools/test262/script-observe.mjs",

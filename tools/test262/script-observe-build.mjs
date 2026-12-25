@@ -1,5 +1,6 @@
-import { readFile, readdir, lstat, realpath } from "node:fs/promises";
-import { resolve, join, dirname } from "node:path";
+import { noAlias } from "./observation-host.mjs";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { sha256 } from "./input.mjs";
 
@@ -8,18 +9,6 @@ function requireDirectPath(ok) {
     if (!ok) {
         throw new Error("path-alias");
     }
-}
-export async function noAlias(path) {
-    let p = resolve(path);
-    while (true) {
-        requireDirectPath(!(await lstat(p)).isSymbolicLink());
-        const next = dirname(p);
-        if (next === p) {
-            break;
-        }
-        p = next;
-    }
-    requireDirectPath((await realpath(path)).toLowerCase() === resolve(path).toLowerCase());
 }
 async function walk(dir, accept = () => true) {
     const out = [];
@@ -77,6 +66,7 @@ export async function closure(lane) {
         [
             "script-observe.mjs",
             "script-observe-build.mjs",
+            "observation-host.mjs",
             "script-driver-result.mjs",
             "script-result.mjs",
             "script-syntax-rules.mjs",

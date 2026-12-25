@@ -198,6 +198,7 @@ test("source artifacts, nested closure, build and adapter drift reject before sp
     );
     for (const file of [
         "script-observe-build.mjs",
+        "observation-host.mjs",
         "script-syntax-rules.mjs",
         "script-resource-guards.mjs",
         "runtime-capability-codes.mjs",

@@ -1,4 +1,5 @@
-import { noAlias, closure } from "./script-observe-build.mjs";
+import { noAlias, absent, observationToolchain } from "./observation-host.mjs";
+import { closure } from "./script-observe-build.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { randomUUID, createHash } from "node:crypto";
 import { readFile, writeFile, mkdir, lstat } from "node:fs/promises";
@@ -48,17 +49,6 @@ function freeze(x) {
 }
 async function save(path, value) {
     await writeFile(path, JSON.stringify(value, null, 2) + "\n", { flag: "wx" });
-}
-async function absent(path) {
-    try {
-        await lstat(path);
-    } catch (e) {
-        if (e.code === "ENOENT") {
-            return;
-        }
-        throw e;
-    }
-    throw Error("preexisting-result");
 }
 function limitsOf(limits) {
     need(limits && typeof limits === "object" && !Array.isArray(limits), "limits");
@@ -153,7 +143,7 @@ function contextFor(binding, identity, build, policySha256, metadata = null, blo
             capabilityLedgerSha256: null,
             host: process.version,
             platform: process.platform + "/" + process.arch,
-            toolchain: "scriptc-0.4.7/typescript-7.0.2",
+            toolchain: observationToolchain,
             limits: binding.limits,
             requestSha256: binding.requestSha256,
             preflightId: binding.preflightId,

@@ -1,7 +1,8 @@
+import { noAlias, absent, observationToolchain } from "./observation-host.mjs";
 import { nativeExecutable } from "../native-executable.mjs";
 import { spawn, execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { readFile, writeFile, mkdir, lstat, realpath, readdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, readdir } from "node:fs/promises";
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -13,6 +14,8 @@ import { composeObservation } from "./driver-result.mjs";
 const root = fileURLToPath(new URL("../..", import.meta.url));
 const plans = new WeakMap();
 const adapterFiles = [
+    "../../package.json",
+    "observation-host.mjs",
     "observe.mjs",
     "../native-executable.mjs",
     "driver-result.mjs",
@@ -73,34 +76,6 @@ export function createOutputCapture(facts) {
     };
 }
 
-async function noAlias(path) {
-    let current = resolve(path);
-    while (true) {
-        const s = await lstat(current);
-        if (s.isSymbolicLink()) {
-            throw new Error("path-alias");
-        }
-        const parent = dirname(current);
-        if (parent === current) {
-            break;
-        }
-        current = parent;
-    }
-    if ((await realpath(path)).toLowerCase() !== resolve(path).toLowerCase()) {
-        throw new Error("path-alias");
-    }
-}
-async function absent(path) {
-    try {
-        await lstat(path);
-    } catch (e) {
-        if (e.code === "ENOENT") {
-            return;
-        }
-        throw e;
-    }
-    throw new Error("preexisting-result");
-}
 async function buildIdentity(lane) {
     const entry = resolve(
         root,
@@ -230,7 +205,7 @@ export async function prepareObservation({
             capabilityLedgerSha256: null,
             host: process.version,
             platform: `${process.platform}/${process.arch}`,
-            toolchain: "scriptc-0.4.7/typescript-7.0.2",
+            toolchain: observationToolchain,
             limits: configured,
         },
         expectedNegative: v.metadata.negative,
