@@ -101,7 +101,10 @@ function searchElements(
 }
 
 export function registerArraySearch(realm: Realm): void {
-    realm.registerBuiltin(realm.arrayPrototype, "at", 1, at);
+    // As with reverse, a direct function reference inserts a dynamic this adapter.
+    realm.registerBuiltin(realm.arrayPrototype, "at", 1, (receiver, args, context, loc) =>
+        at(receiver, args, context, loc),
+    );
     realm.registerBuiltin(realm.arrayPrototype, "indexOf", 1, (receiver, args, context, loc) =>
         searchElements("indexOf", receiver, args, context, loc),
     );

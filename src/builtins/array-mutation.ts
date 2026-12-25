@@ -308,7 +308,11 @@ export function registerArrayMutators(realm: Realm): void {
     realm.registerBuiltin(realm.arrayPrototype, "unshift", 1, (receiver, args, context, loc) =>
         addElements("unshift", receiver, args, context, loc),
     );
-    realm.registerBuiltin(realm.arrayPrototype, "reverse", 0, reverse);
+    // Passing reverse directly produces a dynamic this adapter in the pinned
+    // ScriptC observation driver. Keep the same full-arity wrapper as above.
+    realm.registerBuiltin(realm.arrayPrototype, "reverse", 0, (receiver, args, context, loc) =>
+        reverse(receiver, args, context, loc),
+    );
 }
 
 function splice(
@@ -365,5 +369,7 @@ function splice(
 }
 
 export function registerArraySplice(realm: Realm): void {
-    realm.registerBuiltin(realm.arrayPrototype, "splice", 2, splice);
+    realm.registerBuiltin(realm.arrayPrototype, "splice", 2, (receiver, args, context, loc) =>
+        splice(receiver, args, context, loc),
+    );
 }
