@@ -1,8 +1,8 @@
-import { createArrayWithLength } from "./array-create.js";
+import { createArrayWithLength, defineResultElement } from "./array-create.js";
 import { lengthOfArrayLike } from "./array-like.js";
 import { numberToString } from "./conversion.js";
 import { getIteratorFromMethod, iteratorStepValue, iteratorCloseOnThrow } from "./iterator.js";
-import { toObject } from "./object-conversion.js";
+import { toObject, type ObjectCompletion } from "./object-conversion.js";
 import { wellKnownIterator } from "./symbols.js";
 import {
     languageFailure,
@@ -15,50 +15,67 @@ import {
 } from "./runtime.js";
 import type { Location } from "./syntax.js";
 
-function create(
+function createTarget(
     receiver: Value,
     length: number | null,
     context: OperationContext,
     loc: Location,
-): ValueCompletion {
+): ObjectCompletion {
     if (receiver.kind === "object" && receiver.object.constructorSlot !== null) {
         if (context.construct === undefined) {
             throw new Error("Array.from construction unavailable");
         }
-        return context.construct(
+        const result = context.construct(
             receiver,
             length === null ? [] : [{ kind: "number", value: length }],
             receiver,
             loc,
         );
+        if (result.type === "throw") {
+            return result;
+        }
+        if (result.value.kind !== "object") {
+            throw new Error("constructor result invariant");
+        }
+        return { type: "normal", value: result.value.object };
     }
     const allocation = context.tick(loc);
     if (allocation.type === "throw") {
         return allocation;
     }
-    const array = createArrayWithLength(length === null ? 0 : length, context, loc);
-    return array.type === "throw" ? array : normal({ kind: "object", object: array.value });
+    return createArrayWithLength(length === null ? 0 : length, context, loc);
 }
 
-function define(
+function mapAndDefine(
     target: GuestObject,
     index: number,
-    value: Value,
+    element: Value,
+    mapper: Value,
+    thisArg: Value,
     context: OperationContext,
     loc: Location,
 ): ValueCompletion {
-    const defined = target.defineOwnProperty(
-        numberToString(index),
-        { value, writable: true, enumerable: true, configurable: true },
+    let value = element;
+    if (mapper.kind !== "undefined") {
+        const mapped = context.call(
+            mapper,
+            thisArg,
+            [element, { kind: "number", value: index }],
+            loc,
+        );
+        if (mapped.type === "throw") {
+            return mapped;
+        }
+        value = mapped.value;
+    }
+    return defineResultElement(
+        target,
+        index,
+        value,
         context,
         loc,
+        "Array.from cannot define element",
     );
-    if (defined.type === "throw") {
-        return defined;
-    }
-    return defined.value
-        ? normal()
-        : languageFailure(context.realm, "TypeError", "Array.from cannot define element", loc);
 }
 
 function finish(
@@ -69,6 +86,88 @@ function finish(
 ): ValueCompletion {
     const resized = target.set("length", { kind: "number", value: length }, context, loc);
     return resized.type === "throw" ? resized : normal({ kind: "object", object: target });
+}
+
+function fromIterable(
+    receiver: Value,
+    items: Value,
+    method: Value,
+    mapper: Value,
+    thisArg: Value,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    // The iterator method is looked up before construction but called afterwards.
+    const target = createTarget(receiver, null, context, loc);
+    if (target.type === "throw") {
+        return target;
+    }
+    const acquired = getIteratorFromMethod(items, method, context, loc);
+    if (acquired.type === "throw") {
+        return acquired;
+    }
+    const iterator = acquired.value;
+    let k = 0;
+    while (true) {
+        if (k >= 9007199254740991) {
+            return iteratorCloseOnThrow(
+                iterator,
+                languageFailure(context.realm, "TypeError", "Array.from exceeds safe length", loc),
+                context,
+                loc,
+            );
+        }
+        const next = iteratorStepValue(iterator, context, loc);
+        if (next.type === "throw") {
+            return next;
+        }
+        if (next.done) {
+            return finish(target.value, k, context, loc);
+        }
+        const defined = mapAndDefine(target.value, k, next.value, mapper, thisArg, context, loc);
+        if (defined.type === "throw") {
+            return iteratorCloseOnThrow(iterator, defined, context, loc);
+        }
+        k++;
+    }
+}
+
+function fromArrayLike(
+    receiver: Value,
+    source: GuestObject,
+    mapper: Value,
+    thisArg: Value,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const length = lengthOfArrayLike(source, context, loc);
+    if (length.type === "throw") {
+        return length;
+    }
+    const target = createTarget(receiver, length.value, context, loc);
+    if (target.type === "throw") {
+        return target;
+    }
+    for (let k = 0; k < length.value; k++) {
+        const step = context.tick(loc);
+        if (step.type === "throw") {
+            return step;
+        }
+        const element = source.internalGet(
+            numberToString(k),
+            { kind: "object", object: source },
+            context,
+            loc,
+        );
+        if (element.type === "throw") {
+            return element;
+        }
+        const defined = mapAndDefine(target.value, k, element.value, mapper, thisArg, context, loc);
+        if (defined.type === "throw") {
+            return defined;
+        }
+    }
+    return finish(target.value, length.value, context, loc);
 }
 
 export function arrayFrom(
@@ -97,113 +196,16 @@ export function arrayFrom(
     if (method.type === "throw") {
         return method;
     }
-    if (method.value.kind !== "undefined" && method.value.kind !== "null") {
-        if (method.value.kind !== "object" || method.value.object.callable === null) {
-            return languageFailure(
-                context.realm,
-                "TypeError",
-                "Array.from iterator must be callable",
-                loc,
-            );
-        }
-        const made = create(receiver, null, context, loc);
-        if (made.type === "throw") {
-            return made;
-        }
-        if (made.value.kind !== "object") {
-            throw new Error("constructor result invariant");
-        }
-        const target = made.value.object;
-        const acquired = getIteratorFromMethod(items, method.value, context, loc);
-        if (acquired.type === "throw") {
-            return acquired;
-        }
-        const iterator = acquired.value;
-        let k = 0;
-        while (true) {
-            if (k >= 9007199254740991) {
-                return iteratorCloseOnThrow(
-                    iterator,
-                    languageFailure(
-                        context.realm,
-                        "TypeError",
-                        "Array.from exceeds safe length",
-                        loc,
-                    ),
-                    context,
-                    loc,
-                );
-            }
-            const next = iteratorStepValue(iterator, context, loc);
-            if (next.type === "throw") {
-                return next;
-            }
-            if (next.done) {
-                return finish(target, k, context, loc);
-            }
-            let value = next.value;
-            if (mapping) {
-                const mapped = context.call(
-                    mapper,
-                    thisArg,
-                    [value, { kind: "number", value: k }],
-                    loc,
-                );
-                if (mapped.type === "throw") {
-                    return iteratorCloseOnThrow(iterator, mapped, context, loc);
-                }
-                value = mapped.value;
-            }
-            const defined = define(target, k, value, context, loc);
-            if (defined.type === "throw") {
-                return iteratorCloseOnThrow(iterator, defined, context, loc);
-            }
-            k++;
-        }
+    if (method.value.kind === "undefined" || method.value.kind === "null") {
+        return fromArrayLike(receiver, boxed.value, mapper, thisArg, context, loc);
     }
-    const length = lengthOfArrayLike(boxed.value, context, loc);
-    if (length.type === "throw") {
-        return length;
-    }
-    const made = create(receiver, length.value, context, loc);
-    if (made.type === "throw") {
-        return made;
-    }
-    if (made.value.kind !== "object") {
-        throw new Error("constructor result invariant");
-    }
-    const target = made.value.object;
-    for (let k = 0; k < length.value; k++) {
-        const step = context.tick(loc);
-        if (step.type === "throw") {
-            return step;
-        }
-        const element = boxed.value.internalGet(
-            numberToString(k),
-            { kind: "object", object: boxed.value },
-            context,
+    if (method.value.kind !== "object" || method.value.object.callable === null) {
+        return languageFailure(
+            context.realm,
+            "TypeError",
+            "Array.from iterator must be callable",
             loc,
         );
-        if (element.type === "throw") {
-            return element;
-        }
-        let value = element.value;
-        if (mapping) {
-            const mapped = context.call(
-                mapper,
-                thisArg,
-                [value, { kind: "number", value: k }],
-                loc,
-            );
-            if (mapped.type === "throw") {
-                return mapped;
-            }
-            value = mapped.value;
-        }
-        const defined = define(target, k, value, context, loc);
-        if (defined.type === "throw") {
-            return defined;
-        }
     }
-    return finish(target, length.value, context, loc);
+    return fromIterable(receiver, items, method.value, mapper, thisArg, context, loc);
 }

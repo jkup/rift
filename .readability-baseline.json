@@ -8,12 +8,6 @@
     "policy": "Existing measured exceptions only. New or larger violations fail; --ratchet only reduces allowances. Review baseline edits as policy changes.",
     "entries": [
         {
-            "filename": "src/array-from.ts",
-            "name": "arrayFrom",
-            "rule": "functionLines",
-            "value": 136
-        },
-        {
             "filename": "src/binary-operator.ts",
             "name": "applyBinaryOperator",
             "rule": "functionLines",
