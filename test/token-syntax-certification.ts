@@ -79,6 +79,41 @@ for (const expression of invalid) {
         negative(text, true);
     }
 }
+for (const text of [
+    "@dec",
+    "@ns.decorator;",
+    "function f(){@dec}",
+    "function* g(){@dec /* comment */}",
+    "async function f(){@dec\n}",
+    "async function* g(){@dec // comment\n}",
+]) {
+    negative(text, false);
+    negative(text, true);
+}
+for (const text of [
+    "@",
+    "@;",
+    "@dec class C{}",
+    "@dec\nclass C{}",
+    "@ns.dec /* comment */ class C{}",
+    "@ns.dec // comment\n class C{}",
+    "@ns.dec() class C{}",
+    "@ns.dec /* unclosed",
+    "@ns.dec; " + "(".repeat(300) + "0" + ")".repeat(300),
+    "class C { @dec method(){} }",
+    "@dec; @other class C{}",
+    "@dec; let q; let q;",
+    "@dec; class C { accessor x; }",
+]) {
+    const prepared = prepareBoundedScript(
+        { id: "decorator-veto", text },
+        new Realm((_line: string) => {}, "script"),
+    );
+    check(
+        prepared.kind === "blocked" && prepared.rejection.kind !== "syntax-error",
+        "decorator veto: " + text,
+    );
+}
 negative("3in [];", false);
 negative("3instanceof Object;", true);
 for (const expression of ["'\\x'", "1abc", "`\\u`"]) {

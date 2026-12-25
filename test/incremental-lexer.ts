@@ -27,6 +27,23 @@ function token(
     check(lexer.result().error === null, "valid tokens");
 }
 {
+    const lexer = createLexer(">>>= >> >>> >>= <<= ... ??= ?. ?.5", true);
+    for (const operator of [">>>=", ">>", ">>>", ">>=", "<<=", "...", "??=", "?.", "?"]) {
+        const next = lexer.next();
+        check(next.kind === "punct" && next.text === operator, "longest punctuator " + operator);
+    }
+    const decimal = lexer.next();
+    check(decimal.kind === "number" && decimal.text === ".5", "decimal after conditional");
+}
+for (const text of ["++", "--", "=>", "**", "<<", ">>", "?."]) {
+    const result = lex(text);
+    check(
+        result.rejection?.kind === "unsupported-syntax" &&
+            result.rejection.capabilityCode === "lex.operator",
+        "legacy operator " + text,
+    );
+}
+{
     const lexer = createLexer("a @", true);
     token(lexer.next(), "word", "a", 0, 1, 1, 1);
     check(lexer.result().error === null, "later lexical failure remains unscanned");

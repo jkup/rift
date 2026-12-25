@@ -11,6 +11,14 @@ export function parseStatementBoundary(
 ): Stmt | null {
     const token = parser.current();
     const loc = token.loc;
+    if (audit && token.kind === "dangling-decorator") {
+        // Keep the reference in the audit tree for the whole-source scope check.
+        parser.take();
+        parser.grammarFailure("decorator without a declaration", loc, "lex.character");
+        const expression = parser.expression(0);
+        parser.statementTerminator();
+        return { kind: "expression", loc, expression };
+    }
     const misplaced = misplacedModuleDeclaration(parser, bounded);
     if (misplaced !== null) {
         return misplaced;

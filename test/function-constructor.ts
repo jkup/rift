@@ -90,6 +90,19 @@ passes(
 passes(
     "var hit=false;var ok=false;try{Function('?',{toString(){hit=true;throw 7;}});}catch(e){ok=e===7;}ok&&hit;",
 );
+for (const constructor of [
+    "Function",
+    "(function*(){}).constructor",
+    "(async function(){}).constructor",
+    "(async function*(){}).constructor",
+]) {
+    passes(
+        "var reads=0,syntax=false;var target=Object.defineProperty((function(){}).bind(null),'prototype',{get(){reads++;return null;}});" +
+            "try{Reflect.construct(" +
+            constructor +
+            ",['@ns.dec'],target)}catch(e){syntax=e instanceof SyntaxError}syntax&&reads===0;",
+    );
+}
 passes("var ok=false;try{Function(Symbol());}catch(e){ok=e instanceof TypeError;}ok;");
 passes("var ok=false;try{Function('a','let a;');}catch(e){ok=e instanceof SyntaxError;}ok;");
 passes("var ok=false;try{Function('let x;let x;');}catch(e){ok=e instanceof SyntaxError;}ok;");

@@ -3,7 +3,8 @@ import {
     numberTokenKind,
     identifierFollowsNumber,
 } from "./lexer-number-boundary.js";
-import { recoverableTokenError } from "./lexer-token-audit.js";
+import { multiCharacterPunctuator } from "./lexer-punctuators.js";
+import { danglingDecoratorReference, recoverableTokenError } from "./lexer-token-audit.js";
 import { identifierTokenStart, identifierLexeme } from "./lexer-identifier.js";
 import { scanHexEscape, scanOctalEscape, hexDigitValue as digitValue } from "./lexer-escape.js";
 import { scanRegExpLiteral } from "./regexp/regexp-literal.js";
@@ -578,50 +579,24 @@ export function createLexer(
                 stringToken(start, loc);
                 continue;
             }
-            const four = source.slice(i, i + 4);
-            const three = source.slice(i, i + 3);
+            const operator = multiCharacterPunctuator(source, i, script !== false);
             const two = source.slice(i, i + 2);
-            if (script && four === ">>>=") {
-                advance();
-                advance();
-                advance();
-                advance();
-                tokens.push({ kind: "punct", text: four, loc, start, end: i });
-            } else if (
-                three === "===" ||
-                three === "!==" ||
-                (script && ["**=", "<<=", ">>=", ">>>", "...", "&&=", "||=", "??="].includes(three))
-            ) {
-                advance();
-                advance();
-                advance();
-                tokens.push({ kind: "punct", text: three, loc, start, end: i });
-            } else if (script && two === "?." && !digit(source.charAt(i + 2))) {
-                advance();
-                advance();
-                tokens.push({ kind: "punct", text: two, loc, start, end: i });
-            } else if (
-                script &&
-                ["++", "--", "**", "<<", ">>", "&=", "|=", "^=", "=>", "??"].includes(two)
-            ) {
-                advance();
-                advance();
-                tokens.push({ kind: "punct", text: two, loc, start, end: i });
-            } else if (
-                ["++", "--", "=>", "**", "<<", ">>"].includes(two) ||
-                (!script && two === "?.")
-            ) {
+            if (operator !== null) {
+                advanceTo(i + operator.length);
+                tokens.push({ kind: "punct", text: operator, loc, start, end: i });
+            } else if (!script && ["++", "--", "=>", "**", "<<", ">>", "?."].includes(two)) {
                 fail(
                     { kind: "unsupported-syntax", capabilityCode: "lex.operator" },
                     "unsupported operator: " + two,
                     loc,
                 );
             } else if (
-                ["==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "%="].includes(two)
+                lexicalAudit &&
+                script &&
+                c === "@" &&
+                danglingDecoratorReference(source, i)
             ) {
-                advance();
-                advance();
-                tokens.push({ kind: "punct", text: two, loc, start, end: i });
+                tokens.push({ kind: "dangling-decorator", text: advance(), loc, start, end: i });
             } else if ("{}();,.:?[]+-*/%<>=!".includes(c) || (script && "&|^~".includes(c))) {
                 if (templates.length > 0 && (c === "{" || c === "}")) {
                     templates[templates.length - 1] += c === "{" ? 1 : -1;
