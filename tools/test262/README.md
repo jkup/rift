@@ -2,7 +2,7 @@
 
 The [current full report](../../docs/test262.md) and
 [JSON summary](../../docs/data/test262-summary.json) describe the 2026-12-25 native
-run. Rift passed **93,898 / 103,352 variants (90.85%)**, including skips.
+run. Rift passed **94,526 / 103,352 variants (91.46%)**, including skips.
 New invocations write local reports. Refresh the documentation separately
 after verifying the results.
 

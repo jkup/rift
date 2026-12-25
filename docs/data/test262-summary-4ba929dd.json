@@ -1,0 +1,1754 @@
+{
+  "date": "2026-12-25",
+  "riftRevision": "4ba929dd1bf0aa2e6b82e4f5077000136f6f7dff",
+  "corpusRevision": "2e58f87d8350ad51224617a041c6e041d52f8444",
+  "reportSha256": "eb4d2b8538a74c0c2f9902e7e8705aaa028b4a9f9a13e8cda015d5c2e4f42123",
+  "selectionSha256": "61cafd97c0d5038f590355c9ea7a110fa672d861b3125b078b46d900cb139276",
+  "driverSha256": "1f24a99d29d37c028a0256ea71857e950bcbbc264bd01f88a6734700fd819c62",
+  "moduleInputsSha256": "077a71d9571a195919ea4032fa719be36145108eb030392a479ed167e7092d95",
+  "moduleInputFiles": 54153,
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "osRelease": "27.2.0",
+    "cpu": "Apple M1",
+    "logicalCPUs": 8,
+    "node": "v26.10.0"
+  },
+  "command": "npm run test262 -- --jobs 7 --corpus ../test262",
+  "jobs": 7,
+  "limits": {
+    "sourceUnits": 100000,
+    "parseDepth": 128,
+    "steps": 100000,
+    "calls": 64,
+    "evaluationDepth": 256,
+    "wallMs": 10000,
+    "outputBytes": 1048576
+  },
+  "policy": {
+    "features": {
+      "WeakRef": "weak-reference host jobs are not implemented",
+      "FinalizationRegistry": "finalization host jobs are not implemented",
+      "IsHTMLDDA": "the host does not provide IsHTMLDDA"
+    }
+  },
+  "timing": {
+    "totalMs": 883823.31225,
+    "buildMs": 136338.98387500003,
+    "executionMs": 655377.004958
+  },
+  "discoveredFiles": 53795,
+  "selectedFiles": 53795,
+  "knownVariants": 103352,
+  "unknownVariantFiles": 0,
+  "counts": {
+    "skip": 7323,
+    "pass": 93898,
+    "resource-limit": 1479,
+    "fail": 170,
+    "unsupported": 482
+  },
+  "exitCode": 1,
+  "skips": {
+    "feature:IsHTMLDDA: the host does not provide IsHTMLDDA": 84,
+    "profile:test262-host-services": 273,
+    "profile:CanBlockIsTrue": 14,
+    "feature:FinalizationRegistry: finalization host jobs are not implemented": 96,
+    "feature:WeakRef: weak-reference host jobs are not implemented": 68,
+    "profile:Intl": 6788
+  },
+  "groups": [
+    {
+      "area": "annexB/built-ins",
+      "total": 482,
+      "counts": {
+        "skip": 18,
+        "pass": 458,
+        "resource-limit": 6
+      }
+    },
+    {
+      "area": "annexB/language",
+      "total": 895,
+      "counts": {
+        "pass": 842,
+        "skip": 52,
+        "fail": 1
+      }
+    },
+    {
+      "area": "built-ins/AbstractModuleSource",
+      "total": 8,
+      "counts": {
+        "skip": 8
+      }
+    },
+    {
+      "area": "built-ins/AggregateError",
+      "total": 50,
+      "counts": {
+        "pass": 50
+      }
+    },
+    {
+      "area": "built-ins/Array",
+      "total": 6119,
+      "counts": {
+        "pass": 6075,
+        "resource-limit": 44
+      }
+    },
+    {
+      "area": "built-ins/ArrayBuffer",
+      "total": 442,
+      "counts": {
+        "pass": 440,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "built-ins/ArrayIteratorPrototype",
+      "total": 46,
+      "counts": {
+        "pass": 46
+      }
+    },
+    {
+      "area": "built-ins/AsyncDisposableStack",
+      "total": 208,
+      "counts": {
+        "pass": 208
+      }
+    },
+    {
+      "area": "built-ins/AsyncFromSyncIteratorPrototype",
+      "total": 76,
+      "counts": {
+        "pass": 76
+      }
+    },
+    {
+      "area": "built-ins/AsyncFunction",
+      "total": 36,
+      "counts": {
+        "pass": 36
+      }
+    },
+    {
+      "area": "built-ins/AsyncGeneratorFunction",
+      "total": 46,
+      "counts": {
+        "pass": 46
+      }
+    },
+    {
+      "area": "built-ins/AsyncGeneratorPrototype",
+      "total": 96,
+      "counts": {
+        "pass": 96
+      }
+    },
+    {
+      "area": "built-ins/AsyncIteratorPrototype",
+      "total": 26,
+      "counts": {
+        "pass": 26
+      }
+    },
+    {
+      "area": "built-ins/Atomics",
+      "total": 778,
+      "counts": {
+        "pass": 538,
+        "skip": 238,
+        "unsupported": 2
+      }
+    },
+    {
+      "area": "built-ins/BigInt",
+      "total": 154,
+      "counts": {
+        "resource-limit": 4,
+        "pass": 150
+      }
+    },
+    {
+      "area": "built-ins/Boolean",
+      "total": 101,
+      "counts": {
+        "pass": 101
+      }
+    },
+    {
+      "area": "built-ins/DataView",
+      "total": 1120,
+      "counts": {
+        "pass": 1120
+      }
+    },
+    {
+      "area": "built-ins/Date",
+      "total": 1220,
+      "counts": {
+        "pass": 1220
+      }
+    },
+    {
+      "area": "built-ins/decodeURI",
+      "total": 110,
+      "counts": {
+        "resource-limit": 32,
+        "pass": 78
+      }
+    },
+    {
+      "area": "built-ins/decodeURIComponent",
+      "total": 112,
+      "counts": {
+        "resource-limit": 32,
+        "pass": 80
+      }
+    },
+    {
+      "area": "built-ins/DisposableStack",
+      "total": 186,
+      "counts": {
+        "pass": 186
+      }
+    },
+    {
+      "area": "built-ins/encodeURI",
+      "total": 62,
+      "counts": {
+        "pass": 48,
+        "resource-limit": 14
+      }
+    },
+    {
+      "area": "built-ins/encodeURIComponent",
+      "total": 62,
+      "counts": {
+        "pass": 50,
+        "resource-limit": 12
+      }
+    },
+    {
+      "area": "built-ins/Error",
+      "total": 186,
+      "counts": {
+        "pass": 186
+      }
+    },
+    {
+      "area": "built-ins/eval",
+      "total": 20,
+      "counts": {
+        "pass": 20
+      }
+    },
+    {
+      "area": "built-ins/FinalizationRegistry",
+      "total": 94,
+      "counts": {
+        "skip": 94
+      }
+    },
+    {
+      "area": "built-ins/Function",
+      "total": 893,
+      "counts": {
+        "pass": 870,
+        "fail": 21,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "built-ins/GeneratorFunction",
+      "total": 46,
+      "counts": {
+        "pass": 46
+      }
+    },
+    {
+      "area": "built-ins/GeneratorPrototype",
+      "total": 122,
+      "counts": {
+        "pass": 122
+      }
+    },
+    {
+      "area": "built-ins/global",
+      "total": 56,
+      "counts": {
+        "pass": 56
+      }
+    },
+    {
+      "area": "built-ins/Infinity",
+      "total": 10,
+      "counts": {
+        "pass": 10
+      }
+    },
+    {
+      "area": "built-ins/isFinite",
+      "total": 30,
+      "counts": {
+        "pass": 30
+      }
+    },
+    {
+      "area": "built-ins/isNaN",
+      "total": 30,
+      "counts": {
+        "pass": 30
+      }
+    },
+    {
+      "area": "built-ins/Iterator",
+      "total": 1368,
+      "counts": {
+        "pass": 1356,
+        "resource-limit": 12
+      }
+    },
+    {
+      "area": "built-ins/JSON",
+      "total": 332,
+      "counts": {
+        "pass": 332
+      }
+    },
+    {
+      "area": "built-ins/Map",
+      "total": 405,
+      "counts": {
+        "pass": 403,
+        "skip": 2
+      }
+    },
+    {
+      "area": "built-ins/MapIteratorPrototype",
+      "total": 22,
+      "counts": {
+        "pass": 22
+      }
+    },
+    {
+      "area": "built-ins/Math",
+      "total": 654,
+      "counts": {
+        "pass": 648,
+        "resource-limit": 6
+      }
+    },
+    {
+      "area": "built-ins/NaN",
+      "total": 10,
+      "counts": {
+        "pass": 10
+      }
+    },
+    {
+      "area": "built-ins/NativeErrors",
+      "total": 188,
+      "counts": {
+        "pass": 188
+      }
+    },
+    {
+      "area": "built-ins/Number",
+      "total": 680,
+      "counts": {
+        "pass": 678,
+        "fail": 2
+      }
+    },
+    {
+      "area": "built-ins/Object",
+      "total": 6802,
+      "counts": {
+        "pass": 6794,
+        "resource-limit": 4,
+        "skip": 4
+      }
+    },
+    {
+      "area": "built-ins/parseFloat",
+      "total": 108,
+      "counts": {
+        "pass": 106,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "built-ins/parseInt",
+      "total": 110,
+      "counts": {
+        "pass": 104,
+        "resource-limit": 6
+      }
+    },
+    {
+      "area": "built-ins/Promise",
+      "total": 1458,
+      "counts": {
+        "pass": 1458
+      }
+    },
+    {
+      "area": "built-ins/Proxy",
+      "total": 607,
+      "counts": {
+        "pass": 607
+      }
+    },
+    {
+      "area": "built-ins/Reflect",
+      "total": 306,
+      "counts": {
+        "pass": 306
+      }
+    },
+    {
+      "area": "built-ins/RegExp",
+      "total": 3756,
+      "counts": {
+        "pass": 2850,
+        "resource-limit": 906
+      }
+    },
+    {
+      "area": "built-ins/RegExpStringIteratorPrototype",
+      "total": 34,
+      "counts": {
+        "pass": 34
+      }
+    },
+    {
+      "area": "built-ins/Set",
+      "total": 764,
+      "counts": {
+        "pass": 762,
+        "skip": 2
+      }
+    },
+    {
+      "area": "built-ins/SetIteratorPrototype",
+      "total": 22,
+      "counts": {
+        "pass": 22
+      }
+    },
+    {
+      "area": "built-ins/ShadowRealm",
+      "total": 124,
+      "counts": {
+        "fail": 124
+      }
+    },
+    {
+      "area": "built-ins/SharedArrayBuffer",
+      "total": 208,
+      "counts": {
+        "pass": 208
+      }
+    },
+    {
+      "area": "built-ins/String",
+      "total": 2443,
+      "counts": {
+        "pass": 2441,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "built-ins/StringIteratorPrototype",
+      "total": 14,
+      "counts": {
+        "pass": 14
+      }
+    },
+    {
+      "area": "built-ins/SuppressedError",
+      "total": 44,
+      "counts": {
+        "pass": 44
+      }
+    },
+    {
+      "area": "built-ins/Symbol",
+      "total": 192,
+      "counts": {
+        "pass": 192
+      }
+    },
+    {
+      "area": "built-ins/Temporal",
+      "total": 9232,
+      "counts": {
+        "pass": 9214,
+        "resource-limit": 18
+      }
+    },
+    {
+      "area": "built-ins/ThrowTypeError",
+      "total": 28,
+      "counts": {
+        "pass": 28
+      }
+    },
+    {
+      "area": "built-ins/TypedArray",
+      "total": 2890,
+      "counts": {
+        "pass": 2734,
+        "resource-limit": 156
+      }
+    },
+    {
+      "area": "built-ins/TypedArrayConstructors",
+      "total": 1446,
+      "counts": {
+        "pass": 1436,
+        "resource-limit": 10
+      }
+    },
+    {
+      "area": "built-ins/Uint8Array",
+      "total": 140,
+      "counts": {
+        "pass": 140
+      }
+    },
+    {
+      "area": "built-ins/undefined",
+      "total": 12,
+      "counts": {
+        "pass": 12
+      }
+    },
+    {
+      "area": "built-ins/WeakMap",
+      "total": 281,
+      "counts": {
+        "pass": 248,
+        "unsupported": 33
+      }
+    },
+    {
+      "area": "built-ins/WeakRef",
+      "total": 58,
+      "counts": {
+        "skip": 58
+      }
+    },
+    {
+      "area": "built-ins/WeakSet",
+      "total": 170,
+      "counts": {
+        "pass": 156,
+        "unsupported": 14
+      }
+    },
+    {
+      "area": "harness",
+      "total": 234,
+      "counts": {
+        "pass": 224,
+        "skip": 8,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "intl402",
+      "total": 44,
+      "counts": {
+        "skip": 44
+      }
+    },
+    {
+      "area": "intl402/Array",
+      "total": 4,
+      "counts": {
+        "skip": 4
+      }
+    },
+    {
+      "area": "intl402/BigInt",
+      "total": 22,
+      "counts": {
+        "skip": 22
+      }
+    },
+    {
+      "area": "intl402/Collator",
+      "total": 130,
+      "counts": {
+        "skip": 130
+      }
+    },
+    {
+      "area": "intl402/Date",
+      "total": 24,
+      "counts": {
+        "skip": 24
+      }
+    },
+    {
+      "area": "intl402/DateTimeFormat",
+      "total": 492,
+      "counts": {
+        "skip": 492
+      }
+    },
+    {
+      "area": "intl402/DisplayNames",
+      "total": 114,
+      "counts": {
+        "skip": 114
+      }
+    },
+    {
+      "area": "intl402/DurationFormat",
+      "total": 220,
+      "counts": {
+        "skip": 220
+      }
+    },
+    {
+      "area": "intl402/FallbackSymbol",
+      "total": 4,
+      "counts": {
+        "skip": 4
+      }
+    },
+    {
+      "area": "intl402/Intl",
+      "total": 132,
+      "counts": {
+        "skip": 132
+      }
+    },
+    {
+      "area": "intl402/ListFormat",
+      "total": 162,
+      "counts": {
+        "skip": 162
+      }
+    },
+    {
+      "area": "intl402/Locale",
+      "total": 380,
+      "counts": {
+        "skip": 380
+      }
+    },
+    {
+      "area": "intl402/Number",
+      "total": 14,
+      "counts": {
+        "skip": 14
+      }
+    },
+    {
+      "area": "intl402/NumberFormat",
+      "total": 502,
+      "counts": {
+        "skip": 502
+      }
+    },
+    {
+      "area": "intl402/PluralRules",
+      "total": 106,
+      "counts": {
+        "skip": 106
+      }
+    },
+    {
+      "area": "intl402/RelativeTimeFormat",
+      "total": 160,
+      "counts": {
+        "skip": 160
+      }
+    },
+    {
+      "area": "intl402/Segmenter",
+      "total": 158,
+      "counts": {
+        "skip": 158
+      }
+    },
+    {
+      "area": "intl402/String",
+      "total": 38,
+      "counts": {
+        "skip": 38
+      }
+    },
+    {
+      "area": "intl402/Temporal",
+      "total": 4080,
+      "counts": {
+        "skip": 4080
+      }
+    },
+    {
+      "area": "intl402/TypedArray",
+      "total": 2,
+      "counts": {
+        "skip": 2
+      }
+    },
+    {
+      "area": "language/arguments-object",
+      "total": 460,
+      "counts": {
+        "pass": 458,
+        "fail": 2
+      }
+    },
+    {
+      "area": "language/asi",
+      "total": 204,
+      "counts": {
+        "pass": 204
+      }
+    },
+    {
+      "area": "language/block-scope",
+      "total": 287,
+      "counts": {
+        "pass": 287
+      }
+    },
+    {
+      "area": "language/comments",
+      "total": 81,
+      "counts": {
+        "pass": 77,
+        "resource-limit": 4
+      }
+    },
+    {
+      "area": "language/computed-property-names",
+      "total": 96,
+      "counts": {
+        "pass": 96
+      }
+    },
+    {
+      "area": "language/destructuring",
+      "total": 37,
+      "counts": {
+        "pass": 37
+      }
+    },
+    {
+      "area": "language/directive-prologue",
+      "total": 62,
+      "counts": {
+        "pass": 62
+      }
+    },
+    {
+      "area": "language/eval-code",
+      "total": 454,
+      "counts": {
+        "pass": 454
+      }
+    },
+    {
+      "area": "language/export",
+      "total": 3,
+      "counts": {
+        "pass": 3
+      }
+    },
+    {
+      "area": "language/expressions",
+      "total": 1,
+      "counts": {
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/expressions/addition",
+      "total": 95,
+      "counts": {
+        "pass": 95
+      }
+    },
+    {
+      "area": "language/expressions/array",
+      "total": 104,
+      "counts": {
+        "pass": 104
+      }
+    },
+    {
+      "area": "language/expressions/arrow-function",
+      "total": 643,
+      "counts": {
+        "pass": 643
+      }
+    },
+    {
+      "area": "language/expressions/assignment",
+      "total": 850,
+      "counts": {
+        "pass": 850
+      }
+    },
+    {
+      "area": "language/expressions/assignmenttargettype",
+      "total": 627,
+      "counts": {
+        "pass": 625,
+        "unsupported": 2
+      }
+    },
+    {
+      "area": "language/expressions/async-arrow-function",
+      "total": 110,
+      "counts": {
+        "pass": 110
+      }
+    },
+    {
+      "area": "language/expressions/async-function",
+      "total": 161,
+      "counts": {
+        "pass": 161
+      }
+    },
+    {
+      "area": "language/expressions/async-generator",
+      "total": 1212,
+      "counts": {
+        "pass": 1212
+      }
+    },
+    {
+      "area": "language/expressions/await",
+      "total": 44,
+      "counts": {
+        "pass": 44
+      }
+    },
+    {
+      "area": "language/expressions/bitwise-and",
+      "total": 59,
+      "counts": {
+        "pass": 59
+      }
+    },
+    {
+      "area": "language/expressions/bitwise-not",
+      "total": 32,
+      "counts": {
+        "pass": 32
+      }
+    },
+    {
+      "area": "language/expressions/bitwise-or",
+      "total": 59,
+      "counts": {
+        "pass": 59
+      }
+    },
+    {
+      "area": "language/expressions/bitwise-xor",
+      "total": 59,
+      "counts": {
+        "pass": 59
+      }
+    },
+    {
+      "area": "language/expressions/call",
+      "total": 171,
+      "counts": {
+        "pass": 165,
+        "resource-limit": 6
+      }
+    },
+    {
+      "area": "language/expressions/class",
+      "total": 8127,
+      "counts": {
+        "pass": 8110,
+        "unsupported": 15,
+        "skip": 2
+      }
+    },
+    {
+      "area": "language/expressions/coalesce",
+      "total": 46,
+      "counts": {
+        "pass": 44,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/expressions/comma",
+      "total": 11,
+      "counts": {
+        "pass": 10,
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/expressions/compound-assignment",
+      "total": 788,
+      "counts": {
+        "pass": 788
+      }
+    },
+    {
+      "area": "language/expressions/concatenation",
+      "total": 10,
+      "counts": {
+        "pass": 10
+      }
+    },
+    {
+      "area": "language/expressions/conditional",
+      "total": 42,
+      "counts": {
+        "pass": 40,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/expressions/delete",
+      "total": 103,
+      "counts": {
+        "pass": 103
+      }
+    },
+    {
+      "area": "language/expressions/division",
+      "total": 89,
+      "counts": {
+        "pass": 87,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/expressions/does-not-equals",
+      "total": 75,
+      "counts": {
+        "pass": 75
+      }
+    },
+    {
+      "area": "language/expressions/dynamic-import",
+      "total": 1900,
+      "counts": {
+        "pass": 1562,
+        "resource-limit": 2,
+        "unsupported": 336
+      }
+    },
+    {
+      "area": "language/expressions/equals",
+      "total": 93,
+      "counts": {
+        "pass": 93
+      }
+    },
+    {
+      "area": "language/expressions/exponentiation",
+      "total": 88,
+      "counts": {
+        "pass": 88
+      }
+    },
+    {
+      "area": "language/expressions/function",
+      "total": 484,
+      "counts": {
+        "pass": 484
+      }
+    },
+    {
+      "area": "language/expressions/generators",
+      "total": 546,
+      "counts": {
+        "pass": 546
+      }
+    },
+    {
+      "area": "language/expressions/greater-than",
+      "total": 97,
+      "counts": {
+        "pass": 97
+      }
+    },
+    {
+      "area": "language/expressions/greater-than-or-equal",
+      "total": 85,
+      "counts": {
+        "pass": 85
+      }
+    },
+    {
+      "area": "language/expressions/grouping",
+      "total": 16,
+      "counts": {
+        "pass": 16
+      }
+    },
+    {
+      "area": "language/expressions/import.meta",
+      "total": 27,
+      "counts": {
+        "pass": 27
+      }
+    },
+    {
+      "area": "language/expressions/in",
+      "total": 69,
+      "counts": {
+        "pass": 69
+      }
+    },
+    {
+      "area": "language/expressions/instanceof",
+      "total": 85,
+      "counts": {
+        "pass": 85
+      }
+    },
+    {
+      "area": "language/expressions/left-shift",
+      "total": 89,
+      "counts": {
+        "pass": 89
+      }
+    },
+    {
+      "area": "language/expressions/less-than",
+      "total": 89,
+      "counts": {
+        "pass": 89
+      }
+    },
+    {
+      "area": "language/expressions/less-than-or-equal",
+      "total": 93,
+      "counts": {
+        "pass": 93
+      }
+    },
+    {
+      "area": "language/expressions/logical-and",
+      "total": 34,
+      "counts": {
+        "pass": 33,
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/expressions/logical-assignment",
+      "total": 138,
+      "counts": {
+        "pass": 138
+      }
+    },
+    {
+      "area": "language/expressions/logical-not",
+      "total": 38,
+      "counts": {
+        "pass": 38
+      }
+    },
+    {
+      "area": "language/expressions/logical-or",
+      "total": 34,
+      "counts": {
+        "pass": 33,
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/expressions/member-expression",
+      "total": 2,
+      "counts": {
+        "pass": 2
+      }
+    },
+    {
+      "area": "language/expressions/modulus",
+      "total": 79,
+      "counts": {
+        "pass": 77,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/expressions/multiplication",
+      "total": 79,
+      "counts": {
+        "pass": 77,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/expressions/new",
+      "total": 118,
+      "counts": {
+        "pass": 118
+      }
+    },
+    {
+      "area": "language/expressions/new.target",
+      "total": 28,
+      "counts": {
+        "pass": 28
+      }
+    },
+    {
+      "area": "language/expressions/object",
+      "total": 2252,
+      "counts": {
+        "pass": 2252
+      }
+    },
+    {
+      "area": "language/expressions/optional-chaining",
+      "total": 76,
+      "counts": {
+        "pass": 76
+      }
+    },
+    {
+      "area": "language/expressions/postfix-decrement",
+      "total": 65,
+      "counts": {
+        "pass": 65
+      }
+    },
+    {
+      "area": "language/expressions/postfix-increment",
+      "total": 66,
+      "counts": {
+        "pass": 66
+      }
+    },
+    {
+      "area": "language/expressions/prefix-decrement",
+      "total": 58,
+      "counts": {
+        "pass": 58
+      }
+    },
+    {
+      "area": "language/expressions/prefix-increment",
+      "total": 57,
+      "counts": {
+        "pass": 57
+      }
+    },
+    {
+      "area": "language/expressions/property-accessors",
+      "total": 42,
+      "counts": {
+        "pass": 42
+      }
+    },
+    {
+      "area": "language/expressions/relational",
+      "total": 2,
+      "counts": {
+        "pass": 2
+      }
+    },
+    {
+      "area": "language/expressions/right-shift",
+      "total": 73,
+      "counts": {
+        "pass": 73
+      }
+    },
+    {
+      "area": "language/expressions/strict-does-not-equals",
+      "total": 59,
+      "counts": {
+        "pass": 59
+      }
+    },
+    {
+      "area": "language/expressions/strict-equals",
+      "total": 59,
+      "counts": {
+        "pass": 59
+      }
+    },
+    {
+      "area": "language/expressions/subtraction",
+      "total": 75,
+      "counts": {
+        "pass": 75
+      }
+    },
+    {
+      "area": "language/expressions/super",
+      "total": 184,
+      "counts": {
+        "pass": 184
+      }
+    },
+    {
+      "area": "language/expressions/tagged-template",
+      "total": 48,
+      "counts": {
+        "pass": 46,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/expressions/template-literal",
+      "total": 114,
+      "counts": {
+        "pass": 114
+      }
+    },
+    {
+      "area": "language/expressions/this",
+      "total": 11,
+      "counts": {
+        "pass": 11
+      }
+    },
+    {
+      "area": "language/expressions/typeof",
+      "total": 32,
+      "counts": {
+        "pass": 32
+      }
+    },
+    {
+      "area": "language/expressions/unary-minus",
+      "total": 28,
+      "counts": {
+        "pass": 28
+      }
+    },
+    {
+      "area": "language/expressions/unary-plus",
+      "total": 34,
+      "counts": {
+        "pass": 34
+      }
+    },
+    {
+      "area": "language/expressions/unsigned-right-shift",
+      "total": 89,
+      "counts": {
+        "pass": 89
+      }
+    },
+    {
+      "area": "language/expressions/void",
+      "total": 18,
+      "counts": {
+        "pass": 18
+      }
+    },
+    {
+      "area": "language/expressions/yield",
+      "total": 123,
+      "counts": {
+        "pass": 119,
+        "unsupported": 4
+      }
+    },
+    {
+      "area": "language/function-code",
+      "total": 281,
+      "counts": {
+        "pass": 281
+      }
+    },
+    {
+      "area": "language/future-reserved-words",
+      "total": 85,
+      "counts": {
+        "pass": 85
+      }
+    },
+    {
+      "area": "language/global-code",
+      "total": 75,
+      "counts": {
+        "pass": 75
+      }
+    },
+    {
+      "area": "language/identifier-resolution",
+      "total": 22,
+      "counts": {
+        "pass": 22
+      }
+    },
+    {
+      "area": "language/identifiers",
+      "total": 535,
+      "counts": {
+        "pass": 525,
+        "resource-limit": 10
+      }
+    },
+    {
+      "area": "language/import",
+      "total": 135,
+      "counts": {
+        "pass": 134,
+        "fail": 1
+      }
+    },
+    {
+      "area": "language/keywords",
+      "total": 50,
+      "counts": {
+        "pass": 50
+      }
+    },
+    {
+      "area": "language/line-terminators",
+      "total": 82,
+      "counts": {
+        "pass": 82
+      }
+    },
+    {
+      "area": "language/literals",
+      "total": 1041,
+      "counts": {
+        "pass": 1033,
+        "resource-limit": 8
+      }
+    },
+    {
+      "area": "language/module-code",
+      "total": 602,
+      "counts": {
+        "pass": 597,
+        "skip": 3,
+        "unsupported": 2
+      }
+    },
+    {
+      "area": "language/punctuators",
+      "total": 22,
+      "counts": {
+        "pass": 22
+      }
+    },
+    {
+      "area": "language/reserved-words",
+      "total": 53,
+      "counts": {
+        "pass": 53
+      }
+    },
+    {
+      "area": "language/rest-parameters",
+      "total": 22,
+      "counts": {
+        "pass": 22
+      }
+    },
+    {
+      "area": "language/source-text",
+      "total": 2,
+      "counts": {
+        "pass": 2
+      }
+    },
+    {
+      "area": "language/statementList",
+      "total": 160,
+      "counts": {
+        "pass": 160
+      }
+    },
+    {
+      "area": "language/statements/async-function",
+      "total": 133,
+      "counts": {
+        "pass": 133
+      }
+    },
+    {
+      "area": "language/statements/async-generator",
+      "total": 590,
+      "counts": {
+        "pass": 590
+      }
+    },
+    {
+      "area": "language/statements/await-using",
+      "total": 188,
+      "counts": {
+        "pass": 188
+      }
+    },
+    {
+      "area": "language/statements/block",
+      "total": 40,
+      "counts": {
+        "pass": 38,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/statements/break",
+      "total": 40,
+      "counts": {
+        "pass": 40
+      }
+    },
+    {
+      "area": "language/statements/class",
+      "total": 8766,
+      "counts": {
+        "pass": 8739,
+        "unsupported": 23,
+        "fail": 2,
+        "skip": 2
+      }
+    },
+    {
+      "area": "language/statements/const",
+      "total": 271,
+      "counts": {
+        "pass": 271
+      }
+    },
+    {
+      "area": "language/statements/continue",
+      "total": 48,
+      "counts": {
+        "pass": 48
+      }
+    },
+    {
+      "area": "language/statements/debugger",
+      "total": 4,
+      "counts": {
+        "pass": 4
+      }
+    },
+    {
+      "area": "language/statements/do-while",
+      "total": 70,
+      "counts": {
+        "pass": 69,
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/statements/empty",
+      "total": 4,
+      "counts": {
+        "pass": 4
+      }
+    },
+    {
+      "area": "language/statements/expression",
+      "total": 6,
+      "counts": {
+        "pass": 6
+      }
+    },
+    {
+      "area": "language/statements/for",
+      "total": 758,
+      "counts": {
+        "pass": 754,
+        "resource-limit": 4
+      }
+    },
+    {
+      "area": "language/statements/for-await-of",
+      "total": 2431,
+      "counts": {
+        "pass": 2431
+      }
+    },
+    {
+      "area": "language/statements/for-in",
+      "total": 206,
+      "counts": {
+        "pass": 206
+      }
+    },
+    {
+      "area": "language/statements/for-of",
+      "total": 1442,
+      "counts": {
+        "pass": 1438,
+        "resource-limit": 4
+      }
+    },
+    {
+      "area": "language/statements/function",
+      "total": 783,
+      "counts": {
+        "pass": 783
+      }
+    },
+    {
+      "area": "language/statements/generators",
+      "total": 510,
+      "counts": {
+        "pass": 510
+      }
+    },
+    {
+      "area": "language/statements/if",
+      "total": 125,
+      "counts": {
+        "pass": 123,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "language/statements/labeled",
+      "total": 37,
+      "counts": {
+        "pass": 36,
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/statements/let",
+      "total": 287,
+      "counts": {
+        "pass": 287
+      }
+    },
+    {
+      "area": "language/statements/return",
+      "total": 31,
+      "counts": {
+        "pass": 30,
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/statements/switch",
+      "total": 216,
+      "counts": {
+        "pass": 213,
+        "resource-limit": 3
+      }
+    },
+    {
+      "area": "language/statements/throw",
+      "total": 28,
+      "counts": {
+        "pass": 28
+      }
+    },
+    {
+      "area": "language/statements/try",
+      "total": 388,
+      "counts": {
+        "pass": 385,
+        "resource-limit": 3
+      }
+    },
+    {
+      "area": "language/statements/using",
+      "total": 154,
+      "counts": {
+        "pass": 154
+      }
+    },
+    {
+      "area": "language/statements/variable",
+      "total": 309,
+      "counts": {
+        "pass": 309
+      }
+    },
+    {
+      "area": "language/statements/while",
+      "total": 72,
+      "counts": {
+        "pass": 71,
+        "resource-limit": 1
+      }
+    },
+    {
+      "area": "language/statements/with",
+      "total": 182,
+      "counts": {
+        "pass": 182
+      }
+    },
+    {
+      "area": "language/types",
+      "total": 211,
+      "counts": {
+        "pass": 211
+      }
+    },
+    {
+      "area": "language/white-space",
+      "total": 134,
+      "counts": {
+        "pass": 134
+      }
+    },
+    {
+      "area": "staging",
+      "total": 8,
+      "counts": {
+        "pass": 8
+      }
+    },
+    {
+      "area": "staging/built-ins",
+      "total": 16,
+      "counts": {
+        "pass": 16
+      }
+    },
+    {
+      "area": "staging/decorators",
+      "total": 14,
+      "counts": {
+        "pass": 10,
+        "unsupported": 4
+      }
+    },
+    {
+      "area": "staging/explicit-resource-management",
+      "total": 105,
+      "counts": {
+        "pass": 105
+      }
+    },
+    {
+      "area": "staging/set-methods",
+      "total": 6,
+      "counts": {
+        "pass": 6
+      }
+    },
+    {
+      "area": "staging/sm",
+      "total": 2631,
+      "counts": {
+        "pass": 2388,
+        "resource-limit": 139,
+        "unsupported": 45,
+        "fail": 17,
+        "skip": 42
+      }
+    },
+    {
+      "area": "staging/source-phase-imports",
+      "total": 4,
+      "counts": {
+        "unsupported": 2,
+        "skip": 2
+      }
+    },
+    {
+      "area": "staging/Temporal",
+      "total": 4,
+      "counts": {
+        "pass": 4
+      }
+    },
+    {
+      "area": "staging/top-level-await",
+      "total": 1,
+      "counts": {
+        "pass": 1
+      }
+    },
+    {
+      "area": "staging/Uint8Array",
+      "total": 2,
+      "counts": {
+        "pass": 2
+      }
+    }
+  ],
+  "sections": [
+    {
+      "area": "annexB",
+      "total": 1377,
+      "counts": {
+        "skip": 70,
+        "pass": 1300,
+        "resource-limit": 6,
+        "fail": 1
+      }
+    },
+    {
+      "area": "built-ins",
+      "total": 47453,
+      "counts": {
+        "skip": 406,
+        "pass": 45587,
+        "resource-limit": 1264,
+        "unsupported": 49,
+        "fail": 147
+      }
+    },
+    {
+      "area": "harness",
+      "total": 234,
+      "counts": {
+        "pass": 224,
+        "skip": 8,
+        "resource-limit": 2
+      }
+    },
+    {
+      "area": "intl402",
+      "total": 6788,
+      "counts": {
+        "skip": 6788
+      }
+    },
+    {
+      "area": "language",
+      "total": 44709,
+      "counts": {
+        "pass": 44247,
+        "fail": 5,
+        "resource-limit": 68,
+        "unsupported": 382,
+        "skip": 7
+      }
+    },
+    {
+      "area": "staging",
+      "total": 2791,
+      "counts": {
+        "pass": 2540,
+        "unsupported": 51,
+        "resource-limit": 139,
+        "fail": 17,
+        "skip": 44
+      }
+    }
+  ],
+  "nativeBuild": {
+    "staticOnly": true,
+    "zeroDynamicCoverage": true,
+    "verdict": "PASS",
+    "controlsPassed": 24
+  },
+  "rawReportLocalPath": "build/test262-runs/run-O6EBr5/report.json",
+  "rawReportPublication": "The raw report is local. No release asset has been published for this run."
+}

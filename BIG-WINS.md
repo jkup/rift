@@ -2,7 +2,7 @@
 
 When you finish and verify an item, delete its section from this file. When you finish the last item, delete `BIG-WINS.md` itself.
 
-The [current full native report](docs/test262.md) records **93,898 / 103,352 variants (90.85%)** on 2026-12-25, including skips in the denominator. Rift supports single-agent Atomics. The optional [ICU4X profile](tools/test262/README.md#optional-locale-profile) supports guest locale APIs. Temporal still uses ISO calendars.
+The [current full native report](docs/test262.md) records **94,526 / 103,352 variants (91.46%)** on 2026-12-25, including skips in the denominator. Rift supports single-agent Atomics. The optional [ICU4X profile](tools/test262/README.md#optional-locale-profile) supports guest locale APIs. Temporal still uses ISO calendars.
 
 Counts below come from that full run and identify observed blockers, not guaranteed gains. Proposal APIs are included in this corpus; completing this backlog does not establish conformance to a particular ECMAScript edition. Keep the same corpus revision, feature policy and execution limits for comparisons. Complete and verify each unit before moving to the next.
 

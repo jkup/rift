@@ -1,7 +1,7 @@
 # JavaScript support and Test262 results
 
-Rift passed **93,898 / 103,352 variants (90.85%)** on 2026-12-25. This full native run
-measured revision `4ba929dd` on macOS arm64. The [feature table](architecture.md#supported-features-and-limits)
+Rift passed **94,526 / 103,352 variants (91.46%)** on 2026-12-25. This full native run
+measured revision `48255536` on macOS arm64. The [feature table](architecture.md#supported-features-and-limits)
 describes the current source. The results below apply to the measured revision,
 host profile and corpus. Older downloadable previews have different capabilities.
 
@@ -14,19 +14,19 @@ tests, so the score does not establish conformance to a particular ECMAScript ed
 
 | Corpus area | Pass / all | Passed / total |
 | --- | ---: | ---: |
-| annexB | 94.4% | 1,300 / 1,377 |
-| built-ins | 96.1% | 45,587 / 47,453 |
+| annexB | 99.5% | 1,370 / 1,377 |
+| built-ins | 96.4% | 45,768 / 47,453 |
 | harness | 95.7% | 224 / 234 |
 | intl402 | 0.0% | 0 / 6,788 |
-| language | 99.0% | 44,247 / 44,709 |
-| staging | 91.0% | 2,540 / 2,791 |
+| language | 99.7% | 44,596 / 44,709 |
+| staging | 92.0% | 2,568 / 2,791 |
 
 | Outcome | Variants | Share of all variants |
 | --- | ---: | ---: |
-| pass | 93,898 | 90.85% |
-| fail | 170 | 0.16% |
-| unsupported | 482 | 0.47% |
-| skip | 7,323 | 7.09% |
+| pass | 94,526 | 91.46% |
+| fail | 42 | 0.04% |
+| unsupported | 79 | 0.08% |
+| skip | 7,226 | 6.99% |
 | resource-limit | 1,479 | 1.43% |
 | timeout | 0 | 0.00% |
 | output-limit | 0 | 0.00% |
@@ -44,9 +44,366 @@ zero driver crashes and zero harness errors.
 The [resource-limit investigation](test262-resource-limits.md) describes an
 earlier run. Results obtained with larger budgets are excluded from this score.
 
-## Shared memory, immutable buffers and imports (2026-12-25)
+## Realms, source-phase imports and weak keys (2026-12-25)
 
-The runner now attempts SharedArrayBuffer, Atomics and `CanBlockIsFalse`
+The [comparison with `4ba929dd`](data/test262-realms-summary.json) covers the same 103,352 variants,
+source hashes, module inputs and execution limits. The selection hash changed
+as newly supported host features became eligible to run.
+
+Passes increased by **628 variants (+0.61 percentage points)**. All 93,898
+previous passes still passed. No variants became skips. Of the new passes,
+403 had been unsupported, 128 had failed, 95 had been skipped and two had
+reached the step limit.
+
+| Test paths or feature | Before | After | Gained | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Source-phase import feature | 120 | 475 | 355 | 475 |
+| ShadowRealm | 0 | 124 | 124 | 124 |
+| WeakMap and WeakSet | 404 | 451 | 47 | 451 |
+| Number toPrecision and toExponential | 62 | 64 | 2 | 64 |
+
+The source-phase row includes all 253 files tagged `source-phase-imports`.
+The other rows cover complete built-in directories. The rows show selected
+features and do not sum to the total change.
+
+The host now supplies `$262.IsHTMLDDA`. Of the 84 variants previously skipped
+for this feature, 82 passed and both modes of
+`staging/sm/expressions/nullish-coalescing.js` reached the step limit.
+The 13 other newly attempted variants all passed. Both modes of
+`language/expressions/dynamic-import/await-import-evaluation.js` moved from
+the step limit to a pass, leaving the total number of resource stops unchanged.
+
+The two Number gains are the strict and non-strict modes of
+`toPrecision/exponential.js` from [issue #101](https://github.com/jkup/rift/issues/101).
+Rift now rounds explicit precision from the exact binary64 value.
+
+### Remaining failures
+
+Of 42 failing variants, 21 are in `built-ins/Function` and two are in
+`language/arguments-object`. They exercise legacy caller access. Three more
+cover private fields on non-extensible objects, including a deferred module
+namespace. Fifteen are staging tests.
+
+The remaining [Annex B case](https://github.com/tc39/test262/blob/2e58f87d8350ad51224617a041c6e041d52f8444/test/annexB/language/function-code/block-decl-func-skip-arguments.js)
+expects the original arguments object after a block declares a function named
+`arguments`. Rift and Node 26.10.0 both expose the function after execution
+reaches the declaration. [FunctionDeclarationInstantiation](https://tc39.es/ecma262/multipage/ordinary-and-exotic-objects-behaviours.html#sec-functiondeclarationinstantiation)
+distinguishes formal parameter names from the bindings created for the call.
+The [Rift regressions](../test/sloppy-block-functions.ts) check this distinction.
+The pinned test and its failing result remain unchanged.
+
+### Optional ICU4X profile
+
+A [separate native run](data/test262-locale-summary.json) at `ba552e89` used
+`--intl-locale --filter intl402/ --jobs 5`. It selected all 6,788 Intl variants
+and attempted the two complete locale suites. The other 6,332 remained skips.
+The default score above includes all 6,788 as skips.
+
+| Optional suite | Passed | Failed | Step limit | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Intl.getCanonicalLocales | 56 | 0 | 20 | 76 |
+| Intl.Locale | 368 | 6 | 6 | 380 |
+
+The six failures depend on `Intl.Collator` or `Intl.NumberFormat`. The native
+build passed the static-only and zero-dynamic gates and all 14 harness controls.
+In [separate diagnostics](../tools/test262/README.md#investigate-step-limits),
+22 of the 26 limited variants passed at 500,000 steps. At two million steps
+all 26 passed, including both modes of `invalid-tags.js` and
+`invalid-tag-throws.js`. These replays reused the same driver, inputs and
+expectations. The table keeps the original 100,000-step results.
+
+## Time and reproducibility
+
+| Measurement | Wall time |
+| --- | ---: |
+| Total runner time | 1014.5 seconds |
+| Native driver build and coverage | 232.8 seconds |
+| Variant execution | 633.3 seconds |
+
+- [Test262 revision 2e58f87d](https://github.com/tc39/test262/commit/2e58f87d8350ad51224617a041c6e041d52f8444) from a clean checkout.
+- Apple M1, macOS arm64, Node v26.10.0 and 7 workers.
+- `npm run test262 -- --jobs 7 --corpus ../test262` with the default feature policy and no filter.
+- Per variant, 100,000 steps, 64 calls, parse depth 128, evaluation depth 256,
+  100,000 source units, a 10,000 ms deadline and a 1 MiB output cap.
+- The pinned compiler passed static-only compilation and separate zero-dynamic
+  coverage. All 24 assertion, async and module harness controls passed.
+
+Other validation ran concurrently. Use these timings only as a record of this run.
+The [JSON summary](data/test262-summary.json) records counts, groups, execution
+limits, policy, environment and hashes. The raw report is local at
+`build/test262-runs/run-82xreR/report.json`.
+
+## Results by API
+
+Pass / all includes skips. A 100% row applies only to this corpus and profile.
+A row consisting entirely of skips is untested. Limits combines resource,
+wall-time and output limits. Errors combines input and harness errors, crashes
+and cancellations. The JSON retains separate categories.
+
+| Area | Pass / all | Pass | Fail | Skip | Unsupported | Limits | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| AbstractModuleSource | 100.0% | 8 | 0 | 0 | 0 | 0 | 0 |
+| AggregateError | 100.0% | 50 | 0 | 0 | 0 | 0 | 0 |
+| Array | 99.3% | 6,075 | 0 | 0 | 0 | 44 | 0 |
+| ArrayBuffer | 99.5% | 440 | 0 | 0 | 0 | 2 | 0 |
+| ArrayIteratorPrototype | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
+| AsyncDisposableStack | 100.0% | 208 | 0 | 0 | 0 | 0 | 0 |
+| AsyncFromSyncIteratorPrototype | 100.0% | 76 | 0 | 0 | 0 | 0 | 0 |
+| AsyncFunction | 100.0% | 36 | 0 | 0 | 0 | 0 | 0 |
+| AsyncGeneratorFunction | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
+| AsyncGeneratorPrototype | 100.0% | 96 | 0 | 0 | 0 | 0 | 0 |
+| AsyncIteratorPrototype | 100.0% | 26 | 0 | 0 | 0 | 0 | 0 |
+| Atomics | 69.2% | 538 | 0 | 238 | 2 | 0 | 0 |
+| BigInt | 97.4% | 150 | 0 | 0 | 0 | 4 | 0 |
+| Boolean | 100.0% | 101 | 0 | 0 | 0 | 0 | 0 |
+| DataView | 100.0% | 1,120 | 0 | 0 | 0 | 0 | 0 |
+| Date | 100.0% | 1,220 | 0 | 0 | 0 | 0 | 0 |
+| decodeURI | 70.9% | 78 | 0 | 0 | 0 | 32 | 0 |
+| decodeURIComponent | 71.4% | 80 | 0 | 0 | 0 | 32 | 0 |
+| DisposableStack | 100.0% | 186 | 0 | 0 | 0 | 0 | 0 |
+| encodeURI | 77.4% | 48 | 0 | 0 | 0 | 14 | 0 |
+| encodeURIComponent | 80.6% | 50 | 0 | 0 | 0 | 12 | 0 |
+| Error | 100.0% | 186 | 0 | 0 | 0 | 0 | 0 |
+| eval | 100.0% | 20 | 0 | 0 | 0 | 0 | 0 |
+| FinalizationRegistry | 0.0% | 0 | 0 | 94 | 0 | 0 | 0 |
+| Function | 97.4% | 870 | 21 | 0 | 0 | 2 | 0 |
+| GeneratorFunction | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
+| GeneratorPrototype | 100.0% | 122 | 0 | 0 | 0 | 0 | 0 |
+| global | 100.0% | 56 | 0 | 0 | 0 | 0 | 0 |
+| Infinity | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
+| isFinite | 100.0% | 30 | 0 | 0 | 0 | 0 | 0 |
+| isNaN | 100.0% | 30 | 0 | 0 | 0 | 0 | 0 |
+| Iterator | 99.1% | 1,356 | 0 | 0 | 0 | 12 | 0 |
+| JSON | 100.0% | 332 | 0 | 0 | 0 | 0 | 0 |
+| Map | 99.5% | 403 | 0 | 2 | 0 | 0 | 0 |
+| MapIteratorPrototype | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
+| Math | 99.1% | 648 | 0 | 0 | 0 | 6 | 0 |
+| NaN | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
+| NativeErrors | 100.0% | 188 | 0 | 0 | 0 | 0 | 0 |
+| Number | 100.0% | 680 | 0 | 0 | 0 | 0 | 0 |
+| Object | 99.9% | 6,794 | 0 | 4 | 0 | 4 | 0 |
+| parseFloat | 98.1% | 106 | 0 | 0 | 0 | 2 | 0 |
+| parseInt | 94.5% | 104 | 0 | 0 | 0 | 6 | 0 |
+| Promise | 100.0% | 1,458 | 0 | 0 | 0 | 0 | 0 |
+| Proxy | 100.0% | 607 | 0 | 0 | 0 | 0 | 0 |
+| Reflect | 100.0% | 306 | 0 | 0 | 0 | 0 | 0 |
+| RegExp | 75.9% | 2,850 | 0 | 0 | 0 | 906 | 0 |
+| RegExpStringIteratorPrototype | 100.0% | 34 | 0 | 0 | 0 | 0 | 0 |
+| Set | 99.7% | 762 | 0 | 2 | 0 | 0 | 0 |
+| SetIteratorPrototype | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
+| ShadowRealm | 100.0% | 124 | 0 | 0 | 0 | 0 | 0 |
+| SharedArrayBuffer | 100.0% | 208 | 0 | 0 | 0 | 0 | 0 |
+| String | 99.9% | 2,441 | 0 | 0 | 0 | 2 | 0 |
+| StringIteratorPrototype | 100.0% | 14 | 0 | 0 | 0 | 0 | 0 |
+| SuppressedError | 100.0% | 44 | 0 | 0 | 0 | 0 | 0 |
+| Symbol | 100.0% | 192 | 0 | 0 | 0 | 0 | 0 |
+| Temporal | 99.8% | 9,214 | 0 | 0 | 0 | 18 | 0 |
+| ThrowTypeError | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
+| TypedArray | 94.6% | 2,734 | 0 | 0 | 0 | 156 | 0 |
+| TypedArrayConstructors | 99.3% | 1,436 | 0 | 0 | 0 | 10 | 0 |
+| Uint8Array | 100.0% | 140 | 0 | 0 | 0 | 0 | 0 |
+| undefined | 100.0% | 12 | 0 | 0 | 0 | 0 | 0 |
+| WeakMap | 100.0% | 281 | 0 | 0 | 0 | 0 | 0 |
+| WeakRef | 0.0% | 0 | 0 | 58 | 0 | 0 | 0 |
+| WeakSet | 100.0% | 170 | 0 | 0 | 0 | 0 | 0 |
+
+## Results by language area
+
+<details>
+<summary>Expand language, Annex B, Intl, harness and staging details (2026-12-25)</summary>
+
+| Area | Pass / all | Pass | Fail | Skip | Unsupported | Limits | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| annexB/built-ins | 98.8% | 476 | 0 | 0 | 0 | 6 | 0 |
+| annexB/language | 99.9% | 894 | 1 | 0 | 0 | 0 | 0 |
+| harness | 95.7% | 224 | 0 | 8 | 0 | 2 | 0 |
+| intl402 | 0.0% | 0 | 0 | 44 | 0 | 0 | 0 |
+| intl402/Array | 0.0% | 0 | 0 | 4 | 0 | 0 | 0 |
+| intl402/BigInt | 0.0% | 0 | 0 | 22 | 0 | 0 | 0 |
+| intl402/Collator | 0.0% | 0 | 0 | 130 | 0 | 0 | 0 |
+| intl402/Date | 0.0% | 0 | 0 | 24 | 0 | 0 | 0 |
+| intl402/DateTimeFormat | 0.0% | 0 | 0 | 492 | 0 | 0 | 0 |
+| intl402/DisplayNames | 0.0% | 0 | 0 | 114 | 0 | 0 | 0 |
+| intl402/DurationFormat | 0.0% | 0 | 0 | 220 | 0 | 0 | 0 |
+| intl402/FallbackSymbol | 0.0% | 0 | 0 | 4 | 0 | 0 | 0 |
+| intl402/Intl | 0.0% | 0 | 0 | 132 | 0 | 0 | 0 |
+| intl402/ListFormat | 0.0% | 0 | 0 | 162 | 0 | 0 | 0 |
+| intl402/Locale | 0.0% | 0 | 0 | 380 | 0 | 0 | 0 |
+| intl402/Number | 0.0% | 0 | 0 | 14 | 0 | 0 | 0 |
+| intl402/NumberFormat | 0.0% | 0 | 0 | 502 | 0 | 0 | 0 |
+| intl402/PluralRules | 0.0% | 0 | 0 | 106 | 0 | 0 | 0 |
+| intl402/RelativeTimeFormat | 0.0% | 0 | 0 | 160 | 0 | 0 | 0 |
+| intl402/Segmenter | 0.0% | 0 | 0 | 158 | 0 | 0 | 0 |
+| intl402/String | 0.0% | 0 | 0 | 38 | 0 | 0 | 0 |
+| intl402/Temporal | 0.0% | 0 | 0 | 4,080 | 0 | 0 | 0 |
+| intl402/TypedArray | 0.0% | 0 | 0 | 2 | 0 | 0 | 0 |
+| arguments-object | 99.6% | 458 | 2 | 0 | 0 | 0 | 0 |
+| asi | 100.0% | 204 | 0 | 0 | 0 | 0 | 0 |
+| block-scope | 100.0% | 287 | 0 | 0 | 0 | 0 | 0 |
+| comments | 95.1% | 77 | 0 | 0 | 0 | 4 | 0 |
+| computed-property-names | 100.0% | 96 | 0 | 0 | 0 | 0 | 0 |
+| destructuring | 100.0% | 37 | 0 | 0 | 0 | 0 | 0 |
+| directive-prologue | 100.0% | 62 | 0 | 0 | 0 | 0 | 0 |
+| eval-code | 100.0% | 454 | 0 | 0 | 0 | 0 | 0 |
+| export | 100.0% | 3 | 0 | 0 | 0 | 0 | 0 |
+| expressions | 0.0% | 0 | 0 | 0 | 0 | 1 | 0 |
+| expressions/addition | 100.0% | 95 | 0 | 0 | 0 | 0 | 0 |
+| expressions/array | 100.0% | 104 | 0 | 0 | 0 | 0 | 0 |
+| expressions/arrow-function | 100.0% | 643 | 0 | 0 | 0 | 0 | 0 |
+| expressions/assignment | 100.0% | 850 | 0 | 0 | 0 | 0 | 0 |
+| expressions/assignmenttargettype | 100.0% | 627 | 0 | 0 | 0 | 0 | 0 |
+| expressions/async-arrow-function | 100.0% | 110 | 0 | 0 | 0 | 0 | 0 |
+| expressions/async-function | 100.0% | 161 | 0 | 0 | 0 | 0 | 0 |
+| expressions/async-generator | 100.0% | 1,212 | 0 | 0 | 0 | 0 | 0 |
+| expressions/await | 100.0% | 44 | 0 | 0 | 0 | 0 | 0 |
+| expressions/bitwise-and | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
+| expressions/bitwise-not | 100.0% | 32 | 0 | 0 | 0 | 0 | 0 |
+| expressions/bitwise-or | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
+| expressions/bitwise-xor | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
+| expressions/call | 96.5% | 165 | 0 | 0 | 0 | 6 | 0 |
+| expressions/class | 99.8% | 8,110 | 0 | 2 | 15 | 0 | 0 |
+| expressions/coalesce | 95.7% | 44 | 0 | 0 | 0 | 2 | 0 |
+| expressions/comma | 90.9% | 10 | 0 | 0 | 0 | 1 | 0 |
+| expressions/compound-assignment | 100.0% | 788 | 0 | 0 | 0 | 0 | 0 |
+| expressions/concatenation | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
+| expressions/conditional | 95.2% | 40 | 0 | 0 | 0 | 2 | 0 |
+| expressions/delete | 100.0% | 103 | 0 | 0 | 0 | 0 | 0 |
+| expressions/division | 97.8% | 87 | 0 | 0 | 0 | 2 | 0 |
+| expressions/does-not-equals | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
+| expressions/dynamic-import | 100.0% | 1,900 | 0 | 0 | 0 | 0 | 0 |
+| expressions/equals | 100.0% | 93 | 0 | 0 | 0 | 0 | 0 |
+| expressions/exponentiation | 100.0% | 88 | 0 | 0 | 0 | 0 | 0 |
+| expressions/function | 100.0% | 484 | 0 | 0 | 0 | 0 | 0 |
+| expressions/generators | 100.0% | 546 | 0 | 0 | 0 | 0 | 0 |
+| expressions/greater-than | 100.0% | 97 | 0 | 0 | 0 | 0 | 0 |
+| expressions/greater-than-or-equal | 100.0% | 85 | 0 | 0 | 0 | 0 | 0 |
+| expressions/grouping | 100.0% | 16 | 0 | 0 | 0 | 0 | 0 |
+| expressions/import.meta | 100.0% | 27 | 0 | 0 | 0 | 0 | 0 |
+| expressions/in | 100.0% | 69 | 0 | 0 | 0 | 0 | 0 |
+| expressions/instanceof | 100.0% | 85 | 0 | 0 | 0 | 0 | 0 |
+| expressions/left-shift | 100.0% | 89 | 0 | 0 | 0 | 0 | 0 |
+| expressions/less-than | 100.0% | 89 | 0 | 0 | 0 | 0 | 0 |
+| expressions/less-than-or-equal | 100.0% | 93 | 0 | 0 | 0 | 0 | 0 |
+| expressions/logical-and | 97.1% | 33 | 0 | 0 | 0 | 1 | 0 |
+| expressions/logical-assignment | 100.0% | 138 | 0 | 0 | 0 | 0 | 0 |
+| expressions/logical-not | 100.0% | 38 | 0 | 0 | 0 | 0 | 0 |
+| expressions/logical-or | 97.1% | 33 | 0 | 0 | 0 | 1 | 0 |
+| expressions/member-expression | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
+| expressions/modulus | 97.5% | 77 | 0 | 0 | 0 | 2 | 0 |
+| expressions/multiplication | 97.5% | 77 | 0 | 0 | 0 | 2 | 0 |
+| expressions/new | 100.0% | 118 | 0 | 0 | 0 | 0 | 0 |
+| expressions/new.target | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
+| expressions/object | 100.0% | 2,252 | 0 | 0 | 0 | 0 | 0 |
+| expressions/optional-chaining | 100.0% | 76 | 0 | 0 | 0 | 0 | 0 |
+| expressions/postfix-decrement | 100.0% | 65 | 0 | 0 | 0 | 0 | 0 |
+| expressions/postfix-increment | 100.0% | 66 | 0 | 0 | 0 | 0 | 0 |
+| expressions/prefix-decrement | 100.0% | 58 | 0 | 0 | 0 | 0 | 0 |
+| expressions/prefix-increment | 100.0% | 57 | 0 | 0 | 0 | 0 | 0 |
+| expressions/property-accessors | 100.0% | 42 | 0 | 0 | 0 | 0 | 0 |
+| expressions/relational | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
+| expressions/right-shift | 100.0% | 73 | 0 | 0 | 0 | 0 | 0 |
+| expressions/strict-does-not-equals | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
+| expressions/strict-equals | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
+| expressions/subtraction | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
+| expressions/super | 100.0% | 184 | 0 | 0 | 0 | 0 | 0 |
+| expressions/tagged-template | 95.8% | 46 | 0 | 0 | 0 | 2 | 0 |
+| expressions/template-literal | 100.0% | 114 | 0 | 0 | 0 | 0 | 0 |
+| expressions/this | 100.0% | 11 | 0 | 0 | 0 | 0 | 0 |
+| expressions/typeof | 100.0% | 32 | 0 | 0 | 0 | 0 | 0 |
+| expressions/unary-minus | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
+| expressions/unary-plus | 100.0% | 34 | 0 | 0 | 0 | 0 | 0 |
+| expressions/unsigned-right-shift | 100.0% | 89 | 0 | 0 | 0 | 0 | 0 |
+| expressions/void | 100.0% | 18 | 0 | 0 | 0 | 0 | 0 |
+| expressions/yield | 100.0% | 123 | 0 | 0 | 0 | 0 | 0 |
+| function-code | 100.0% | 281 | 0 | 0 | 0 | 0 | 0 |
+| future-reserved-words | 100.0% | 85 | 0 | 0 | 0 | 0 | 0 |
+| global-code | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
+| identifier-resolution | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
+| identifiers | 98.1% | 525 | 0 | 0 | 0 | 10 | 0 |
+| import | 99.3% | 134 | 1 | 0 | 0 | 0 | 0 |
+| keywords | 100.0% | 50 | 0 | 0 | 0 | 0 | 0 |
+| line-terminators | 100.0% | 82 | 0 | 0 | 0 | 0 | 0 |
+| literals | 99.2% | 1,033 | 0 | 0 | 0 | 8 | 0 |
+| module-code | 100.0% | 602 | 0 | 0 | 0 | 0 | 0 |
+| punctuators | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
+| reserved-words | 100.0% | 53 | 0 | 0 | 0 | 0 | 0 |
+| rest-parameters | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
+| source-text | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
+| statementList | 100.0% | 160 | 0 | 0 | 0 | 0 | 0 |
+| statements/async-function | 100.0% | 133 | 0 | 0 | 0 | 0 | 0 |
+| statements/async-generator | 100.0% | 590 | 0 | 0 | 0 | 0 | 0 |
+| statements/await-using | 100.0% | 188 | 0 | 0 | 0 | 0 | 0 |
+| statements/block | 95.0% | 38 | 0 | 0 | 0 | 2 | 0 |
+| statements/break | 100.0% | 40 | 0 | 0 | 0 | 0 | 0 |
+| statements/class | 99.7% | 8,739 | 2 | 2 | 23 | 0 | 0 |
+| statements/const | 100.0% | 271 | 0 | 0 | 0 | 0 | 0 |
+| statements/continue | 100.0% | 48 | 0 | 0 | 0 | 0 | 0 |
+| statements/debugger | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
+| statements/do-while | 98.6% | 69 | 0 | 0 | 0 | 1 | 0 |
+| statements/empty | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
+| statements/expression | 100.0% | 6 | 0 | 0 | 0 | 0 | 0 |
+| statements/for | 99.5% | 754 | 0 | 0 | 0 | 4 | 0 |
+| statements/for-await-of | 100.0% | 2,431 | 0 | 0 | 0 | 0 | 0 |
+| statements/for-in | 100.0% | 206 | 0 | 0 | 0 | 0 | 0 |
+| statements/for-of | 99.7% | 1,438 | 0 | 0 | 0 | 4 | 0 |
+| statements/function | 100.0% | 783 | 0 | 0 | 0 | 0 | 0 |
+| statements/generators | 100.0% | 510 | 0 | 0 | 0 | 0 | 0 |
+| statements/if | 98.4% | 123 | 0 | 0 | 0 | 2 | 0 |
+| statements/labeled | 97.3% | 36 | 0 | 0 | 0 | 1 | 0 |
+| statements/let | 100.0% | 287 | 0 | 0 | 0 | 0 | 0 |
+| statements/return | 96.8% | 30 | 0 | 0 | 0 | 1 | 0 |
+| statements/switch | 98.6% | 213 | 0 | 0 | 0 | 3 | 0 |
+| statements/throw | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
+| statements/try | 99.2% | 385 | 0 | 0 | 0 | 3 | 0 |
+| statements/using | 100.0% | 154 | 0 | 0 | 0 | 0 | 0 |
+| statements/variable | 100.0% | 309 | 0 | 0 | 0 | 0 | 0 |
+| statements/while | 98.6% | 71 | 0 | 0 | 0 | 1 | 0 |
+| statements/with | 100.0% | 182 | 0 | 0 | 0 | 0 | 0 |
+| types | 100.0% | 211 | 0 | 0 | 0 | 0 | 0 |
+| white-space | 100.0% | 134 | 0 | 0 | 0 | 0 | 0 |
+| staging | 100.0% | 8 | 0 | 0 | 0 | 0 | 0 |
+| staging/built-ins | 100.0% | 16 | 0 | 0 | 0 | 0 | 0 |
+| staging/decorators | 71.4% | 10 | 0 | 0 | 4 | 0 | 0 |
+| staging/explicit-resource-management | 100.0% | 105 | 0 | 0 | 0 | 0 | 0 |
+| staging/set-methods | 100.0% | 6 | 0 | 0 | 0 | 0 | 0 |
+| staging/sm | 91.7% | 2,412 | 15 | 28 | 35 | 141 | 0 |
+| staging/source-phase-imports | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
+| staging/Temporal | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
+| staging/top-level-await | 100.0% | 1 | 0 | 0 | 0 | 0 | 0 |
+| staging/Uint8Array | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
+
+</details>
+
+## Why tests were skipped
+
+The runner supports async completion and the Realm and buffer services
+described in the [runner guide](../tools/test262/README.md). The table reports
+the first recorded reason for each skip.
+
+| Recorded reason | Variants |
+| --- | ---: |
+| profile:test262-host-services | 260 |
+| profile:CanBlockIsTrue | 14 |
+| feature:FinalizationRegistry: finalization host jobs are not implemented | 96 |
+| feature:WeakRef: weak-reference host jobs are not implemented | 68 |
+| profile:Intl | 6,788 |
+
+## Refreshing the snapshot
+
+Run the full command from the [runner guide](../tools/test262/README.md), recording
+the clean corpus and tested source revisions. Use the
+[report aggregator](../tools/test262/README.md#summarize-a-run) to derive
+every area, outcome and skip count. Update the headline, this page and
+`docs/data/test262-summary.json` together. Preserve every outcome and denominator.
+Keep historical comparisons dated and distinguish source results from release binaries.
+Run `node --test tools/test262/summary.test.mjs` to check the published headlines,
+outcomes, skips and area tables against the JSON.
+
+## Historical implementation comparisons
+
+### Shared memory, immutable buffers and imports (2026-12-25)
+
+The [run at `4ba929dd`](data/test262-summary-4ba929dd.json) attempted SharedArrayBuffer, Atomics and `CanBlockIsFalse`
 tests. Rift provides a single non-blocking agent. Tests that require additional
 agents or blocking still have explicit skips. The module host now supports
 byte imports and deferred evaluation.
@@ -98,296 +455,6 @@ variants and both modes of `from_errors.js`, `indexOf-and-lastIndexOf.js` and
 These diagnostics reused the native driver, frozen inputs, expected results
 and other limits. All 24 controls passed before each probe. The published
 score keeps the original 100,000-step outcomes.
-
-## Time and reproducibility
-
-| Measurement | Wall time |
-| --- | ---: |
-| Total runner time | 883.8 seconds |
-| Native driver build and coverage | 136.3 seconds |
-| Variant execution | 655.4 seconds |
-
-- [Test262 revision 2e58f87d](https://github.com/tc39/test262/commit/2e58f87d8350ad51224617a041c6e041d52f8444) from a clean checkout.
-- Apple M1, macOS arm64, Node v26.10.0 and 7 workers.
-- `npm run test262 -- --jobs 7 --corpus ../test262` with the default feature policy and no filter.
-- Per variant, 100,000 steps, 64 calls, parse depth 128, evaluation depth 256,
-  100,000 source units, a 10,000 ms deadline and a 1 MiB output cap.
-- The pinned compiler passed static-only compilation and separate zero-dynamic
-  coverage. All 24 assertion, async and module harness controls passed.
-
-Other validation ran concurrently. Use these timings only as a record of this run.
-The [JSON summary](data/test262-summary.json) records counts, groups, execution
-limits, policy, environment and hashes. The raw report is local at
-`build/test262-runs/run-O6EBr5/report.json`.
-
-## Results by API
-
-Pass / all includes skips. A 100% row applies only to this corpus and profile.
-A row consisting entirely of skips is untested. Limits combines resource,
-wall-time and output limits. Errors combines input and harness errors, crashes
-and cancellations. The JSON retains separate categories.
-
-| Area | Pass / all | Pass | Fail | Skip | Unsupported | Limits | Errors |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| AbstractModuleSource | 0.0% | 0 | 0 | 8 | 0 | 0 | 0 |
-| AggregateError | 100.0% | 50 | 0 | 0 | 0 | 0 | 0 |
-| Array | 99.3% | 6,075 | 0 | 0 | 0 | 44 | 0 |
-| ArrayBuffer | 99.5% | 440 | 0 | 0 | 0 | 2 | 0 |
-| ArrayIteratorPrototype | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
-| AsyncDisposableStack | 100.0% | 208 | 0 | 0 | 0 | 0 | 0 |
-| AsyncFromSyncIteratorPrototype | 100.0% | 76 | 0 | 0 | 0 | 0 | 0 |
-| AsyncFunction | 100.0% | 36 | 0 | 0 | 0 | 0 | 0 |
-| AsyncGeneratorFunction | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
-| AsyncGeneratorPrototype | 100.0% | 96 | 0 | 0 | 0 | 0 | 0 |
-| AsyncIteratorPrototype | 100.0% | 26 | 0 | 0 | 0 | 0 | 0 |
-| Atomics | 69.2% | 538 | 0 | 238 | 2 | 0 | 0 |
-| BigInt | 97.4% | 150 | 0 | 0 | 0 | 4 | 0 |
-| Boolean | 100.0% | 101 | 0 | 0 | 0 | 0 | 0 |
-| DataView | 100.0% | 1,120 | 0 | 0 | 0 | 0 | 0 |
-| Date | 100.0% | 1,220 | 0 | 0 | 0 | 0 | 0 |
-| decodeURI | 70.9% | 78 | 0 | 0 | 0 | 32 | 0 |
-| decodeURIComponent | 71.4% | 80 | 0 | 0 | 0 | 32 | 0 |
-| DisposableStack | 100.0% | 186 | 0 | 0 | 0 | 0 | 0 |
-| encodeURI | 77.4% | 48 | 0 | 0 | 0 | 14 | 0 |
-| encodeURIComponent | 80.6% | 50 | 0 | 0 | 0 | 12 | 0 |
-| Error | 100.0% | 186 | 0 | 0 | 0 | 0 | 0 |
-| eval | 100.0% | 20 | 0 | 0 | 0 | 0 | 0 |
-| FinalizationRegistry | 0.0% | 0 | 0 | 94 | 0 | 0 | 0 |
-| Function | 97.4% | 870 | 21 | 0 | 0 | 2 | 0 |
-| GeneratorFunction | 100.0% | 46 | 0 | 0 | 0 | 0 | 0 |
-| GeneratorPrototype | 100.0% | 122 | 0 | 0 | 0 | 0 | 0 |
-| global | 100.0% | 56 | 0 | 0 | 0 | 0 | 0 |
-| Infinity | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
-| isFinite | 100.0% | 30 | 0 | 0 | 0 | 0 | 0 |
-| isNaN | 100.0% | 30 | 0 | 0 | 0 | 0 | 0 |
-| Iterator | 99.1% | 1,356 | 0 | 0 | 0 | 12 | 0 |
-| JSON | 100.0% | 332 | 0 | 0 | 0 | 0 | 0 |
-| Map | 99.5% | 403 | 0 | 2 | 0 | 0 | 0 |
-| MapIteratorPrototype | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
-| Math | 99.1% | 648 | 0 | 0 | 0 | 6 | 0 |
-| NaN | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
-| NativeErrors | 100.0% | 188 | 0 | 0 | 0 | 0 | 0 |
-| Number | 99.7% | 678 | 2 | 0 | 0 | 0 | 0 |
-| Object | 99.9% | 6,794 | 0 | 4 | 0 | 4 | 0 |
-| parseFloat | 98.1% | 106 | 0 | 0 | 0 | 2 | 0 |
-| parseInt | 94.5% | 104 | 0 | 0 | 0 | 6 | 0 |
-| Promise | 100.0% | 1,458 | 0 | 0 | 0 | 0 | 0 |
-| Proxy | 100.0% | 607 | 0 | 0 | 0 | 0 | 0 |
-| Reflect | 100.0% | 306 | 0 | 0 | 0 | 0 | 0 |
-| RegExp | 75.9% | 2,850 | 0 | 0 | 0 | 906 | 0 |
-| RegExpStringIteratorPrototype | 100.0% | 34 | 0 | 0 | 0 | 0 | 0 |
-| Set | 99.7% | 762 | 0 | 2 | 0 | 0 | 0 |
-| SetIteratorPrototype | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
-| ShadowRealm | 0.0% | 0 | 124 | 0 | 0 | 0 | 0 |
-| SharedArrayBuffer | 100.0% | 208 | 0 | 0 | 0 | 0 | 0 |
-| String | 99.9% | 2,441 | 0 | 0 | 0 | 2 | 0 |
-| StringIteratorPrototype | 100.0% | 14 | 0 | 0 | 0 | 0 | 0 |
-| SuppressedError | 100.0% | 44 | 0 | 0 | 0 | 0 | 0 |
-| Symbol | 100.0% | 192 | 0 | 0 | 0 | 0 | 0 |
-| Temporal | 99.8% | 9,214 | 0 | 0 | 0 | 18 | 0 |
-| ThrowTypeError | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
-| TypedArray | 94.6% | 2,734 | 0 | 0 | 0 | 156 | 0 |
-| TypedArrayConstructors | 99.3% | 1,436 | 0 | 0 | 0 | 10 | 0 |
-| Uint8Array | 100.0% | 140 | 0 | 0 | 0 | 0 | 0 |
-| undefined | 100.0% | 12 | 0 | 0 | 0 | 0 | 0 |
-| WeakMap | 88.3% | 248 | 0 | 0 | 33 | 0 | 0 |
-| WeakRef | 0.0% | 0 | 0 | 58 | 0 | 0 | 0 |
-| WeakSet | 91.8% | 156 | 0 | 0 | 14 | 0 | 0 |
-
-## Results by language area
-
-<details>
-<summary>Expand language, Annex B, Intl, harness and staging details (2026-12-25)</summary>
-
-| Area | Pass / all | Pass | Fail | Skip | Unsupported | Limits | Errors |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| annexB/built-ins | 95.0% | 458 | 0 | 18 | 0 | 6 | 0 |
-| annexB/language | 94.1% | 842 | 1 | 52 | 0 | 0 | 0 |
-| harness | 95.7% | 224 | 0 | 8 | 0 | 2 | 0 |
-| intl402 | 0.0% | 0 | 0 | 44 | 0 | 0 | 0 |
-| intl402/Array | 0.0% | 0 | 0 | 4 | 0 | 0 | 0 |
-| intl402/BigInt | 0.0% | 0 | 0 | 22 | 0 | 0 | 0 |
-| intl402/Collator | 0.0% | 0 | 0 | 130 | 0 | 0 | 0 |
-| intl402/Date | 0.0% | 0 | 0 | 24 | 0 | 0 | 0 |
-| intl402/DateTimeFormat | 0.0% | 0 | 0 | 492 | 0 | 0 | 0 |
-| intl402/DisplayNames | 0.0% | 0 | 0 | 114 | 0 | 0 | 0 |
-| intl402/DurationFormat | 0.0% | 0 | 0 | 220 | 0 | 0 | 0 |
-| intl402/FallbackSymbol | 0.0% | 0 | 0 | 4 | 0 | 0 | 0 |
-| intl402/Intl | 0.0% | 0 | 0 | 132 | 0 | 0 | 0 |
-| intl402/ListFormat | 0.0% | 0 | 0 | 162 | 0 | 0 | 0 |
-| intl402/Locale | 0.0% | 0 | 0 | 380 | 0 | 0 | 0 |
-| intl402/Number | 0.0% | 0 | 0 | 14 | 0 | 0 | 0 |
-| intl402/NumberFormat | 0.0% | 0 | 0 | 502 | 0 | 0 | 0 |
-| intl402/PluralRules | 0.0% | 0 | 0 | 106 | 0 | 0 | 0 |
-| intl402/RelativeTimeFormat | 0.0% | 0 | 0 | 160 | 0 | 0 | 0 |
-| intl402/Segmenter | 0.0% | 0 | 0 | 158 | 0 | 0 | 0 |
-| intl402/String | 0.0% | 0 | 0 | 38 | 0 | 0 | 0 |
-| intl402/Temporal | 0.0% | 0 | 0 | 4,080 | 0 | 0 | 0 |
-| intl402/TypedArray | 0.0% | 0 | 0 | 2 | 0 | 0 | 0 |
-| arguments-object | 99.6% | 458 | 2 | 0 | 0 | 0 | 0 |
-| asi | 100.0% | 204 | 0 | 0 | 0 | 0 | 0 |
-| block-scope | 100.0% | 287 | 0 | 0 | 0 | 0 | 0 |
-| comments | 95.1% | 77 | 0 | 0 | 0 | 4 | 0 |
-| computed-property-names | 100.0% | 96 | 0 | 0 | 0 | 0 | 0 |
-| destructuring | 100.0% | 37 | 0 | 0 | 0 | 0 | 0 |
-| directive-prologue | 100.0% | 62 | 0 | 0 | 0 | 0 | 0 |
-| eval-code | 100.0% | 454 | 0 | 0 | 0 | 0 | 0 |
-| export | 100.0% | 3 | 0 | 0 | 0 | 0 | 0 |
-| expressions | 0.0% | 0 | 0 | 0 | 0 | 1 | 0 |
-| expressions/addition | 100.0% | 95 | 0 | 0 | 0 | 0 | 0 |
-| expressions/array | 100.0% | 104 | 0 | 0 | 0 | 0 | 0 |
-| expressions/arrow-function | 100.0% | 643 | 0 | 0 | 0 | 0 | 0 |
-| expressions/assignment | 100.0% | 850 | 0 | 0 | 0 | 0 | 0 |
-| expressions/assignmenttargettype | 99.7% | 625 | 0 | 0 | 2 | 0 | 0 |
-| expressions/async-arrow-function | 100.0% | 110 | 0 | 0 | 0 | 0 | 0 |
-| expressions/async-function | 100.0% | 161 | 0 | 0 | 0 | 0 | 0 |
-| expressions/async-generator | 100.0% | 1,212 | 0 | 0 | 0 | 0 | 0 |
-| expressions/await | 100.0% | 44 | 0 | 0 | 0 | 0 | 0 |
-| expressions/bitwise-and | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
-| expressions/bitwise-not | 100.0% | 32 | 0 | 0 | 0 | 0 | 0 |
-| expressions/bitwise-or | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
-| expressions/bitwise-xor | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
-| expressions/call | 96.5% | 165 | 0 | 0 | 0 | 6 | 0 |
-| expressions/class | 99.8% | 8,110 | 0 | 2 | 15 | 0 | 0 |
-| expressions/coalesce | 95.7% | 44 | 0 | 0 | 0 | 2 | 0 |
-| expressions/comma | 90.9% | 10 | 0 | 0 | 0 | 1 | 0 |
-| expressions/compound-assignment | 100.0% | 788 | 0 | 0 | 0 | 0 | 0 |
-| expressions/concatenation | 100.0% | 10 | 0 | 0 | 0 | 0 | 0 |
-| expressions/conditional | 95.2% | 40 | 0 | 0 | 0 | 2 | 0 |
-| expressions/delete | 100.0% | 103 | 0 | 0 | 0 | 0 | 0 |
-| expressions/division | 97.8% | 87 | 0 | 0 | 0 | 2 | 0 |
-| expressions/does-not-equals | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
-| expressions/dynamic-import | 82.2% | 1,562 | 0 | 0 | 336 | 2 | 0 |
-| expressions/equals | 100.0% | 93 | 0 | 0 | 0 | 0 | 0 |
-| expressions/exponentiation | 100.0% | 88 | 0 | 0 | 0 | 0 | 0 |
-| expressions/function | 100.0% | 484 | 0 | 0 | 0 | 0 | 0 |
-| expressions/generators | 100.0% | 546 | 0 | 0 | 0 | 0 | 0 |
-| expressions/greater-than | 100.0% | 97 | 0 | 0 | 0 | 0 | 0 |
-| expressions/greater-than-or-equal | 100.0% | 85 | 0 | 0 | 0 | 0 | 0 |
-| expressions/grouping | 100.0% | 16 | 0 | 0 | 0 | 0 | 0 |
-| expressions/import.meta | 100.0% | 27 | 0 | 0 | 0 | 0 | 0 |
-| expressions/in | 100.0% | 69 | 0 | 0 | 0 | 0 | 0 |
-| expressions/instanceof | 100.0% | 85 | 0 | 0 | 0 | 0 | 0 |
-| expressions/left-shift | 100.0% | 89 | 0 | 0 | 0 | 0 | 0 |
-| expressions/less-than | 100.0% | 89 | 0 | 0 | 0 | 0 | 0 |
-| expressions/less-than-or-equal | 100.0% | 93 | 0 | 0 | 0 | 0 | 0 |
-| expressions/logical-and | 97.1% | 33 | 0 | 0 | 0 | 1 | 0 |
-| expressions/logical-assignment | 100.0% | 138 | 0 | 0 | 0 | 0 | 0 |
-| expressions/logical-not | 100.0% | 38 | 0 | 0 | 0 | 0 | 0 |
-| expressions/logical-or | 97.1% | 33 | 0 | 0 | 0 | 1 | 0 |
-| expressions/member-expression | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
-| expressions/modulus | 97.5% | 77 | 0 | 0 | 0 | 2 | 0 |
-| expressions/multiplication | 97.5% | 77 | 0 | 0 | 0 | 2 | 0 |
-| expressions/new | 100.0% | 118 | 0 | 0 | 0 | 0 | 0 |
-| expressions/new.target | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
-| expressions/object | 100.0% | 2,252 | 0 | 0 | 0 | 0 | 0 |
-| expressions/optional-chaining | 100.0% | 76 | 0 | 0 | 0 | 0 | 0 |
-| expressions/postfix-decrement | 100.0% | 65 | 0 | 0 | 0 | 0 | 0 |
-| expressions/postfix-increment | 100.0% | 66 | 0 | 0 | 0 | 0 | 0 |
-| expressions/prefix-decrement | 100.0% | 58 | 0 | 0 | 0 | 0 | 0 |
-| expressions/prefix-increment | 100.0% | 57 | 0 | 0 | 0 | 0 | 0 |
-| expressions/property-accessors | 100.0% | 42 | 0 | 0 | 0 | 0 | 0 |
-| expressions/relational | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
-| expressions/right-shift | 100.0% | 73 | 0 | 0 | 0 | 0 | 0 |
-| expressions/strict-does-not-equals | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
-| expressions/strict-equals | 100.0% | 59 | 0 | 0 | 0 | 0 | 0 |
-| expressions/subtraction | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
-| expressions/super | 100.0% | 184 | 0 | 0 | 0 | 0 | 0 |
-| expressions/tagged-template | 95.8% | 46 | 0 | 0 | 0 | 2 | 0 |
-| expressions/template-literal | 100.0% | 114 | 0 | 0 | 0 | 0 | 0 |
-| expressions/this | 100.0% | 11 | 0 | 0 | 0 | 0 | 0 |
-| expressions/typeof | 100.0% | 32 | 0 | 0 | 0 | 0 | 0 |
-| expressions/unary-minus | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
-| expressions/unary-plus | 100.0% | 34 | 0 | 0 | 0 | 0 | 0 |
-| expressions/unsigned-right-shift | 100.0% | 89 | 0 | 0 | 0 | 0 | 0 |
-| expressions/void | 100.0% | 18 | 0 | 0 | 0 | 0 | 0 |
-| expressions/yield | 96.7% | 119 | 0 | 0 | 4 | 0 | 0 |
-| function-code | 100.0% | 281 | 0 | 0 | 0 | 0 | 0 |
-| future-reserved-words | 100.0% | 85 | 0 | 0 | 0 | 0 | 0 |
-| global-code | 100.0% | 75 | 0 | 0 | 0 | 0 | 0 |
-| identifier-resolution | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
-| identifiers | 98.1% | 525 | 0 | 0 | 0 | 10 | 0 |
-| import | 99.3% | 134 | 1 | 0 | 0 | 0 | 0 |
-| keywords | 100.0% | 50 | 0 | 0 | 0 | 0 | 0 |
-| line-terminators | 100.0% | 82 | 0 | 0 | 0 | 0 | 0 |
-| literals | 99.2% | 1,033 | 0 | 0 | 0 | 8 | 0 |
-| module-code | 99.2% | 597 | 0 | 3 | 2 | 0 | 0 |
-| punctuators | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
-| reserved-words | 100.0% | 53 | 0 | 0 | 0 | 0 | 0 |
-| rest-parameters | 100.0% | 22 | 0 | 0 | 0 | 0 | 0 |
-| source-text | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
-| statementList | 100.0% | 160 | 0 | 0 | 0 | 0 | 0 |
-| statements/async-function | 100.0% | 133 | 0 | 0 | 0 | 0 | 0 |
-| statements/async-generator | 100.0% | 590 | 0 | 0 | 0 | 0 | 0 |
-| statements/await-using | 100.0% | 188 | 0 | 0 | 0 | 0 | 0 |
-| statements/block | 95.0% | 38 | 0 | 0 | 0 | 2 | 0 |
-| statements/break | 100.0% | 40 | 0 | 0 | 0 | 0 | 0 |
-| statements/class | 99.7% | 8,739 | 2 | 2 | 23 | 0 | 0 |
-| statements/const | 100.0% | 271 | 0 | 0 | 0 | 0 | 0 |
-| statements/continue | 100.0% | 48 | 0 | 0 | 0 | 0 | 0 |
-| statements/debugger | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
-| statements/do-while | 98.6% | 69 | 0 | 0 | 0 | 1 | 0 |
-| statements/empty | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
-| statements/expression | 100.0% | 6 | 0 | 0 | 0 | 0 | 0 |
-| statements/for | 99.5% | 754 | 0 | 0 | 0 | 4 | 0 |
-| statements/for-await-of | 100.0% | 2,431 | 0 | 0 | 0 | 0 | 0 |
-| statements/for-in | 100.0% | 206 | 0 | 0 | 0 | 0 | 0 |
-| statements/for-of | 99.7% | 1,438 | 0 | 0 | 0 | 4 | 0 |
-| statements/function | 100.0% | 783 | 0 | 0 | 0 | 0 | 0 |
-| statements/generators | 100.0% | 510 | 0 | 0 | 0 | 0 | 0 |
-| statements/if | 98.4% | 123 | 0 | 0 | 0 | 2 | 0 |
-| statements/labeled | 97.3% | 36 | 0 | 0 | 0 | 1 | 0 |
-| statements/let | 100.0% | 287 | 0 | 0 | 0 | 0 | 0 |
-| statements/return | 96.8% | 30 | 0 | 0 | 0 | 1 | 0 |
-| statements/switch | 98.6% | 213 | 0 | 0 | 0 | 3 | 0 |
-| statements/throw | 100.0% | 28 | 0 | 0 | 0 | 0 | 0 |
-| statements/try | 99.2% | 385 | 0 | 0 | 0 | 3 | 0 |
-| statements/using | 100.0% | 154 | 0 | 0 | 0 | 0 | 0 |
-| statements/variable | 100.0% | 309 | 0 | 0 | 0 | 0 | 0 |
-| statements/while | 98.6% | 71 | 0 | 0 | 0 | 1 | 0 |
-| statements/with | 100.0% | 182 | 0 | 0 | 0 | 0 | 0 |
-| types | 100.0% | 211 | 0 | 0 | 0 | 0 | 0 |
-| white-space | 100.0% | 134 | 0 | 0 | 0 | 0 | 0 |
-| staging | 100.0% | 8 | 0 | 0 | 0 | 0 | 0 |
-| staging/built-ins | 100.0% | 16 | 0 | 0 | 0 | 0 | 0 |
-| staging/decorators | 71.4% | 10 | 0 | 0 | 4 | 0 | 0 |
-| staging/explicit-resource-management | 100.0% | 105 | 0 | 0 | 0 | 0 | 0 |
-| staging/set-methods | 100.0% | 6 | 0 | 0 | 0 | 0 | 0 |
-| staging/sm | 90.8% | 2,388 | 17 | 42 | 45 | 139 | 0 |
-| staging/source-phase-imports | 0.0% | 0 | 0 | 2 | 2 | 0 | 0 |
-| staging/Temporal | 100.0% | 4 | 0 | 0 | 0 | 0 | 0 |
-| staging/top-level-await | 100.0% | 1 | 0 | 0 | 0 | 0 | 0 |
-| staging/Uint8Array | 100.0% | 2 | 0 | 0 | 0 | 0 | 0 |
-
-</details>
-
-## Why tests were skipped
-
-The runner supports async completion and the Realm and buffer services
-described in the [runner guide](../tools/test262/README.md). The table reports
-the first recorded reason for each skip.
-
-| Recorded reason | Variants |
-| --- | ---: |
-| feature:IsHTMLDDA: the host does not provide IsHTMLDDA | 84 |
-| profile:test262-host-services | 273 |
-| profile:CanBlockIsTrue | 14 |
-| feature:FinalizationRegistry: finalization host jobs are not implemented | 96 |
-| feature:WeakRef: weak-reference host jobs are not implemented | 68 |
-| profile:Intl | 6,788 |
-
-## Refreshing the snapshot
-
-Run the full command from the [runner guide](../tools/test262/README.md), recording
-the clean corpus and tested source revisions. Use the
-[report aggregator](../tools/test262/README.md#summarize-a-run) to derive
-every area, outcome and skip count. Update the headline, this page and
-`docs/data/test262-summary.json` together. Preserve every outcome and denominator.
-Keep historical comparisons dated and distinguish source results from release binaries.
-Run `node --test tools/test262/summary.test.mjs` to check the published headlines,
-outcomes, skips and area tables against the JSON.
-
-## Historical implementation comparisons
 
 ### Async arrays, joint iterators and additional built-ins (2026-12-06)
 

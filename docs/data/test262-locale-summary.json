@@ -261,7 +261,19 @@
       "attempted": 4,
       "counts": {
         "pass": 4
-      }
+      },
+      "selection": "Four variants still limited at 500000 steps"
+    },
+    {
+      "selection": "All original step limits",
+      "steps": 2000000,
+      "controlsPassed": 14,
+      "attempted": 26,
+      "counts": {
+        "pass": 26
+      },
+      "command": "node tools/test262/diagnose-steps.mjs \"$RUN\" --steps 2000000 --jobs 2 --filter intl402/",
+      "diagnosticSha256": "50b3927855d74744bf6aab01f9d0778e5c82dea21e4247bb437bfe89bd90ad19"
     }
   ]
 }

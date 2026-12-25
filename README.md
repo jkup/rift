@@ -25,8 +25,8 @@ bytes. ShadowRealm supports isolated guest evaluation and module imports.
 The Test262 runner also supports async completion, cross-Realm evaluation,
 buffer detachment and an [optional ICU4X locale profile](tools/test262/README.md#optional-locale-profile).
 
-The full **macOS arm64 native** Test262 run (2026-12-25, source `4ba929dd`)
-passed **93,898 / 103,352 variants (90.85%)**, including skips in the denominator.
+The full **macOS arm64 native** Test262 run (2026-12-25, source `48255536`)
+passed **94,526 / 103,352 variants (91.46%)**, including skips in the denominator.
 The [support tables and limitations](docs/test262.md) report every outcome
 by API and language area. This score describes the measured source revision.
 
