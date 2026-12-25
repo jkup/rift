@@ -20,42 +20,6 @@
             "value": 137
         },
         {
-            "filename": "src/builtins/array-iteration.ts",
-            "name": "registerScriptArrayIteration",
-            "rule": "functionLines",
-            "value": 162
-        },
-        {
-            "filename": "src/builtins/array-mutation.ts",
-            "name": "registerArrayRangeMutators",
-            "rule": "functionLines",
-            "value": 105
-        },
-        {
-            "filename": "src/builtins/array-mutation.ts",
-            "name": "registerArrayMutators",
-            "rule": "functionLines",
-            "value": 258
-        },
-        {
-            "filename": "src/builtins/array-mutation.ts",
-            "name": "registerArraySplice",
-            "rule": "functionLines",
-            "value": 170
-        },
-        {
-            "filename": "src/builtins/array-mutation.ts",
-            "name": "registerArraySplice.callback",
-            "rule": "functionLines",
-            "value": 163
-        },
-        {
-            "filename": "src/builtins/array-search.ts",
-            "name": "registerArraySearch",
-            "rule": "functionLines",
-            "value": 200
-        },
-        {
             "filename": "src/builtins/bigint.ts",
             "name": "registerBigInt",
             "rule": "functionLines",

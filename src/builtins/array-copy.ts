@@ -1,106 +1,47 @@
 import { isGuestArray } from "../object-brand.js";
-import { toPrimitive } from "../primitive-conversion.js";
-import { createArrayWithLength } from "../array-create.js";
+import { createArrayWithLength, defineResultElement } from "../array-create.js";
 import { wellKnownIsConcatSpreadable } from "../symbols.js";
 import type { Location } from "../syntax.js";
 import type { Realm } from "../realm.js";
 import { toObject } from "../object-conversion.js";
-import { lengthOfArrayLike, toClampedIndex } from "../array-like.js";
+import {
+    arrayLikeReceiver,
+    lengthOfArrayLike,
+    readPresentElement,
+    toRelativeIndex,
+} from "../array-like.js";
+import { arrayRange, copyArrayRange, spliceRange } from "./array-range.js";
 import { arraySpeciesCreate } from "../array-species.js";
-import { numberToString, toIntegerOrInfinity } from "../conversion.js";
+import { numberToString } from "../conversion.js";
 import {
     languageFailure,
     normal,
     truthy,
     UNDEFINED,
     type Value,
-    type GuestObject,
     type OperationContext,
     type ValueCompletion,
     type InternalBooleanCompletion,
 } from "../runtime.js";
 
 export function registerArraySlice(realm: Realm): void {
-    realm.registerBuiltin(
-        realm.arrayPrototype,
-        "slice",
-        2,
-        (receiver, args, context, loc): ValueCompletion => {
-            const boxed = toObject(receiver, context, loc);
-            if (boxed.type === "throw") {
-                return boxed;
-            }
-            const tick = context.tick(loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            const object = boxed.value;
-            const length = lengthOfArrayLike(object, context, loc);
-            if (length.type === "throw") {
-                return length;
-            }
-            const start = toClampedIndex(
-                args.length === 0 ? UNDEFINED : args[0],
-                length.value,
-                context,
-                loc,
-            );
-            if (start.type === "throw") {
-                return start;
-            }
-            let end = length.value;
-            if (args.length > 1 && args[1].kind !== "undefined") {
-                const converted = toClampedIndex(args[1], length.value, context, loc);
-                if (converted.type === "throw") {
-                    return converted;
-                }
-                end = converted.value;
-            }
-            const count = Math.max(end - start.value, 0);
-            const created = arraySpeciesCreate(object, count, "slice", context, loc);
-            if (created.type === "throw") {
-                return created;
-            }
-            const result = created.value;
-            for (let index = 0; index < count; index++) {
-                const step = context.tick(loc);
-                if (step.type === "throw") {
-                    return step;
-                }
-                const key = numberToString(start.value + index);
-                const present = object.internalHasProperty(key, loc, context);
-                if (present.type === "throw") {
-                    return present;
-                }
-                if (!present.value) {
-                    continue;
-                }
-                const value = object.internalGet(key, { kind: "object", object }, context, loc);
-                if (value.type === "throw") {
-                    return value;
-                }
-                const defined = result.defineOwnProperty(
-                    numberToString(index),
-                    { value: value.value, writable: true, enumerable: true, configurable: true },
-                    context,
-                    loc,
-                );
-                if (defined.type === "throw") {
-                    return defined;
-                }
-                if (!defined.value) {
-                    return languageFailure(
-                        context.realm,
-                        "TypeError",
-                        "slice cannot define result element",
-                        loc,
-                    );
-                }
-            }
-            const resized = result.set("length", { kind: "number", value: count }, context, loc);
-            return resized.type === "throw" ? resized : normal({ kind: "object", object: result });
-        },
-    );
+    realm.registerBuiltin(realm.arrayPrototype, "slice", 2, (receiver, args, context, loc) => {
+        const source = arrayLikeReceiver(receiver, context, loc);
+        if (source.type === "throw") {
+            return source;
+        }
+        const range = arrayRange(
+            args.length === 0 ? UNDEFINED : args[0],
+            args.length < 2 ? UNDEFINED : args[1],
+            source.length,
+            context,
+            loc,
+        );
+        if (range.type === "throw") {
+            return range;
+        }
+        return copyArrayRange("slice", source.object, range.start, range.count, context, loc);
+    });
 }
 
 function isConcatSpreadable(
@@ -118,28 +59,6 @@ function isConcatSpreadable(
     return spreadable.value.kind === "undefined"
         ? isGuestArray(value, context, loc)
         : { type: "normal", value: truthy(spreadable.value) };
-}
-
-function defineElement(
-    object: GuestObject,
-    index: number,
-    value: Value,
-    context: OperationContext,
-    loc: Location,
-): ValueCompletion {
-    const defined = object.defineOwnProperty(
-        numberToString(index),
-        { value, writable: true, enumerable: true, configurable: true },
-        context,
-        loc,
-    );
-    if (defined.type === "throw") {
-        return defined;
-    }
-    if (!defined.value) {
-        return languageFailure(context.realm, "TypeError", "cannot define result element", loc);
-    }
-    return normal();
 }
 
 export function registerArrayConcat(realm: Realm): void {
@@ -183,7 +102,7 @@ export function registerArrayConcat(realm: Realm): void {
                             loc,
                         );
                     }
-                    const defined = defineElement(result, nextIndex++, item, context, loc);
+                    const defined = defineResultElement(result, nextIndex++, item, context, loc);
                     if (defined.type === "throw") {
                         return defined;
                     }
@@ -210,16 +129,18 @@ export function registerArrayConcat(realm: Realm): void {
                         return iteration;
                     }
                     const key = numberToString(sourceIndex);
-                    const present = item.object.internalHasProperty(key, loc, context);
-                    if (present.type === "throw") {
-                        return present;
+                    const element = readPresentElement(item.object, key, context, loc);
+                    if (element.type === "throw") {
+                        return element;
                     }
-                    if (present.value) {
-                        const value = item.object.internalGet(key, item, context, loc);
-                        if (value.type === "throw") {
-                            return value;
-                        }
-                        const defined = defineElement(result, nextIndex, value.value, context, loc);
+                    if (element.value !== null) {
+                        const defined = defineResultElement(
+                            result,
+                            nextIndex,
+                            element.value,
+                            context,
+                            loc,
+                        );
                         if (defined.type === "throw") {
                             return defined;
                         }
@@ -239,37 +160,35 @@ export function registerArrayToReversed(realm: Realm): void {
         "toReversed",
         0,
         (receiver, _args, context, loc): ValueCompletion => {
-            const boxed = toObject(receiver, context, loc);
-            if (boxed.type === "throw") {
-                return boxed;
+            const source = arrayLikeReceiver(receiver, context, loc);
+            if (source.type === "throw") {
+                return source;
             }
-            const tick = context.tick(loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            const length = lengthOfArrayLike(boxed.value, context, loc);
-            if (length.type === "throw") {
-                return length;
-            }
-            const created = createArrayWithLength(length.value, context, loc);
+            const created = createArrayWithLength(source.length, context, loc);
             if (created.type === "throw") {
                 return created;
             }
-            for (let index = 0; index < length.value; index++) {
+            for (let index = 0; index < source.length; index++) {
                 const step = context.tick(loc);
                 if (step.type === "throw") {
                     return step;
                 }
-                const value = boxed.value.internalGet(
-                    numberToString(length.value - index - 1),
-                    { kind: "object", object: boxed.value },
+                const value = source.object.internalGet(
+                    numberToString(source.length - index - 1),
+                    { kind: "object", object: source.object },
                     context,
                     loc,
                 );
                 if (value.type === "throw") {
                     return value;
                 }
-                const defined = defineElement(created.value, index, value.value, context, loc);
+                const defined = defineResultElement(
+                    created.value,
+                    index,
+                    value.value,
+                    context,
+                    loc,
+                );
                 if (defined.type === "throw") {
                     return defined;
                 }
@@ -285,49 +204,15 @@ export function registerArrayToSpliced(realm: Realm): void {
         "toSpliced",
         2,
         (receiver, args, context, loc): ValueCompletion => {
-            const boxed = toObject(receiver, context, loc);
-            if (boxed.type === "throw") {
-                return boxed;
+            const source = arrayLikeReceiver(receiver, context, loc);
+            if (source.type === "throw") {
+                return source;
             }
-            const tick = context.tick(loc);
-            if (tick.type === "throw") {
-                return tick;
+            const range = spliceRange("toSpliced", args, source.length, context, loc);
+            if (range.type === "throw") {
+                return range;
             }
-            const length = lengthOfArrayLike(boxed.value, context, loc);
-            if (length.type === "throw") {
-                return length;
-            }
-            const start = toClampedIndex(
-                args.length === 0 ? UNDEFINED : args[0],
-                length.value,
-                context,
-                loc,
-            );
-            if (start.type === "throw") {
-                return start;
-            }
-            let skipCount = args.length === 0 ? 0 : length.value - start.value;
-            if (args.length > 1) {
-                const primitive = toPrimitive(args[1], "number", context, loc);
-                if (primitive.type === "throw") {
-                    return primitive;
-                }
-                const count = toIntegerOrInfinity(primitive.value, loc, context.realm);
-                if (count.type === "throw") {
-                    return count;
-                }
-                skipCount = Math.min(Math.max(count.value, 0), length.value - start.value);
-            }
-            const insertCount = Math.max(args.length - 2, 0);
-            const nextLength = length.value - skipCount + insertCount;
-            if (nextLength > 9007199254740991) {
-                return languageFailure(
-                    context.realm,
-                    "TypeError",
-                    "toSpliced exceeds maximum array-like length",
-                    loc,
-                );
-            }
+            const { start, deleteCount, insertCount, nextLength } = range;
             const created = createArrayWithLength(nextLength, context, loc);
             if (created.type === "throw") {
                 return created;
@@ -338,14 +223,13 @@ export function registerArrayToSpliced(realm: Realm): void {
                     return step;
                 }
                 let value: Value;
-                if (index >= start.value && index < start.value + insertCount) {
-                    value = args[index - start.value + 2];
+                if (index >= start && index < start + insertCount) {
+                    value = args[index - start + 2];
                 } else {
-                    const sourceIndex =
-                        index < start.value ? index : index - insertCount + skipCount;
-                    const read = boxed.value.internalGet(
+                    const sourceIndex = index < start ? index : index - insertCount + deleteCount;
+                    const read = source.object.internalGet(
                         numberToString(sourceIndex),
-                        { kind: "object", object: boxed.value },
+                        { kind: "object", object: source.object },
                         context,
                         loc,
                     );
@@ -354,7 +238,7 @@ export function registerArrayToSpliced(realm: Realm): void {
                     }
                     value = read.value;
                 }
-                const defined = defineElement(created.value, index, value, context, loc);
+                const defined = defineResultElement(created.value, index, value, context, loc);
                 if (defined.type === "throw") {
                     return defined;
                 }
@@ -370,33 +254,21 @@ export function registerArrayWith(realm: Realm): void {
         "with",
         2,
         (receiver, args, context, loc): ValueCompletion => {
-            const boxed = toObject(receiver, context, loc);
-            if (boxed.type === "throw") {
-                return boxed;
+            const source = arrayLikeReceiver(receiver, context, loc);
+            if (source.type === "throw") {
+                return source;
             }
-            const tick = context.tick(loc);
-            if (tick.type === "throw") {
-                return tick;
-            }
-            const length = lengthOfArrayLike(boxed.value, context, loc);
-            if (length.type === "throw") {
-                return length;
-            }
-            const primitive = toPrimitive(
+            const relative = toRelativeIndex(
                 args.length === 0 ? UNDEFINED : args[0],
-                "number",
+                source.length,
                 context,
                 loc,
             );
-            if (primitive.type === "throw") {
-                return primitive;
-            }
-            const relative = toIntegerOrInfinity(primitive.value, loc, context.realm);
             if (relative.type === "throw") {
                 return relative;
             }
-            const selected = relative.value < 0 ? length.value + relative.value : relative.value;
-            if (selected < 0 || selected >= length.value) {
+            const selected = relative.value;
+            if (selected < 0 || selected >= source.length) {
                 return languageFailure(
                     context.realm,
                     "RangeError",
@@ -404,21 +276,21 @@ export function registerArrayWith(realm: Realm): void {
                     loc,
                 );
             }
-            const created = createArrayWithLength(length.value, context, loc);
+            const created = createArrayWithLength(source.length, context, loc);
             if (created.type === "throw") {
                 return created;
             }
             const replacement = args.length < 2 ? UNDEFINED : args[1];
-            for (let index = 0; index < length.value; index++) {
+            for (let index = 0; index < source.length; index++) {
                 const step = context.tick(loc);
                 if (step.type === "throw") {
                     return step;
                 }
                 let value = replacement;
                 if (index !== selected) {
-                    const read = boxed.value.internalGet(
+                    const read = source.object.internalGet(
                         numberToString(index),
-                        { kind: "object", object: boxed.value },
+                        { kind: "object", object: source.object },
                         context,
                         loc,
                     );
@@ -427,7 +299,7 @@ export function registerArrayWith(realm: Realm): void {
                     }
                     value = read.value;
                 }
-                const defined = defineElement(created.value, index, value, context, loc);
+                const defined = defineResultElement(created.value, index, value, context, loc);
                 if (defined.type === "throw") {
                     return defined;
                 }

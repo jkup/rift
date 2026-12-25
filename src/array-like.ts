@@ -1,4 +1,5 @@
 import type { GuestObject, OperationContext, Value, ThrowCompletion } from "./runtime.js";
+import { toObject } from "./object-conversion.js";
 import { toPrimitive } from "./primitive-conversion.js";
 import type { Location } from "./syntax.js";
 import {
@@ -55,7 +56,47 @@ export function lengthOfArrayLike(
     return toLength(primitive.value, loc, context.realm);
 }
 
-export function toClampedIndex(
+// For array methods that charge an entry step after boxing, before reading length.
+// Capture the length once, but leave element access live throughout traversal.
+export function arrayLikeReceiver(
+    receiver: Value,
+    context: OperationContext,
+    loc: Location,
+): { type: "normal"; object: GuestObject; length: number } | ThrowCompletion {
+    const boxed = toObject(receiver, context, loc);
+    if (boxed.type === "throw") {
+        return boxed;
+    }
+    const tick = context.tick(loc);
+    if (tick.type === "throw") {
+        return tick;
+    }
+    const length = lengthOfArrayLike(boxed.value, context, loc);
+    if (length.type === "throw") {
+        return length;
+    }
+    return { type: "normal", object: boxed.value, length: length.value };
+}
+
+// Host null marks a hole. A present property whose value is guest undefined
+// or null still produces a Value, including when inherited.
+export function readPresentElement(
+    object: GuestObject,
+    key: string,
+    context: OperationContext,
+    loc: Location,
+): { type: "normal"; value: Value | null } | ThrowCompletion {
+    const present = object.internalHasProperty(key, loc, context);
+    if (present.type === "throw") {
+        return present;
+    }
+    if (!present.value) {
+        return { type: "normal", value: null };
+    }
+    return object.internalGet(key, { kind: "object", object }, context, loc);
+}
+
+export function toRelativeIndex(
     value: Value,
     length: number,
     context: OperationContext,
@@ -69,6 +110,18 @@ export function toClampedIndex(
     if (integer.type === "throw") {
         return integer;
     }
-    const index = integer.value < 0 ? length + integer.value : integer.value;
-    return { type: "normal", value: Math.min(Math.max(index, 0), length) };
+    return { type: "normal", value: integer.value < 0 ? length + integer.value : integer.value };
+}
+
+export function toClampedIndex(
+    value: Value,
+    length: number,
+    context: OperationContext,
+    loc: Location,
+): NumberCompletion {
+    const index = toRelativeIndex(value, length, context, loc);
+    if (index.type === "throw") {
+        return index;
+    }
+    return { type: "normal", value: Math.min(Math.max(index.value, 0), length) };
 }

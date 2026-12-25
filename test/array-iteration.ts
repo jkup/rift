@@ -356,6 +356,61 @@ check(legacy.arrayPrototype.getOwnProperty("splice") === undefined, "splice is a
         "filter defines data without inherited setter",
     );
 }
+for (const method of ["map", "forEach", "filter"]) {
+    const result = run(
+        fresh(),
+        `
+        let input = [null, , 3, undefined];
+        let visited = "";
+        input.${method}(function(value, index, source) {
+            visited += index + ":" + value + ";";
+            if (index === 0) {
+                source[1] = undefined;
+                delete source[2];
+                source[4] = 9;
+            }
+            return true;
+        });
+        visited;
+        `,
+    );
+    check(
+        result.type === "normal" &&
+            result.value.kind === "string" &&
+            result.value.value === "0:null;1:undefined;3:undefined;",
+        method + " sees live presence and distinguishes null and undefined from holes",
+    );
+}
+for (const method of ["map", "filter"]) {
+    const result = run(
+        fresh(),
+        `
+        let trace = "";
+        let output = new Proxy({}, {
+            defineProperty(target, key, desc) {
+                trace += key + "=" + desc.value + ";";
+                return false;
+            }
+        });
+        let input = [, 5, 6];
+        input.constructor = { [Symbol.species]: function() { return output; } };
+        try {
+            input.${method}(function(value) {
+                trace += "visit " + value + ";";
+                return value * 2;
+            });
+        } catch (e) { trace += e.name; }
+        trace;
+        `,
+    );
+    const definition = method === "map" ? "1=10" : "0=5";
+    check(
+        result.type === "normal" &&
+            result.value.kind === "string" &&
+            result.value.value === "visit 5;" + definition + ";TypeError",
+        method + " stops on a rejected species result definition",
+    );
+}
 check(legacy.arrayPrototype.getOwnProperty("filter") === undefined, "filter Script only");
 console.log("Public array iteration passed");
 

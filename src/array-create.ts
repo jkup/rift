@@ -3,6 +3,7 @@ import type { GuestArray } from "./array-object.js";
 import {
     languageFailure,
     normal,
+    type GuestObject,
     type Value,
     type ValueCompletion,
     type OperationContext,
@@ -12,6 +13,30 @@ import type { Location } from "./syntax.js";
 import type { Realm } from "./realm.js";
 
 export type ArrayCompletion = { type: "normal"; value: GuestArray } | ThrowCompletion;
+
+// A species constructor can return a proxy or a non-extensible object. Define
+// an own data property directly, bypassing any inherited indexed setter.
+export function defineResultElement(
+    target: GuestObject,
+    index: number,
+    value: Value,
+    context: OperationContext,
+    loc: Location,
+    failureMessage = "cannot define result element",
+): ValueCompletion {
+    const defined = target.defineOwnProperty(
+        numberToString(index),
+        { value, writable: true, enumerable: true, configurable: true },
+        context,
+        loc,
+    );
+    if (defined.type === "throw") {
+        return defined;
+    }
+    return defined.value
+        ? normal()
+        : languageFailure(context.realm, "TypeError", failureMessage, loc);
+}
 
 export function createArrayWithLength(
     length: number,

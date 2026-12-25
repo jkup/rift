@@ -724,6 +724,78 @@ for (const args of ["", "0,0,7"]) {
     own(realm.objectPrototype, "1", 13);
     own(target, "length", 0);
 }
+{
+    const { realm } = fixture();
+    const completion = run(
+        realm,
+        `
+        let trace = "";
+        let source = [null, , undefined, 4];
+        let proxy = new Proxy(source, {
+            get(target, key) { trace += "get " + key + ";"; return target[key]; },
+            has(target, key) { trace += "has " + key + ";"; return key in target; },
+            set(target, key, value) {
+                trace += "set " + key + "=" + value + ";";
+                target[key] = value;
+                return true;
+            },
+            deleteProperty(target, key) {
+                trace += "delete " + key + ";";
+                return delete target[key];
+            }
+        });
+        Array.prototype.copyWithin.call(proxy, 1, 0, 3);
+        trace;
+        `,
+    );
+    result(completion, {
+        kind: "string",
+        value: "get length;has 2;get 2;set 3=undefined;has 1;delete 2;has 0;get 0;set 1=null;",
+    });
+}
+{
+    const { realm } = fixture();
+    const completion = run(
+        realm,
+        `
+        let input = [null, , 3, 4];
+        let trace = "";
+        let removed = {
+            set length(n) {
+                trace += "length " + n + ":" + this[0] + ":" + (1 in this) + ";";
+                input[2] = 9;
+            }
+        };
+        input.constructor = {
+            [Symbol.species]: function(n) { trace += "species " + n + ";"; return removed; }
+        };
+        let start = { valueOf() { trace += "start;"; return -4; } };
+        let count = { valueOf() { trace += "count;"; return 2; } };
+        let deleted = input.splice(start, count, 7);
+        trace + (deleted === removed) + ":" + input.join();
+        `,
+    );
+    result(completion, {
+        kind: "string",
+        value: "start;count;species 2;length 2:null:false;true:7,9,4",
+    });
+}
+{
+    const { realm } = fixture();
+    const completion = run(
+        realm,
+        `
+        let input = [1, 2, 3];
+        let marker = {};
+        let removed = { set length(n) { throw marker; } };
+        input.constructor = { [Symbol.species]: function() { return removed; } };
+        let caught;
+        try { input.splice(0, 1); } catch (e) { caught = e; }
+        caught === marker && removed[0] === 1 && input.join() === "1,2,3";
+        `,
+    );
+    result(completion, { kind: "boolean", value: true });
+}
 for (const args of ["0,1", "0,0,7", "0,4"]) {
     let interrupted = false,
         completed = false;

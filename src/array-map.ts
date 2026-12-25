@@ -1,5 +1,7 @@
 import { arraySpeciesCreate } from "./array-species.js";
-import { lengthOfArrayLike } from "./array-like.js";
+import { lengthOfArrayLike, readPresentElement } from "./array-like.js";
+import { defineResultElement } from "./array-create.js";
+import { numberToString } from "./conversion.js";
 import {
     languageFailure,
     normal,
@@ -38,17 +40,12 @@ export function mapObject(
         if (tick.type === "throw") {
             return tick;
         }
-        const key = String(k);
-        const present = object.internalHasProperty(key, loc, context);
-        if (present.type === "throw") {
-            return present;
-        }
-        if (!present.value) {
-            continue;
-        }
-        const element = object.internalGet(key, input, context, loc);
+        const element = readPresentElement(object, numberToString(k), context, loc);
         if (element.type === "throw") {
             return element;
+        }
+        if (element.value === null) {
+            continue;
         }
         const mapped = context.call(
             callback,
@@ -59,22 +56,16 @@ export function mapObject(
         if (mapped.type === "throw") {
             return mapped;
         }
-        const defined = result.defineOwnProperty(
-            key,
-            { value: mapped.value, writable: true, enumerable: true, configurable: true },
+        const defined = defineResultElement(
+            result,
+            k,
+            mapped.value,
             context,
             loc,
+            "map cannot define result element",
         );
         if (defined.type === "throw") {
             return defined;
-        }
-        if (!defined.value) {
-            return languageFailure(
-                context.realm,
-                "TypeError",
-                "map cannot define result element",
-                loc,
-            );
         }
     }
     return normal({ kind: "object", object: result });

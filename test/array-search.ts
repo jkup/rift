@@ -333,6 +333,31 @@ for (const index of ["3", "-4", "Infinity", "-Infinity", "99999999999999999999"]
     result(run(realm, "lastIndexOf", "23", "from"), num(-1));
     check(target.trace === "get:length;", "empty reverse search avoids conversion");
 }
+{
+    const { realm, target } = fixture();
+    // The empty suffix leaves just a trailing comma, so fromIndex is omitted.
+    result(run(realm, "lastIndexOf", "17", ""), num(2));
+    check(target.trace === "get:length;has:2;get:2;", "omitted fromIndex starts at the end");
+    target.trace = "";
+    result(run(realm, "lastIndexOf", "17", "undefined"), num(-1));
+    check(target.trace === "get:length;has:0;get:0;", "explicit undefined starts at zero");
+    target.trace = "";
+    result(run(realm, "lastIndexOf", "11", "-4"), num(-1));
+    check(target.trace === "get:length;", "reverse search below the first index skips all reads");
+    target.trace = "";
+    result(run(realm, "indexOf", "11", "-4"), num(0));
+    check(target.trace === "get:length;has:0;get:0;", "forward search clamps to zero");
+}
+{
+    const { realm, target } = fixture();
+    data(target, "0", NaN);
+    result(run(realm, "includes", "NaN"), { kind: "boolean", value: true });
+    result(run(realm, "indexOf", "NaN"), num(-1));
+    result(run(realm, "lastIndexOf", "NaN", "Infinity"), num(-1));
+    target.bootstrapDefine("1", { value: { kind: "undefined" } });
+    result(run(realm, "indexOf", "undefined"), num(1));
+    result(run(realm, "lastIndexOf", "undefined", "Infinity"), num(1));
+}
 for (const failure of ["length", "2", "has"]) {
     const { realm, target } = fixture();
     target.failGet = failure;
