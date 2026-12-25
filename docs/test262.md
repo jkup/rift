@@ -51,13 +51,26 @@ tests. Rift provides a single non-blocking agent. Tests that require additional
 agents or blocking still have explicit skips. The module host now supports
 byte imports and deferred evaluation.
 
-| Test paths | Passed | Total |
-| --- | ---: | ---: |
-| Array | 6,075 | 6,119 |
-| ArrayBuffer, DataView, TypedArray, TypedArrayConstructors and Uint8Array | 5,870 | 6,038 |
-| SharedArrayBuffer and Atomics | 746 | 986 |
-| Byte imports | 5 | 5 |
-| Deferred imports | 385 | 386 |
+Passes rose from **92,457 to 93,898** on the same Mac, a net gain of
+**1,441 variants (+1.39 percentage points)**. Of the 1,453 new passes, two
+had timed out on the baseline. Both passed a separate baseline rerun under
+the original deadline. Excluding those two transitions gives a net gain of
+1,439. Twelve previous passes reached resource limits. No new skips appeared.
+
+The baseline at `f67fc3e1` contains the original engine from `74505b71` and
+the runner fix needed to record a verified native build. Both runs used the
+same variant identities, source hashes, frozen module inputs and execution
+limits. The skip policy changed, so their selection hashes differ. The
+[comparison data](data/test262-buffer-module-summary.json) records the
+transitions and separate diagnostic results.
+
+| Test paths | Before | After | Gained | Total |
+| --- | ---: | ---: | ---: | ---: |
+| Array | 6,075 | 6,075 | 0 | 6,119 |
+| ArrayBuffer, DataView, TypedArray, TypedArrayConstructors and Uint8Array | 5,566 | 5,870 | 304 | 6,038 |
+| SharedArrayBuffer and Atomics | 0 | 746 | 746 | 986 |
+| Byte imports | 0 | 5 | 5 | 5 |
+| Deferred imports | 11 | 385 | 374 | 386 |
 
 These are subsets of the full run. The built-in rows include all tests under
 the named directories. Import rows use paths containing `import-bytes` or
@@ -66,20 +79,25 @@ the named directories. Import rows use paths containing `import-bytes` or
 The two unsupported Atomics variants require a finite wait timeout. The
 remaining deferred-import failure checks private-field initialization on a
 non-extensible object. The measured run predates subsequent fixes to failure
-locations, duplicate module resolution and missing byte snapshots.
+locations, duplicate module resolution, missing byte snapshots and decimal
+rounding. The two Number failures are still counted in this run.
 
 The Test262 typed-array helper detects `transferToImmutable` and adds a ninth
 constructor argument factory. This expands the work inside existing variants.
-Four previously passing variants reached the unchanged 100,000-step limit.
+Four of the twelve lost passes occurred in the built-in tests.
 They are the strict modes of `filter/callbackfn-called-before-ctor.js` and
 `filter/callbackfn-called-before-species.js`, and both modes of
 `OwnPropertyKeys/integer-indexes.js`. The two non-strict filter variants
 already reached that limit on the original engine.
 
-All six passed a separate diagnostic at 200,000 steps with the same native
-driver, frozen inputs, expected results and other limits. All 24 harness
-controls passed before that probe. The published score counts all six as
-resource limits.
+The other eight were both modes of four staging tests under
+`staging/sm/TypedArray`. Their helper adds shared-memory constructors when
+SharedArrayBuffer is available. At 200,000 steps, all six affected built-in
+variants and both modes of `from_errors.js`, `indexOf-and-lastIndexOf.js` and
+`slice.js` passed. Both modes of `from_iterable.js` passed at 500,000 steps.
+These diagnostics reused the native driver, frozen inputs, expected results
+and other limits. All 24 controls passed before each probe. The published
+score keeps the original 100,000-step outcomes.
 
 ## Time and reproducibility
 
