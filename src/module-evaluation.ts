@@ -1,5 +1,6 @@
 import type { ScriptSourceSnapshot } from "./script-execution-types.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
+import { checkSyncExecution, evaluationDependencies } from "./module-defer.js";
 import { executeLinkedBody, executeAsyncModule } from "./module-async-evaluation.js";
 import { intrinsicPromiseCapability, fatalPromiseCompletion } from "./promise.js";
 import {
@@ -16,6 +17,7 @@ type EvaluationFrame = {
     index: number;
     next: number;
     waiting: ModuleLinkRecord | null;
+    dependencies: ModuleLinkRecord[] | null;
 };
 
 class ModuleEvaluationWalk {
@@ -36,7 +38,7 @@ class ModuleEvaluationWalk {
         state.status = "evaluating";
         state.ancestor = this.index;
         state.pendingDependencies = 0;
-        this.frames.push({ module, index: this.index, next: 0, waiting: null });
+        this.frames.push({ module, index: this.index, next: 0, waiting: null, dependencies: null });
         this.index++;
         this.component.push(module);
     }
@@ -104,10 +106,24 @@ class ModuleEvaluationWalk {
             frame.waiting = null;
             return connected;
         }
-        if (frame.next === frame.module.syntax.requests.length) {
+        if (frame.dependencies === null && frame.module.syntax.deferredRequests.size > 0) {
+            const list = evaluationDependencies(frame.module, this.context, this.loc);
+            if (list.type === "throw") {
+                return list;
+            }
+            frame.dependencies = list.modules;
+        }
+        const length =
+            frame.dependencies === null
+                ? frame.module.syntax.requests.length
+                : frame.dependencies.length;
+        if (frame.next === length) {
             return this.finish(frame);
         }
-        const dependency = frame.module.dependency(frame.next);
+        const dependency =
+            frame.dependencies === null
+                ? frame.module.dependency(frame.next)
+                : frame.dependencies[frame.next];
         frame.next++;
         if (dependency.evaluation.status === "unevaluated") {
             frame.waiting = dependency;
@@ -134,6 +150,37 @@ class ModuleEvaluationWalk {
         }
         return normal();
     }
+}
+
+export function evaluateModuleSync(
+    module: ModuleLinkRecord,
+    context: OperationContext,
+    loc: Location,
+): ValueCompletion {
+    const root = module.evaluation.cycleRoot ?? module;
+    if (root.evaluation.status === "evaluated") {
+        return root.evaluation.error ?? normal();
+    }
+    const ready = checkSyncExecution(module, context, loc);
+    if (ready.type === "throw") {
+        return ready;
+    }
+    // A deferred namespace access can synchronously enter another module,
+    // which in turn can read another deferred namespace.
+    if (context.enterObjectOperation === undefined || context.leaveObjectOperation === undefined) {
+        throw new Error("module evaluation depth tracking unavailable");
+    }
+    const entered = context.enterObjectOperation(loc);
+    if (entered.type === "throw") {
+        return entered;
+    }
+    const result = evaluateLinkedModuleGraph(module, context, loc);
+    context.leaveObjectOperation();
+    if (result.type === "throw") {
+        return result;
+    }
+    const evaluated = module.evaluation.cycleRoot ?? module;
+    return evaluated.evaluation.error ?? normal();
 }
 
 export function evaluateLinkedModuleGraph(

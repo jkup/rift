@@ -1,4 +1,6 @@
 import type { ModuleEnvironment } from "./module-environment.js";
+import type { ModuleLinkRecord } from "./module-link-record.js";
+import { evaluateModuleSync } from "./module-evaluation.js";
 import { stringCompare } from "./strings.js";
 import { wellKnownToStringTag } from "./symbols.js";
 import {
@@ -28,15 +30,22 @@ export class ModuleNamespace extends GuestObject {
     private readonly exports: Map<string, ResolvedModuleBinding> = new Map();
     private readonly names: string[] = [];
 
-    constructor(exports: Map<string, ResolvedModuleBinding>) {
+    constructor(
+        exports: Map<string, ResolvedModuleBinding>,
+        private readonly deferred: ModuleLinkRecord | null = null,
+    ) {
         super(null, true);
         for (const [name, binding] of exports) {
+            // A deferred namespace omits the then export even from OwnPropertyKeys.
+            if (deferred !== null && name === "then") {
+                continue;
+            }
             this.exports.set(name, { environment: binding.environment, name: binding.name });
             this.names.push(name);
         }
         this.names.sort((left: string, right: string): number => stringCompare(left, right));
         this.bootstrapDefine(wellKnownToStringTag, {
-            value: { kind: "string", value: "Module" },
+            value: { kind: "string", value: deferred === null ? "Module" : "Deferred Module" },
             writable: false,
             enumerable: false,
             configurable: false,
@@ -48,13 +57,29 @@ export class ModuleNamespace extends GuestObject {
         return false;
     }
 
+    // Symbol keys and the promise assimilation lookup of "then" are ordinary
+    // properties of a deferred namespace. Neither can trigger evaluation.
+    private ensureEvaluated(context?: OperationContext, loc?: Location): ValueCompletion {
+        if (this.deferred === null) {
+            return normal();
+        }
+        if (context === undefined || loc === undefined) {
+            throw new Error("deferred module access requires an operation context");
+        }
+        return evaluateModuleSync(this.deferred, context, loc);
+    }
+
     override internalGetOwnProperty(
         key: PropertyKey,
         context: OperationContext,
         loc: Location,
     ): DescriptorCompletion {
-        if (typeof key !== "string") {
+        if (typeof key !== "string" || (this.deferred !== null && key === "then")) {
             return super.internalGetOwnProperty(key, context, loc);
+        }
+        const ready = this.ensureEvaluated(context, loc);
+        if (ready.type === "throw") {
+            return ready;
         }
         if (!this.exports.has(key)) {
             return { type: "normal", value: undefined };
@@ -82,7 +107,7 @@ export class ModuleNamespace extends GuestObject {
         loc: Location,
     ): InternalBooleanCompletion {
         validatePropertyDescriptorUpdate(desc);
-        if (typeof key !== "string") {
+        if (typeof key !== "string" || (this.deferred !== null && key === "then")) {
             return super.defineOwnProperty(key, desc, context, loc);
         }
         const current = this.internalGetOwnProperty(key, context, loc);
@@ -111,9 +136,11 @@ export class ModuleNamespace extends GuestObject {
         loc: Location,
         context?: OperationContext,
     ): InternalBooleanCompletion {
-        return typeof key === "string"
-            ? { type: "normal", value: this.exports.has(key) }
-            : super.internalHasProperty(key, loc, context);
+        if (typeof key !== "string" || (this.deferred !== null && key === "then")) {
+            return super.internalHasProperty(key, loc, context);
+        }
+        const ready = this.ensureEvaluated(context, loc);
+        return ready.type === "throw" ? ready : { type: "normal", value: this.exports.has(key) };
     }
 
     override internalGet(
@@ -122,8 +149,12 @@ export class ModuleNamespace extends GuestObject {
         context: OperationContext,
         loc: Location,
     ): ValueCompletion {
-        if (typeof key !== "string") {
+        if (typeof key !== "string" || (this.deferred !== null && key === "then")) {
             return super.internalGet(key, receiver, context, loc);
+        }
+        const ready = this.ensureEvaluated(context, loc);
+        if (ready.type === "throw") {
+            return ready;
         }
         const binding = this.exports.get(key);
         return binding === undefined
@@ -146,9 +177,11 @@ export class ModuleNamespace extends GuestObject {
         context?: OperationContext,
         loc?: Location,
     ): InternalBooleanCompletion {
-        return typeof key === "string"
-            ? { type: "normal", value: !this.exports.has(key) }
-            : super.internalDelete(key, context, loc);
+        if (typeof key !== "string" || (this.deferred !== null && key === "then")) {
+            return super.internalDelete(key, context, loc);
+        }
+        const ready = this.ensureEvaluated(context, loc);
+        return ready.type === "throw" ? ready : { type: "normal", value: !this.exports.has(key) };
     }
 
     override ownPropertyKeys(): PropertyKey[] {
@@ -164,6 +197,10 @@ export class ModuleNamespace extends GuestObject {
         context: OperationContext,
         loc: Location,
     ): PropertyKeysCompletion {
+        const ready = this.ensureEvaluated(context, loc);
+        if (ready.type === "throw") {
+            return ready;
+        }
         const keys: PropertyKey[] = [];
         for (const name of this.names) {
             const tick = context.tick(loc);

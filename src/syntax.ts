@@ -245,6 +245,7 @@ export type NewExpr = {
 };
 export type ImportCallExpr = {
     kind: "import-call";
+    phase: "evaluation" | "defer";
     loc: Location;
     specifier: Expr;
     options: Expr | null;

@@ -47,9 +47,7 @@ for (const text of invalid) {
     for (const veto of [
         "@decorator class Unsupported{}",
         "import.source('x');",
-        "import.defer('x');",
         "import source data from 'x';",
-        "import defer * as ns from 'x';",
     ]) {
         for (const combined of [text + veto, veto + text]) {
             const blocked = prepareModule({ id: "veto", text: combined }, realm);
@@ -59,8 +57,22 @@ for (const text of invalid) {
             );
         }
     }
+    // Deferred imports now parse. Neither form can mask an independent early
+    // error on either side of the import.
+    for (const supported of ["import.defer('x');", "import defer * as ns from 'x';"]) {
+        for (const combined of [text + supported, supported + text]) {
+            const blocked = prepareModule({ id: "defer", text: combined }, realm);
+            check(
+                blocked.kind === "blocked" && blocked.rejection.kind === "syntax-error",
+                "certified with deferred import: " + combined,
+            );
+        }
+    }
 }
 for (const text of [
+    "import defer * as ns from 'x'; export {ns};",
+    "import defer from 'x'; export {defer};",
+    "export function lazy() {return import.defer('x');}",
     "import {x as y} from 'x'; export {y as z};",
     "import * as ns from 'x'; export {ns};",
     "export * as ns from 'x';",

@@ -3,14 +3,8 @@ import type { Parser } from "./parser.js";
 import type { Token } from "./lexer.js";
 import type { Expr } from "./syntax.js";
 
-export function parseImportMeta(parser: Parser, keyword: Token, module: boolean): Expr {
-    parser.expect(".");
-    const name = parser.take();
-    if (
-        name.kind === "word" &&
-        (name.text === "source" || name.text === "defer") &&
-        parser.at("(")
-    ) {
+export function parseImportMeta(parser: Parser, keyword: Token, name: Token): Expr {
+    if (name.kind === "word" && name.text === "source" && parser.at("(")) {
         parser.fail(
             { kind: "unsupported-syntax", capabilityCode: "parse.unexpected" },
             "import phase is unsupported",
@@ -19,7 +13,7 @@ export function parseImportMeta(parser: Parser, keyword: Token, module: boolean)
         return { kind: "literal", loc: keyword.loc, value: null };
     }
     if (
-        !module ||
+        parser.moduleSyntax === null ||
         keyword.escaped === true ||
         name.kind !== "word" ||
         name.text !== "meta" ||

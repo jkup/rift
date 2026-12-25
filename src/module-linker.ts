@@ -1,4 +1,5 @@
 import { moduleLinkComponents } from "./module-link-components.js";
+import { deferredNamespaceBinding } from "./module-export-resolution.js";
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import { prepareModuleLink, type ModuleLinkPlan } from "./module-link-plan.js";
 import { ModuleNamespace, type ResolvedModuleBinding } from "./module-namespace.js";
@@ -25,9 +26,24 @@ function allocateModuleNamespace(
     }
     const namespace = new ModuleNamespace(exports);
     plan.module.namespace = namespace;
-    return plan.module.record
-        .moduleEnvironment()
-        .initializeBinding(namespaceBinding, { kind: "object", object: namespace }, context, loc);
+    const environment = plan.module.record.moduleEnvironment();
+    const initialized = environment.initializeBinding(
+        namespaceBinding,
+        { kind: "object", object: namespace },
+        context,
+        loc,
+    );
+    if (initialized.type === "throw") {
+        return initialized;
+    }
+    const deferred = new ModuleNamespace(exports, plan.module);
+    plan.module.deferredNamespace = deferred;
+    return environment.initializeBinding(
+        deferredNamespaceBinding,
+        { kind: "object", object: deferred },
+        context,
+        loc,
+    );
 }
 
 function connectModuleImports(plan: ModuleLinkPlan, context: OperationContext): ValueCompletion {
@@ -66,11 +82,12 @@ function instantiateModuleLinks(
         if (allocated.type === "throw") {
             return allocated;
         }
-        const created = plan.module.record
-            .moduleEnvironment()
-            .createImmutableBinding(namespaceBinding, loc);
-        if (created.type === "throw") {
-            return created;
+        const environment = plan.module.record.moduleEnvironment();
+        for (const name of [namespaceBinding, deferredNamespaceBinding]) {
+            const created = environment.createImmutableBinding(name, loc);
+            if (created.type === "throw") {
+                return created;
+            }
         }
     }
     for (const plan of plans) {

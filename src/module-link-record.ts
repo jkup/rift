@@ -16,6 +16,7 @@ export class ModuleLinkRecord {
     readonly starRequests: number[] = [];
     private readonly dependencies: (ModuleLinkRecord | null)[] = [];
     namespace: ModuleNamespace | null = null;
+    deferredNamespace: ModuleNamespace | null = null;
     linked = false;
     loaded = false;
     linkFailure: ThrowCompletion | null = null;

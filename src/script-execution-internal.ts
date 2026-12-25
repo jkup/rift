@@ -3119,7 +3119,7 @@ export class ExecutionEngine {
                           specifier.value,
                           options.value,
                           this.context,
-                          expr.loc,
+                          expr,
                       );
             }
             case "import-meta": {
@@ -8063,7 +8063,7 @@ export class ExecutionEngine {
                     frame.kind === "import-specifier" ? value : frame.specifier,
                     frame.kind === "import-specifier" ? UNDEFINED : value,
                     this.context,
-                    frame.expression.loc,
+                    frame.expression,
                 );
                 if (result.type === "throw") {
                     return result;

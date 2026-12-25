@@ -5,16 +5,27 @@ import { parseImportMeta } from "./parser-import-meta.js";
 
 export function parseImportExpression(parser: Parser, keyword: Token): Expr {
     if (parser.at("(")) {
-        return parseImportCall(parser, keyword);
+        return parseImportCall(parser, keyword, "evaluation");
     }
-    if (parser.at(".")) {
-        return parseImportMeta(parser, keyword, parser.moduleSyntax !== null);
+    if (parser.eat(".")) {
+        const name = parser.take();
+        if (name.kind === "word" && name.text === "defer" && parser.at("(")) {
+            if (name.escaped === true) {
+                parser.expressionFailure("import.defer requires an unescaped keyword", name.loc);
+            }
+            return parseImportCall(parser, keyword, "defer");
+        }
+        return parseImportMeta(parser, keyword, name);
     }
     parser.expressionFailure("import requires a call or import.meta", keyword.loc);
     return { kind: "literal", loc: keyword.loc, value: null };
 }
 
-export function parseImportCall(parser: Parser, keyword: Token): ImportCallExpr {
+function parseImportCall(
+    parser: Parser,
+    keyword: Token,
+    phase: "evaluation" | "defer",
+): ImportCallExpr {
     if (keyword.escaped === true) {
         parser.expressionFailure("import requires an unescaped keyword", keyword.loc);
     }
@@ -35,5 +46,5 @@ export function parseImportCall(parser: Parser, keyword: Token): ImportCallExpr 
         }
     }
     parser.expect(")");
-    return { kind: "import-call", loc: keyword.loc, specifier, options };
+    return { kind: "import-call", phase, loc: keyword.loc, specifier, options };
 }

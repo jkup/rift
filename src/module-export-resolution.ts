@@ -6,6 +6,16 @@ export type ModuleExportBinding = {
     readonly module: ModuleLinkRecord;
     readonly name: string | null;
 };
+// An unspellable local keeps a deferred namespace distinct from the eager
+// namespace through re-exports and ambiguity checks.
+export const deferredNamespaceBinding = "*deferred-namespace*";
+
+export function namespaceExport(module: ModuleLinkRecord, request: number): ModuleExportBinding {
+    return {
+        module: module.dependency(request),
+        name: module.syntax.deferredRequests.has(request) ? deferredNamespaceBinding : null,
+    };
+}
 export type ModuleExportResolution = ModuleExportBinding | null | "ambiguous";
 type ResolutionFrame = {
     module: ModuleLinkRecord;
@@ -27,10 +37,10 @@ function firstExportStep(module: ModuleLinkRecord, name: string): ExportStep {
     if (entry.kind === "local") {
         return { kind: "result", resolution: { module, name: entry.localName } };
     }
-    const target = module.dependency(entry.request);
     if (entry.kind === "namespace") {
-        return { kind: "result", resolution: { module: target, name: null } };
+        return { kind: "result", resolution: namespaceExport(module, entry.request) };
     }
+    const target = module.dependency(entry.request);
     return { kind: "redirect", module: target, name: entry.importName };
 }
 

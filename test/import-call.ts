@@ -121,6 +121,111 @@ sources.set("thenable", "export function then(resolve){resolve(17);}");
 run("var thenableValue; import('thenable').then(x=>thenableValue=x); true");
 jobs();
 run("thenableValue===17");
+
+sources.set(
+    "lazy",
+    "events.push('lazy body'); export let value=5; export function inc(){value++;}",
+);
+run(`
+    events=[];
+    var lazy, lazyAgain, eager;
+    import.defer('lazy',).then(x=>{lazy=x;events.push('ready');});
+    Promise.resolve().then(()=>events.push('tick')).then(()=>events.push('next'));
+    events.length===0
+`);
+jobs();
+run("events.join() === 'tick,ready,next' && lazy[Symbol.toStringTag] === 'Deferred Module'");
+run(`
+    function* suspended() { return import.defer(yield 'name', yield 'options'); }
+    var loading = suspended();
+    loading.next();
+    loading.next('lazy');
+    loading.next({}).value.then(x=>lazyAgain=x);
+    true
+`);
+jobs();
+run("lazy===lazyAgain && events.join()==='tick,ready,next'");
+run("lazy.value===5 && events.join()==='tick,ready,next,lazy body'");
+run("import('lazy').then(x=>eager=x);true");
+jobs();
+run("eager!==lazy && (eager.inc(), lazy.value===6) && events.length===4");
+
+sources.set("lazy-then", "events.push('then body');export function then(resolve){resolve(19);}");
+run("events=[];import.defer('lazy-then').then(x=>lazy=x);true");
+jobs();
+run("lazy.then===undefined && events.length===0 && ('missing' in lazy)===false");
+run("events.join()==='then body' && lazy.then===undefined");
+run("Object.getOwnPropertyNames(lazy).length===0");
+
+// Both async dependencies must start before either has to settle. Replacing
+// public Promise methods cannot intercept the internal evaluation reactions.
+sources.set(
+    "slow",
+    "events.push('slow');await new Promise(resolve=>globalThis.resumeSlow=resolve);events.push('done');",
+);
+sources.set("fast", "events.push('fast');await 0;events.push('fast done');");
+sources.set("parent", "import 'slow';import 'fast';events.push('parent');export const value=12;");
+run(`
+    events=[];
+    lazy=undefined;
+    rejected=undefined;
+    var savedAll=Promise.all, savedThen=Promise.prototype.then;
+    import.defer('parent').then(x=>{lazy=x;events.push('ready');},e=>rejected=e);
+    Promise.all=Promise.prototype.then=function(){throw marker;};
+    true
+`);
+jobs();
+run("events.join()==='slow,fast,fast done' && lazy===undefined && rejected===undefined");
+run("resumeSlow();true");
+jobs();
+run(`
+    Promise.all=savedAll;
+    Promise.prototype.then=savedThen;
+    events.join()==='slow,fast,fast done,done,ready' && rejected===undefined
+`);
+run("lazy.value===12 && events.join()==='slow,fast,fast done,done,ready,parent'");
+
+sources.set("async-throw", "await 0;throw globalThis.marker;");
+// A previously rejected top-level await must also reject a later deferred import.
+for (let attempt = 0; attempt < 2; attempt++) {
+    run("rejected=undefined;import.defer('async-throw').catch(e=>rejected=e);true");
+    jobs();
+    run("rejected===marker");
+}
+run("rejected=undefined;import.defer('unlinked').catch(e=>rejected=e);true");
+jobs();
+run("rejected instanceof SyntaxError");
+
+// SafePerformPromiseAll still resolves its internal promise with a guest array.
+sources.set("aggregate", "await 0;");
+run(`
+    rejected=undefined;
+    Object.defineProperty(Array.prototype, 'then', {
+        configurable:true,
+        get(){ if(this.length===1 && this[0]===undefined) throw marker; }
+    });
+    import.defer('aggregate').catch(e=>rejected=e);
+    true
+`);
+jobs();
+run("delete Array.prototype.then;rejected===marker");
+
+const foreign = new Realm((_line: string) => {}, "script");
+realm.globalObject.bootstrapDefine("reader", { value: foreign.globalThisValue });
+sources.set("lazy.json", '{"answer":42}');
+run("import.defer('lazy.json',{with:{type:'json'}}).then(x=>lazy=x);true");
+jobs();
+run(
+    "var jsonValue=reader.Reflect.get(lazy,'default'); Object.getPrototypeOf(jsonValue)===Object.prototype",
+);
+run("jsonValue===lazy.default");
+run("lazy[Symbol.toStringTag]==='Deferred Module' && lazy.default.answer===42");
+
+sources.set("lazy-error", "throw globalThis.marker;");
+run("lazy=undefined;import.defer('lazy-error').then(x=>lazy=x);true");
+jobs();
+run("caught=false;try{lazy.value;}catch(e){caught=e===marker;}caught");
+
 run(
     "var savedPromise=Promise; Promise=function(){throw marker;}; import('counter').then(x=>ns2=x); Promise=savedPromise; true",
 );
@@ -157,7 +262,6 @@ check(
 );
 check(referrers[referrers.length - 1] === "module-root", "Module referrer");
 
-const foreign = new Realm((_line: string) => {}, "script");
 let foreignReferrer = "";
 new ModuleSourceHost(
     foreign,
@@ -226,6 +330,13 @@ for (const source of [
     "new import('x').x",
     "impo\\u0072t('x')",
     "import('x')=0",
+    "import.defer",
+    "import.defer()",
+    "import.defer(...[])",
+    "import.defer('x',{},0)",
+    "import.de\\u0066er('x')",
+    "new import.defer('x')",
+    "import.defer('x')=0",
 ]) {
     check(
         prepareBoundedScript({ id: "invalid", text: source }, realm).kind !== "ready",
@@ -239,6 +350,8 @@ for (const source of [
     "import('x')`tag`",
     "import('x')()",
     "import('x')?.then",
+    "import.defer('x',{},)",
+    "new (import.defer('x'))",
 ]) {
     check(
         prepareBoundedScript({ id: "valid", text: source }, realm).kind === "ready",

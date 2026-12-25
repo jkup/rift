@@ -3,6 +3,7 @@ import type { ModuleLinkRecord } from "./module-link-record.js";
 import { loadModuleGraph } from "./module-loading.js";
 import { linkModuleGraph } from "./module-linker.js";
 import { evaluateLinkedModuleGraph } from "./module-evaluation.js";
+import { evaluateAsyncDependencies } from "./import-defer.js";
 import { importAttributes } from "./import-attributes.js";
 import { toString } from "./conversion.js";
 import { toPrimitive } from "./primitive-conversion.js";
@@ -21,7 +22,7 @@ import {
     type ValueCompletion,
     type ThrowCompletion,
 } from "./runtime.js";
-import type { Location } from "./syntax.js";
+import type { ImportCallExpr, Location } from "./syntax.js";
 
 function rejectImport(
     capability: PromiseCapability,
@@ -36,6 +37,7 @@ function rejectImport(
 
 function evaluateImport(
     module: ModuleLinkRecord,
+    deferred: boolean,
     capability: PromiseCapability,
     context: OperationContext,
     loc: Location,
@@ -44,9 +46,20 @@ function evaluateImport(
     if (linked.type === "throw") {
         return rejectImport(capability, linked, context, loc);
     }
-    const evaluated = evaluateLinkedModuleGraph(module, context, loc);
+    const evaluated = deferred
+        ? evaluateAsyncDependencies(module, context, loc)
+        : evaluateLinkedModuleGraph(module, context, loc);
     if (evaluated.type === "throw") {
         return rejectImport(capability, evaluated, context, loc);
+    }
+    const namespace = deferred ? module.deferredNamespace : module.namespace;
+    if (namespace === null) {
+        throw new Error("linked module has no namespace");
+    }
+    const value: Value = { kind: "object", object: namespace };
+    // With no async dependencies a deferred import resolves in this very job.
+    if (deferred && evaluated.value.kind === "undefined") {
+        return context.call(capability.resolve, UNDEFINED, [value], loc);
     }
     if (evaluated.value.kind !== "object" || !(evaluated.value.object instanceof GuestPromise)) {
         throw new Error("module evaluation did not return a promise");
@@ -55,22 +68,8 @@ function evaluateImport(
     const fulfilled = context.realm.createBuiltin(
         "",
         0,
-        (
-            _receiver: Value,
-            _args: Value[],
-            jobContext: OperationContext,
-            jobLoc: Location,
-        ): ValueCompletion => {
-            if (module.namespace === null) {
-                throw new Error("linked module has no namespace");
-            }
-            return jobContext.call(
-                capability.resolve,
-                UNDEFINED,
-                [{ kind: "object", object: module.namespace }],
-                jobLoc,
-            );
-        },
+        (_receiver, _args, jobContext, jobLoc): ValueCompletion =>
+            jobContext.call(capability.resolve, UNDEFINED, [value], jobLoc),
     );
     return promise.then(
         null,
@@ -87,8 +86,10 @@ function startImport(
     options: Value,
     capability: PromiseCapability,
     context: OperationContext,
-    loc: Location,
+    expression: ImportCallExpr,
 ): ValueCompletion {
+    const loc = expression.loc;
+    const deferred = expression.phase === "defer";
     const primitive = toPrimitive(specifier, "string", context, loc);
     if (primitive.type === "throw") {
         return primitive;
@@ -122,12 +123,12 @@ function startImport(
         throw new Error("dynamic import jobs unavailable");
     }
     // ContinueDynamicImport attaches a reaction to the fulfilled load promise.
-    // Even a synchronously supplied graph links and executes in a later job.
+    // Even a synchronously supplied graph links in a later job.
     return context.enqueueJob(
         {
             realm: context.realm,
             run: (jobContext: OperationContext): ValueCompletion =>
-                evaluateImport(loaded.module, capability, jobContext, loc),
+                evaluateImport(loaded.module, deferred, capability, jobContext, loc),
         },
         loc,
     );
@@ -138,12 +139,12 @@ export function importCall(
     specifier: Value,
     options: Value,
     context: OperationContext,
-    loc: Location,
+    expression: ImportCallExpr,
 ): ValueCompletion {
     const capability = intrinsicPromiseCapability(context.realm);
-    const started = startImport(referrer, specifier, options, capability, context, loc);
+    const started = startImport(referrer, specifier, options, capability, context, expression);
     if (started.type === "throw") {
-        const rejected = rejectImport(capability, started, context, loc);
+        const rejected = rejectImport(capability, started, context, expression.loc);
         if (rejected.type === "throw") {
             return rejected;
         }

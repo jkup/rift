@@ -66,9 +66,9 @@ export class SyntheticModuleRecord {
     }
 
     evaluate(context: OperationContext): ValueCompletion {
-        if (context.realm !== this.realm) {
-            throw new Error("foreign synthetic module context");
-        }
+        // A deferred namespace can first be read from another Realm. Linking
+        // already allocated the binding in the owner Realm. Publishing the
+        // prebuilt value requires no conversion or allocation in the caller.
         return this.moduleEnvironment().setMutableBinding("default", this.defaultExport, context, {
             line: 1,
             column: 1,

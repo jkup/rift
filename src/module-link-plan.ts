@@ -1,6 +1,7 @@
 import type { ModuleLinkRecord } from "./module-link-record.js";
 import {
     moduleExportedNames,
+    namespaceExport,
     resolveModuleExport,
     type ModuleExportBinding,
 } from "./module-export-resolution.js";
@@ -56,11 +57,11 @@ export function prepareModuleLink(
     }
     const imports: ModuleImportLink[] = [];
     for (const entry of module.syntax.imports) {
-        const target = module.dependency(entry.request);
         if (entry.importName === null) {
-            imports.push({ local: entry.local, binding: { module: target, name: null } });
+            imports.push({ local: entry.local, binding: namespaceExport(module, entry.request) });
             continue;
         }
+        const target = module.dependency(entry.request);
         const resolved = requireExport(target, entry.importName, context, entry.local.loc);
         if (resolved.type === "throw") {
             return resolved;

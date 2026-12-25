@@ -196,6 +196,51 @@ for (const test of cases) {
     graph.out(test.after);
 }
 
+const lazy = new Graph([
+    "import defer * as ns from '1'; import {alias} from '2'; globalThis.lazy=ns; globalThis.alias=alias; out+='A';",
+    "out+='B'; export let value=1; export function next(){value++;} export const then=42;",
+    "import defer * as ns from '1'; export {ns as alias};",
+]);
+lazy.evaluate();
+lazy.passes("lazy===alias && lazy.then===undefined && !('then' in lazy)");
+lazy.passes("Object.prototype.toString.call(lazy)==='[object Deferred Module]'");
+lazy.passes("!Reflect.set(lazy,'value',10) && Reflect.deleteProperty(lazy,'then')");
+lazy.out("A");
+lazy.passes("!('absent' in lazy)");
+lazy.out("AB");
+lazy.passes("lazy.value===1 && (alias.next(), lazy.value===2)");
+lazy.passes("Object.getOwnPropertyNames(lazy).join()==='next,value'");
+lazy.evaluate(1);
+lazy.out("AB");
+
+const eagerAndLazy = new Graph([
+    "import defer * as lazy from '1'; import * as eager from '1'; out+=lazy===eager?'wrong':'A';",
+    "out+='B';",
+]);
+eagerAndLazy.evaluate();
+eagerAndLazy.out("BA");
+
+const deferredAsync = new Graph([
+    "import defer * as ns from '1'; out+='A'; globalThis.ns=ns;",
+    "import {answer} from '2'; out+='B'; export const value=answer;",
+    "out+='c'; await 0; out+='C'; export const answer=42;",
+]);
+deferredAsync.evaluate();
+deferredAsync.out("c");
+deferredAsync.drain();
+deferredAsync.out("cCA");
+deferredAsync.passes("ns.value===42");
+deferredAsync.out("cCAB");
+
+const lazyFailure = new Graph([
+    "import defer * as ns from '1'; globalThis.ns=ns;",
+    "out+='once'; globalThis.marker={}; throw marker;",
+]);
+lazyFailure.evaluate();
+lazyFailure.passes("try { Reflect.ownKeys(ns); } catch (e) { e===marker; }");
+lazyFailure.passes("try { ns.missing; } catch (e) { e===marker; }");
+lazyFailure.out("once");
+
 const cachedError = new Graph(["import '1'; out+='wrong';", "globalThis.marker={};throw marker;"]);
 cachedError.evaluate();
 cachedError.observe();
